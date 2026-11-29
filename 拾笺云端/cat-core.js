@@ -22,6 +22,31 @@
   const SEP = '\u0000';
   const MAX_DEPTH = 64;
 
+  /* 华为备忘录 8 色（分类颜色，2026-11-20 引入，2026-11-29 收编到这里）。
+     分类把 color 存成 0-7 索引；没存过的老分类继续按同级顺序取色，界面不跳色。
+     这条口径原来是云端 mobileHomeUI 里的局部函数，现在收进内核：
+     分类树色卡、编辑器色卡、笔记卡片背景共用同一份，避免长出第二套调色板。 */
+  const CAT_PALETTE = [
+    '#ea5455', '#f58b3c', '#f2c531', '#5cb85c',
+    '#3fc1c9', '#4a90e2', '#9b6dd6', '#5b5fc7',
+  ];
+  function catColorIndex(cats, id) {
+    if (id == null || id === '') return null;
+    const list = Array.isArray(cats) ? cats : [];
+    const cat = list.find((c) => c && String(c.id) === String(id));
+    if (!cat) return null;
+    if (Number.isInteger(cat.color) && cat.color >= 0 && cat.color < CAT_PALETTE.length) return cat.color;
+    const sibs = list.filter((c) => c && (c.parentId || null) === (cat.parentId || null))
+      .sort((a, b) => ((a.order ?? 0) - (b.order ?? 0))
+        || String(a.name || '').localeCompare(String(b.name || ''), 'zh'));
+    const i = sibs.findIndex((c) => String(c.id) === String(id));
+    return [2, 4, 3, 0][Math.max(0, i) % 4];   // 老分类沿用 黄/青/绿/红
+  }
+  /* 笔记卡片的淡色索引；未分类、分类已删、id 悬空都返回 null → CSS 走白色。 */
+  function catTintIndex(cats, note) {
+    return note ? catColorIndex(cats, note.categoryId) : null;
+  }
+
   /* 名字归一：全角空格、连续空白都折成一个半角空格，大小写不敏感。
      只用于「是不是重名」的判断，不改用户填的名字本身。 */
   function normName(name) {
@@ -632,6 +657,7 @@
 
   return {
     normName, cleanName, catKey, siblingOf, uniqueName,
+    CAT_PALETTE, catColorIndex, catTintIndex,
     subtreeIds, catPathOf, catCounts, orderedCatNotes,
     mergeCats, dedupeCats, resolveId, remapAll, pickDuplicateCatIds,
     normTag, healTags, healIntegrity, dedupeNotes, plainText, diceSim,

@@ -15,7 +15,7 @@ const crypto = require('crypto');
 
 const CLOUD = path.join(__dirname, '..');
 const DESKTOP = path.join(CLOUD, '..', '拾笺');
-const BUILD = '2026-11-29-006';
+const BUILD = '2026-11-29-007';
 const SC = 'X4WPKTHLIN';
 const SHARED = ['export.js', 'sjplus.js', 'sjplus.css', 'backlinks.js', 'conflict.js', 'diffview.js', 'fts.js',
   /* 2026-11-26：富文本⇄Markdown 的内核也收成两端一份，
@@ -444,10 +444,10 @@ ok('平铺列表每篇都标出完整层级路径（含当前分类直属的，�
   && appSrc.indexOf('const scopeCat') < 0
   && /\.note-card-foot \.sj-from \{/.test(styleSrc));
 ok('没有分类的笔记写「未分类」', /escapeHtml\(path\) \|\| '未分类'/.test(appSrc));
-ok('8 色板定义齐全，老分类回退黄/青/绿/红不跳色',
-  appSrc.indexOf('const CAT_PALETTE = [') >= 0 &&
-  (appSrc.match(/'#[0-9a-f]{6}'/g) || []).length >= 8 &&
-  /return \[2, 4, 3, 0\]\[Math\.max\(0, i\) % 4\];/.test(appSrc));
+ok('8 色板定义齐全，老分类回退黄/青/绿/红不跳色（已收编到内核）',
+  /const CAT_PALETTE = \[[\s\S]{0,200}'#5b5fc7'/.test(fs.readFileSync(path.join(CLOUD, 'cat-core.js'), 'utf8'))
+  && /return \[2, 4, 3, 0\]\[Math\.max\(0, i\) % 4\]/.test(fs.readFileSync(path.join(CLOUD, 'cat-core.js'), 'utf8'))
+  && /const CAT_PALETTE = SJCats\.CAT_PALETTE;/.test(appSrc));
 ok('后端两个分类 PATCH 都保存 color 字段（含 null 清除）',
   appSrc.indexOf('color: edColor') >= 0 &&
   /body\.color === null\) delete cat\.color;/.test(localSrc) &&
@@ -1112,7 +1112,7 @@ ok('笔记卡片 ⋯ 再点一次能收起（同篇 toggle、异篇切换、capt
   && /const more = e\.target\.closest\('\[data-more\]'\);[\s\S]{0,320}!ctx\.classList\.contains\('hidden'\) && ctxNoteId === note\.id\) \{\s*hideCtx\(\);\s*return;/.test(appSrc));
 ok('点 ⋯ 时卡片不闪淡绿（tap 高亮收掉、触屏 hover 残留收回、常驻态保留）',
   /\.note-card, \.note-more \{ -webkit-tap-highlight-color: transparent; \}/.test(styleSrc)
-  && /@media \(hover: none\) \{\s*\.note-card:hover:not\(\.active\):not\(\.selected\) \{ background: var\(--surface\); \}/.test(styleSrc));
+  && /@media \(hover: none\) \{\s*\.note-card:hover:not\(\.active\):not\(\.selected\) \{ background: var\(--card-tint, var\(--surface\)\); \}/.test(styleSrc));
 ok('笔记菜单的动作全转手给现有按钮，不另写一套',
   /if \(act === 'n-share'\) \{ const el = \$\('#exportBtn2'\);/.test(appSrc)
   && /if \(act === 'n-star'\) \{ const el = \$\('#starBtn'\);/.test(appSrc)
@@ -2063,6 +2063,24 @@ if (fs.existsSync(REG_PATH)) {
     reg.functions.every((f) => ['screen', 'platform', 'state', 'ui'].includes(f.cause)
       && dFns.has(f.name) && cFns.has(f.name)));
 }
+
+/* 分类颜色 → 卡片背景（2026-11-29） */
+ok('分类淡色映射收在内核：显式色 / 回退色 / 未分类口径正确',
+  cloudCat.CAT_PALETTE.length === 8
+  && cloudCat.catColorIndex([{ id: 'a', name: '甲', order: 0, color: 5 }], 'a') === 5
+  && cloudCat.catColorIndex([{ id: 'a', name: '甲', order: 0 }], 'a') === 2
+  && cloudCat.catTintIndex([{ id: 'a', name: '甲', order: 0 }], { categoryId: '不存在' }) === null
+  && cloudCat.catTintIndex([], { categoryId: null }) === null);
+ok('云端三处卡片都注入分类淡色，未分类不注入',
+  (appSrc.match(/catTintIndex/g) || []).length === 3
+  && /card\.style\.setProperty\('--card-tint', `var\(--ct\$\{tint\}\)`\)/.test(appSrc)
+  && (appSrc.match(/const tintStyle = tint === null \? '' : ` style="--card-tint: var\(--ct\$\{tint\}\)"`/g) || []).length === 2);
+ok('云端 CSS 有浅/深淡色，卡片背景走变量、选中与打开态不被压掉',
+  (styleSrc.match(/--ct[0-7]: #[0-9a-f]{6};/g) || []).length === 16   // 浅 8 + 深 8
+  && /html\[data-theme="dark"\] \{[\s\S]{0,400}--ct0: #[0-9a-f]{6};/.test(styleSrc)
+  && /\.note-card \{[\s\S]{0,300}background: var\(--card-tint, var\(--surface\)\);/.test(styleSrc)
+  && /\.note-card\.active \{[\s\S]{0,120}background: var\(--accent-soft\);/.test(styleSrc)
+  && /\.recent-item \{[\s\S]{0,300}background: var\(--card-tint, transparent\);/.test(styleSrc));
 
 console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败');
 process.exit(fail ? 1 : 0);

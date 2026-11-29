@@ -863,6 +863,9 @@
       const card = document.createElement('div');
       card.className = 'note-card' + (state.selNote === n.id ? ' active' : '') + (batchSel.has(n.id) ? ' selected' : '');
       card.dataset.id = n.id;
+      /* 卡片底色跟随所属分类颜色（未分类不设 → CSS 走白色）。 */
+      const tint = SJCats.catTintIndex(state.categories, n);
+      if (tint !== null) card.style.setProperty('--card-tint', `var(--ct${tint})`);
       card.draggable = !batchMode;
       const snippet = plainText(n).slice(0, 90);
       card.innerHTML = `
@@ -898,12 +901,16 @@
   function renderRecent() {
     const list = $('#recentList');
     if (!list) return;
-    list.innerHTML = recentNotes().map((n) => `
-      <div class="recent-item${state.selNote === n.id ? ' active' : ''}" data-nid="${n.id}" title="${escapeHtml(n.title || '无标题笔记')}">
+    list.innerHTML = recentNotes().map((n) => {
+      const tint = SJCats.catTintIndex(state.categories, n);
+      const tintStyle = tint === null ? '' : ` style="--card-tint: var(--ct${tint})"`;
+      return `
+      <div class="recent-item${state.selNote === n.id ? ' active' : ''}" data-nid="${n.id}" title="${escapeHtml(n.title || '无标题笔记')}"${tintStyle}>
         ${I.doc.replace('class="ico"', 'class="ico recent-ico"')}
         <span class="recent-title">${escapeHtml(n.title || '无标题笔记')}</span>
         <span class="recent-date">${fmtDate(n.updatedAt)}</span>
-      </div>`).join('');
+      </div>`;
+    }).join('');
   }
   function applyRecentState() {
     const sec = $('#recentSection');
@@ -1016,7 +1023,9 @@
     }
     grid.innerHTML = notes.map((n) => {
       const snippet = plainText(n).slice(0, 90);
-      return `<article class="home-card${batchSel.has(n.id) ? ' selected' : ''}" data-nid="${n.id}">
+      const tint = SJCats.catTintIndex(state.categories, n);
+      const tintStyle = tint === null ? '' : ` style="--card-tint: var(--ct${tint})"`;
+      return `<article class="home-card${batchSel.has(n.id) ? ' selected' : ''}" data-nid="${n.id}"${tintStyle}>
         <span class="home-card-sel" aria-hidden="true"></span>
         <div class="home-card-title">${n.starred ? I.starFill.replace('<svg', '<svg class="ico star"') : I.doc}<span>${escapeHtml(n.title || '无标题笔记')}</span></div>
         <p class="home-card-snippet">${escapeHtml(snippet) || '空笔记'}</p>

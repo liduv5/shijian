@@ -859,6 +859,9 @@
       const card = document.createElement('div');
       card.className = 'note-card' + (state.selNote === n.id ? ' active' : '') + (batchSel.has(n.id) ? ' selected' : '');
       card.dataset.id = n.id;
+      /* 卡片底色跟随所属分类颜色（未分类不设 → CSS 走白色）。 */
+      const tint = SJCats.catTintIndex(state.categories, n);
+      if (tint !== null) card.style.setProperty('--card-tint', `var(--ct${tint})`);
       card.draggable = !batchMode;
       const snippet = plainText(n).slice(0, 90);
       card.innerHTML = `
@@ -894,12 +897,16 @@
   function renderRecent() {
     const list = $('#recentList');
     if (!list) return;
-    list.innerHTML = recentNotes().map((n) => `
-      <div class="recent-item${state.selNote === n.id ? ' active' : ''}" data-nid="${n.id}" title="${escapeHtml(n.title || '无标题笔记')}">
+    list.innerHTML = recentNotes().map((n) => {
+      const tint = SJCats.catTintIndex(state.categories, n);
+      const tintStyle = tint === null ? '' : ` style="--card-tint: var(--ct${tint})"`;
+      return `
+      <div class="recent-item${state.selNote === n.id ? ' active' : ''}" data-nid="${n.id}" title="${escapeHtml(n.title || '无标题笔记')}"${tintStyle}>
         ${I.doc.replace('class="ico"', 'class="ico recent-ico"')}
         <span class="recent-title">${escapeHtml(n.title || '无标题笔记')}</span>
         <span class="recent-date">${fmtDate(n.updatedAt)}</span>
-      </div>`).join('');
+      </div>`;
+    }).join('');
   }
   function applyRecentState() {
     const sec = $('#recentSection');
@@ -1013,7 +1020,9 @@
     }
     grid.innerHTML = notes.map((n) => {
       const snippet = plainText(n).slice(0, 90);
-      return `<article class="home-card${batchSel.has(n.id) ? ' selected' : ''}" data-nid="${n.id}">
+      const tint = SJCats.catTintIndex(state.categories, n);
+      const tintStyle = tint === null ? '' : ` style="--card-tint: var(--ct${tint})"`;
+      return `<article class="home-card${batchSel.has(n.id) ? ' selected' : ''}" data-nid="${n.id}"${tintStyle}>
         <span class="home-card-sel" aria-hidden="true"></span>
         <div class="home-card-title">${n.starred ? I.starFill.replace('<svg', '<svg class="ico"') : I.doc}<span>${escapeHtml(n.title || '无标题笔记')}</span></div>
         <p class="home-card-snippet">${escapeHtml(snippet) || '空笔记'}</p>
@@ -2891,7 +2900,7 @@
 
   /* 发布版本标记：与 index.html 的 SWV 等六处同步，供维护核对，
      不参与界面，也不影响运行。 */
-  const APP_BUILD = '2026-11-29-006';
+  const APP_BUILD = '2026-11-29-007';
   /* 暴露给 index.html 的内联版本守卫：HTML 每次都是新的、脚本可能还是缓存里的旧版，
      内联脚本拿这个值一比就知道要不要弹「发现新版本」，不用等用户去点某个功能。 */
   window.__SJ_APP_BUILD__ = APP_BUILD;
@@ -6138,20 +6147,11 @@
     const ICON_FOLDER = '<svg viewBox="0 0 24 24" class="ico"><path d="M3 7h6l2 2h10v10H3z"/></svg>';
     const ICON_TRASH = '<svg viewBox="0 0 24 24" class="ico"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>';
     const ICON_GRIP = '<svg viewBox="0 0 24 24" class="ico"><path d="M4 8h16M4 16h16"/></svg>';
-    /* 华为备忘录 8 色：红/橙/黄/绿/青/蓝/紫/靛。分类把 color 存成 0-7 索引；
-       没存过 color 的老分类继续按同级顺序取色，界面不跳色。 */
-    const CAT_PALETTE = [
-      '#ea5455', '#f58b3c', '#f2c531', '#5cb85c',
-      '#3fc1c9', '#4a90e2', '#9b6dd6', '#5b5fc7',
-    ];
+    /* 华为备忘录 8 色：调色板和取色口径已收进 cat-core（分类树色卡、
+       编辑器色卡、笔记卡片背景共用），这里只留别名，不再写第二份色值。 */
+    const CAT_PALETTE = SJCats.CAT_PALETTE;
     function chipIndex(cat) {
-      if (Number.isInteger(cat.color) && cat.color >= 0 && cat.color <= CAT_PALETTE.length - 1) return cat.color;
-      const sibs = state.categories
-        .filter((c) => (c.parentId || null) === (cat.parentId || null))
-        .sort(byOrder);
-      const i = sibs.findIndex((c) => c.id === cat.id);
-      /* 未设色的老分类沿用截图里的黄/青/绿/红，映射到调色板 2/4/3/0。 */
-      return [2, 4, 3, 0][Math.max(0, i) % 4];
+      return SJCats.catColorIndex(state.categories, cat.id) ?? 0;
     }
     function folderRow(cat, depth) {
       const isRoot = !cat.parentId;

@@ -1186,5 +1186,24 @@ if (fs.existsSync(REG_PATH)) {
       && dFns.has(f.name) && cFns.has(f.name)));
 }
 
+/* 分类颜色 → 卡片背景（2026-11-29） */
+ok('分类淡色映射收在内核：显式色 / 回退色 / 未分类口径正确',
+  SJCats.CAT_PALETTE.length === 8
+  && SJCats.catColorIndex([{ id: 'a', name: '甲', order: 0, color: 5 }], 'a') === 5
+  && SJCats.catColorIndex([{ id: 'a', name: '甲', order: 0 }], 'a') === 2
+  && SJCats.catTintIndex([{ id: 'a', name: '甲', order: 0 }], { categoryId: '不存在' }) === null
+  && SJCats.catTintIndex([], { categoryId: null }) === null);
+ok('桌面三处卡片都注入分类淡色，未分类不注入',
+  (js.match(/catTintIndex/g) || []).length === 3
+  && /card\.style\.setProperty\('--card-tint', `var\(--ct\$\{tint\}\)`\)/.test(js)
+  && (js.match(/const tintStyle = tint === null \? '' : ` style="--card-tint: var\(--ct\$\{tint\}\)"`/g) || []).length === 2);
+ok('两端 CSS 有浅/深淡色，卡片背景走变量、选中与打开态不被压掉',
+  (css.match(/--ct[0-7]: #[0-9a-f]{6};/g) || []).length === 16   // 浅 8 + 深 8
+  && /html\[data-theme="dark"\] \{[\s\S]{0,400}--ct0: #[0-9a-f]{6};/.test(css)
+  && /\.note-card \{[\s\S]{0,300}background: var\(--card-tint, var\(--surface\)\);/.test(css)
+  && /\.note-card\.active \{[\s\S]{0,120}background: var\(--accent-soft\);/.test(css)
+  && /\.home-card \{[\s\S]{0,300}background: var\(--card-tint, var\(--surface\)\);/.test(css)
+  && /\.recent-item \{[\s\S]{0,300}background: var\(--card-tint, transparent\);/.test(css));
+
 console.log(`\n结果：${pass} 通过，${fail} 失败`);
 process.exit(fail ? 1 : 0);

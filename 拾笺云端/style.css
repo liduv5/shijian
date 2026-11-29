@@ -92,6 +92,16 @@ html[data-theme="light"] {
   --shadow-lg: 0 24px 60px -18px rgba(34, 32, 28, .28);
   --code-bg: #23282b;
   --sel: rgba(47, 111, 94, .16);
+  /* 分类淡色：--ctN 对应 cat-core 调色板索引 0-7，卡片背景共用。
+     浅色主题 = 主色 12% 混白；深色主题 = 主色 18% 混深底，避免夜间刺眼。 */
+  --ct0: #fceaeb;
+  --ct1: #fef1e8;
+  --ct2: #fdf8e6;
+  --ct3: #ebf6eb;
+  --ct4: #e8f8f9;
+  --ct5: #e9f2fc;
+  --ct6: #f3edfa;
+  --ct7: #ebecf8;
 }
 
 html[data-theme="dark"] {
@@ -101,6 +111,15 @@ html[data-theme="dark"] {
   --surface-3: #2c3134;
   --border: #2c3134;
   --border-strong: #3a4044;
+  /* 分类淡色（深色主题）：主色 18% 混深底，不刺眼。 */
+  --ct0: #40282a;
+  --ct1: #423225;
+  --ct2: #423c23;
+  --ct3: #273a2b;
+  --ct4: #213b3e;
+  --ct5: #233343;
+  --ct6: #322c41;
+  --ct7: #272a3e;
   --text: #e9e6e0;
   --text-2: #a3a7a3;
   --text-3: #767c78;
@@ -464,11 +483,12 @@ html[data-theme="dark"] .ico-moon { display: none; }
   padding: 0 8px 0 6px;
   border-radius: var(--r-sm);
   color: var(--text-2);
+  background: var(--card-tint, transparent);
   cursor: pointer;
   user-select: none;
   transition: background .13s, color .13s;
 }
-.recent-item:hover { background: var(--surface-2); color: var(--text); }
+.recent-item:hover { background: var(--card-tint, var(--surface-2)); color: var(--text); }
 .recent-item.active { background: var(--accent-soft); color: var(--accent); }
 .recent-ico { width: 13px; height: 13px; flex: none; color: var(--text-3); }
 .recent-item.active .recent-ico { color: var(--accent); }
@@ -752,10 +772,11 @@ mark { background: rgba(255, 193, 7, .42); color: inherit; border-radius: 2px; p
   cursor: pointer;
   position: relative;
   border: 1px solid transparent;
+  background: var(--card-tint, var(--surface));
   transition: background .14s, border-color .14s;
   margin-bottom: 2px;
 }
-.note-card:hover { background: var(--surface-2); }
+.note-card:hover { background: var(--card-tint, var(--surface-2)); }
 .note-card.active {
   background: var(--accent-soft);
   border-color: var(--accent-line);
@@ -3022,7 +3043,7 @@ body.sj-tip-open:not(.sj-note-open) .sj-fab {
    一并收回默认 surface。当前打开那篇（.active）和勾选态（.selected）是常驻标识，保留。 */
 .note-card, .note-more { -webkit-tap-highlight-color: transparent; }
 @media (hover: none) {
-  .note-card:hover:not(.active):not(.selected) { background: var(--surface); }
+  .note-card:hover:not(.active):not(.selected) { background: var(--card-tint, var(--surface)); }
 }
 
 @media (max-width: 980px) {

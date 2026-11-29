@@ -84,6 +84,16 @@ html[data-theme="light"] {
   --shadow-lg: 0 24px 60px -18px rgba(34, 32, 28, .28);
   --code-bg: #23282b;
   --sel: rgba(67, 64, 58, .13);
+  /* 分类淡色：--ctN 对应 cat-core 调色板索引 0-7，卡片背景共用。
+     浅色主题 = 主色 12% 混白；深色主题 = 主色 18% 混深底，避免夜间刺眼。 */
+  --ct0: #fceaeb;
+  --ct1: #fef1e8;
+  --ct2: #fdf8e6;
+  --ct3: #ebf6eb;
+  --ct4: #e8f8f9;
+  --ct5: #e9f2fc;
+  --ct6: #f3edfa;
+  --ct7: #ebecf8;
 }
 
 html[data-theme="dark"] {
@@ -93,6 +103,15 @@ html[data-theme="dark"] {
   --surface-3: #2c3134;
   --border: #2c3134;
   --border-strong: #3a4044;
+  /* 分类淡色（深色主题）：主色 18% 混深底，不刺眼。 */
+  --ct0: #40282a;
+  --ct1: #423225;
+  --ct2: #423c23;
+  --ct3: #273a2b;
+  --ct4: #213b3e;
+  --ct5: #233343;
+  --ct6: #322c41;
+  --ct7: #272a3e;
   --text: #e9e6e0;
   --text-2: #a3a7a3;
   --text-3: #767c78;
@@ -488,11 +507,12 @@ html[data-theme="dark"] .ico-moon { display: none; }
   padding: 0 8px 0 6px;
   border-radius: var(--r-sm);
   color: var(--text-2);
+  background: var(--card-tint, transparent);
   cursor: pointer;
   user-select: none;
   transition: background .13s, color .13s;
 }
-.recent-item:hover { background: var(--surface-2); color: var(--text); }
+.recent-item:hover { background: var(--card-tint, var(--surface-2)); color: var(--text); }
 .recent-item.active { background: var(--accent-soft); color: var(--accent); }
 .recent-ico { width: 13px; height: 13px; flex: none; color: var(--text-3); }
 .recent-item.active .recent-ico { color: var(--accent); }
@@ -825,11 +845,11 @@ html[data-theme="dark"] #homeNewNote:hover {
   padding: 13px 14px 11px;
   border: 1px solid var(--border);
   border-radius: 12px;
-  background: var(--surface);
+  background: var(--card-tint, var(--surface));
   cursor: pointer;
   transition: border-color .14s, box-shadow .14s, background .14s, transform .1s;
 }
-.home-card:hover { border-color: var(--accent-line); background: var(--surface); box-shadow: 0 6px 18px rgba(0, 0, 0, .06); }
+.home-card:hover { border-color: var(--accent-line); background: var(--card-tint, var(--surface)); box-shadow: 0 6px 18px rgba(0, 0, 0, .06); }
 .home-card:active { transform: translateY(1px); }
 /* 多选整理：宽屏没有列表栏，多选条浮在编辑区底部，主区正好是这张网格。
    之前只给列表卡（.note-card）加了选中态，网格卡没有 → 勾了看不出勾了哪几篇。
@@ -962,10 +982,11 @@ html[data-theme="dark"] #homeNewNote:hover {
   cursor: pointer;
   position: relative;
   border: 1px solid transparent;
+  background: var(--card-tint, var(--surface));
   transition: background .14s, border-color .14s;
   margin-bottom: 2px;
 }
-.note-card:hover { background: var(--surface-2); }
+.note-card:hover { background: var(--card-tint, var(--surface-2)); }
 .note-card.active {
   background: var(--accent-soft);
   border-color: var(--accent-line);
