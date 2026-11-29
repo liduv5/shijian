@@ -2440,6 +2440,30 @@
     sel.addRange(r);
   }
 
+  /** 把光标放到元素正文末尾（2026-11-29：点「编辑」进已有笔记时落点）。
+     浏览器 focus() 无选区时默认落开头，与「接着写」的意图相反。
+     落「最后一个文本节点末尾」而非容器末尾：容器末尾（selectNodeContents +
+     collapse(false)）在部分内核 getClientRects() 为空、光标画不出来。
+     空正文 / 结尾是图片表格时没有文本节点，才退回容器末尾。 */
+  function caretToEnd(el) {
+    if (!el) return;
+    const r = document.createRange();
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    let last = null, n;
+    while ((n = walker.nextNode())) if (String(n.nodeValue).length) last = n;
+    if (last) {
+      r.setStart(last, last.nodeValue.length);
+      r.collapse(true);
+    } else {
+      r.selectNodeContents(el);
+      r.collapse(false);
+    }
+    const sel = window.getSelection();
+    if (!sel) return;
+    sel.removeAllRanges();
+    sel.addRange(r);
+  }
+
   /** 是否没有任何可见内容（空段落、只剩一个 <br>） */
   function isEmptyBlock(el) {
     if (!el || el.nodeType !== 1) return false;
@@ -2867,7 +2891,7 @@
 
   /* 发布版本标记：与 index.html 的 SWV 等六处同步，供维护核对，
      不参与界面，也不影响运行。 */
-  const APP_BUILD = '2026-11-29-005';
+  const APP_BUILD = '2026-11-29-006';
   /* 暴露给 index.html 的内联版本守卫：HTML 每次都是新的、脚本可能还是缓存里的旧版，
      内联脚本拿这个值一比就知道要不要弹「发现新版本」，不用等用户去点某个功能。 */
   window.__SJ_APP_BUILD__ = APP_BUILD;
@@ -7322,7 +7346,15 @@
           /* 点了正文里某个位置 = 用户要写字，这时才唤起输入法。
              其它入口（新建草稿）也走 focusTyping，保证键盘策略是 auto。 */
           focusTyping(target);
-          if (point) caretTo(point.x, point.y);
+          if (point) {
+            /* 明确点了正文某处：光标落点击处，不抢用户选的位置 */
+            caretTo(point.x, point.y);
+          } else {
+            /* 从「编辑」按钮进来没有点击位置：落正文末尾（2026-11-29）。
+               浏览器默认 focus() 落开头（顶格），与「接着写」相反。
+               revealTypingCaret 随后把末尾那行滚进可视区，光标始终看得见。 */
+            caretToEnd(target);
+          }
         }, 0);
       } else {
         setKbManual(false);

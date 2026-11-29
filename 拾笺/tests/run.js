@@ -69,6 +69,13 @@ ok('点正文不再进编辑态（enterEditAt / downPoint / enterTimer 全拆）
   && !/enterTimer/.test(js) && !/hasRealSelection\(\)/.test(js)
   && !/cancelEnterEdit/.test(js));
 ok('完成按钮回阅读态', /sjDoneBtn[\s\S]{0,200}setNoteMode\(false\)/.test(js));
+/* 2026-11-29：点「编辑」进已有笔记，光标落正文末尾而非顶格。
+   浏览器 focus() 无选区默认落开头，与「接着写」相反；用折叠选区到末尾修。
+   草稿 focus:false 不受影响，仍由 openNote 聚焦标题栏。 */
+ok('点编辑进编辑态：光标落正文末尾（focus:false 的草稿不受影响）',
+  /function caretToEnd\(el\) \{[\s\S]{0,320}createTreeWalker\(el, NodeFilter\.SHOW_TEXT\)[\s\S]{0,260}r\.setStart\(last, last\.nodeValue\.length\);/.test(js)
+  && /t\.focus\(\{ preventScroll: true \}\);[\s\S]{0,220}caretToEnd\(t\);/.test(js)
+  && /setNoteMode\(true, \{ focus: false \}\)/.test(js));
 
 /* 编辑区第二行只有分类名是热区，日期不可点 */
 ok('分类名是独立按钮（带 data-meta-cat）', /metaInfoHTML\(/.test(js) && /data-meta-cat="1"/.test(js));

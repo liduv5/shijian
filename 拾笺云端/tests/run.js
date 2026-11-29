@@ -15,7 +15,7 @@ const crypto = require('crypto');
 
 const CLOUD = path.join(__dirname, '..');
 const DESKTOP = path.join(CLOUD, '..', '拾笺');
-const BUILD = '2026-11-29-005';
+const BUILD = '2026-11-29-006';
 const SC = 'X4WPKTHLIN';
 const SHARED = ['export.js', 'sjplus.js', 'sjplus.css', 'backlinks.js', 'conflict.js', 'diffview.js', 'fts.js',
   /* 2026-11-26：富文本⇄Markdown 的内核也收成两端一份，
@@ -596,6 +596,14 @@ ok('阅读态进编辑只有顶栏一颗按钮，点正文不再跳进编辑',
   && /\.sj-nh-edit \{[\s\S]{0,500}body\.sj-note-open:not\(\.sj-note-edit\) \.sj-nh-edit \{ display: flex; \}/.test(styleSrc)
   /* 阅读态顶栏右侧要让开固定的四点按钮（52 + 12 间隙）；110px 会把标题挤掉近 50px */
   && /body\.sj-note-open:not\(\.sj-note-edit\) \.sj-note-head \{ padding-right: 64px; \}/.test(styleSrc));
+
+/* 2026-11-29：点「编辑」进已有笔记，光标落正文末尾而非顶格。
+   浏览器 focus() 无选区默认落开头，与「接着写」相反；用折叠选区到末尾修。
+   有点击位置（点正文某处）仍走 caretTo，保留用户选的位置。 */
+ok('点编辑按钮进编辑态：光标落正文末尾，点正文仍落点击处',
+  /function caretToEnd\(el\) \{[\s\S]{0,320}createTreeWalker\(el, NodeFilter\.SHOW_TEXT\)[\s\S]{0,260}r\.setStart\(last, last\.nodeValue\.length\);/.test(appSrc)
+  && /if \(point\) \{[\s\S]{0,200}caretTo\(point\.x, point\.y\);[\s\S]{0,200}\} else \{[\s\S]{0,240}caretToEnd\(target\);/.test(appSrc)
+  && /focusTyping\(target\);/.test(appSrc));
 
 /* 同一个动作两端必须是同一个符号：以前手机端是一颗写着「编辑」的胶囊，
    电脑端是一枚铅笔，同一件事给人两种视觉信号。现在统一成铅笔。 */

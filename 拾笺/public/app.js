@@ -1656,7 +1656,11 @@
       if (opts.focus !== false) {
         setTimeout(() => {
           const t = $('#richPane');
-          if (t) t.focus();
+          if (!t) return;
+          t.focus({ preventScroll: true });
+          /* 光标落正文末尾：浏览器默认 focus() 会落在开头（顶格），
+             与「接着写」相反。preventScroll + 折叠选区不额外滚视图。 */
+          caretToEnd(t);
         }, 0);
       }
     } else {
@@ -3346,6 +3350,30 @@
     r.setStart(el, 0);
     r.collapse(true);
     const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(r);
+  }
+
+  /** 把光标放到元素正文末尾（2026-11-29：点「编辑」进已有笔记时落点）。
+     浏览器 focus() 无选区时默认落开头，与「接着写」的意图相反。
+     落「最后一个文本节点末尾」而非容器末尾：容器末尾（selectNodeContents +
+     collapse(false)）在部分内核 getClientRects() 为空、光标画不出来。
+     空正文 / 结尾是图片表格时没有文本节点，才退回容器末尾。 */
+  function caretToEnd(el) {
+    if (!el) return;
+    const r = document.createRange();
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    let last = null, n;
+    while ((n = walker.nextNode())) if (String(n.nodeValue).length) last = n;
+    if (last) {
+      r.setStart(last, last.nodeValue.length);
+      r.collapse(true);
+    } else {
+      r.selectNodeContents(el);
+      r.collapse(false);
+    }
+    const sel = window.getSelection();
+    if (!sel) return;
     sel.removeAllRanges();
     sel.addRange(r);
   }
