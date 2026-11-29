@@ -4340,11 +4340,13 @@ html[data-theme="dark"] .pwd-tip button { color: #1c1a17; }
     width: 2px; border-radius: 1px;
     background: var(--text);
     pointer-events: none;
-    /* 常亮，不闪：原生光标已被 body.sj-caret-drawn 设成 transparent，
-       这根必须是「只要编辑就在」的唯一可见光标。闪烁动画（无论 CSS 还是 JS）
-       都会出现「看不见的那一帧」，内核一旦卡住那一帧就是「光标突然没了」
-       （用户 2026-11-28 反复反馈）。自绘竖线静止常亮，最稳。 */
+    /* 闪烁和标题栏原生光标保持一致，但绝不闪到 0：原生光标已被
+       body.sj-caret-drawn 设成 transparent，这根是唯一的可见光标。
+       闪烁交给 app.js 的定时器切 .blink-off，最暗也留 .38——
+       内核卡在透明帧时也不会「光标突然没了」（用户 2026-11-28 反馈）。 */
   }
+  /* 不用 CSS animation：它会把 opacity 打到 0，卡帧就消失 */
+  .sj-caret-mark.blink-off { opacity: .38; }
   .sj-caret-mark.hidden { display: none; }
   /* 只有自绘光标真的画出来了才藏原生光标：万一本脚本没画出（选区不在这里、
      失焦等），原生光标还在，用户不会「一根都没有」 */

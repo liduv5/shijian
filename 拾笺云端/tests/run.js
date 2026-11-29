@@ -15,7 +15,7 @@ const crypto = require('crypto');
 
 const CLOUD = path.join(__dirname, '..');
 const DESKTOP = path.join(CLOUD, '..', '拾笺');
-const BUILD = '2026-11-29-001';
+const BUILD = '2026-11-29-002';
 const SC = 'X4WPKTHLIN';
 const SHARED = ['export.js', 'sjplus.js', 'sjplus.css', 'backlinks.js', 'conflict.js', 'diffview.js', 'fts.js',
   /* 2026-11-26：富文本⇄Markdown 的内核也收成两端一份，
@@ -797,12 +797,14 @@ ok('自绘光标跟着字色变：改成紫字，光标就是紫的',
   /const col = cmColorAt\(r\);[\s\S]{0,80}el\.style\.background = col/.test(appSrc) &&
   /\.sj-caret-mark \{[\s\S]{0,220}background: var\(--text\)/.test(styleSrc));
 
-ok('自绘光标常亮不闪、编辑态下绝不因失焦/滚出可视区而消失',
-  /* 完全没有闪烁：CSS 动画、JS 定时器、.blink-off 都不许再出现 */
+ok('自绘光标半透明闪烁（1↔.38，不闪到 0）、编辑态下绝不因失焦/滚出可视区而消失',
+  /* 闪烁只允许 .blink-off 的 .38，绝不用 CSS animation 闪到 0 */
   !/animation:\s*sj-caret-blink/.test(styleSrc) &&
   !/@keyframes\s+sj-caret-blink/.test(styleSrc) &&
-  !/blink-off/.test(styleSrc) &&
-  !/toggle\('blink-off'\)/.test(appSrc) &&
+  /\.sj-caret-mark\.blink-off \{ opacity: \.38; \}/.test(styleSrc) &&
+  /setInterval\(\(\) => \{[\s\S]{0,180}classList\.toggle\('blink-off'\)[\s\S]{0,40}\}, 530\)/.test(appSrc) &&
+  /* 重绘不许清掉闪烁状态，否则定时器切的 .blink-off 每次都被抹掉 */
+  !/el\.classList\.remove\('blink-off'\)/.test(appSrc) &&
   /* 编辑态只排除「非窄屏 / 非编辑」；不再因 focus / styleSheet 状态而隐藏 */
   /if \(!NARROW\(\) \|\| !editing\) \{ cmHide\(\); return; \}/.test(appSrc) &&
   /* 选区不在正文时造一个折叠选区兜底，不留「一根都没有」的空窗 */
@@ -818,6 +820,14 @@ ok('空段落光标落在正文行首：getClientRects 为空时用 padding 算�
   /if \(!box\) \{[\s\S]{0,900}top: top,[\s\S]{0,60}height: lh/.test(appSrc) &&
   !/if \(!el \|\| !el\.getBoundingClientRect\) \{ cmHide\(\); return; \}/.test(appSrc) &&
   /const pcs = window\.getComputedStyle\(pane\)/.test(appSrc));
+
+/* 2026-11-29：标题栏原生光标 + 正文自绘光标两根同时出现。焦点明确在标题栏时
+   正文这根必须收起；只排除标题栏（不用「焦点必须在正文」），免得键盘弹起
+   焦点短暂落 BODY 时把光标收掉，回退 204 的坑。 */
+ok('光标全局唯一：焦点在标题栏时正文不画自绘光标，点正文才出现',
+  /const ae = document\.activeElement;[\s\S]{0,80}ae\.id === 'titleInput'\) \{ cmHide\(\); return; \}/.test(appSrc) &&
+  /* 反向判断的证据：不能写成「焦点必须是 richPane 才画」 */
+  !/activeElement === pane\)\s*\{\s*cmPaint\(\)/.test(appSrc));
 
 ok('点 A 打开面板不闪屏：等键盘收完再弹、面板不透明上滑、高度只量一次、光标行滑过去而不是跳过去',
   /* 面板要占 378px 底边：可视区只剩「键盘那么点高」时先别弹，

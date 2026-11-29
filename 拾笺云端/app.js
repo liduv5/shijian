@@ -2848,7 +2848,7 @@
 
   /* 发布版本标记：与 index.html 的 SWV 等六处同步，供维护核对，
      不参与界面，也不影响运行。 */
-  const APP_BUILD = '2026-11-29-001';
+  const APP_BUILD = '2026-11-29-002';
   /* 暴露给 index.html 的内联版本守卫：HTML 每次都是新的、脚本可能还是缓存里的旧版，
      内联脚本拿这个值一比就知道要不要弹「发现新版本」，不用等用户去点某个功能。 */
   window.__SJ_APP_BUILD__ = APP_BUILD;
@@ -6833,6 +6833,13 @@
          位置按可视区 clamp，光标始终看得见。 */
       const editing = document.body.classList.contains('sj-note-edit');
       if (!NARROW() || !editing) { cmHide(); return; }
+      /* 焦点唯一：光标在页面只能有一根。焦点明确在标题栏时，正文这根自绘
+         必须收起来——新建笔记默认就停在标题栏，原来正文照样画，于是标题栏
+         原生光标 + 正文自绘光标两根并存（用户 2026-11-29 反馈）。
+         这里用反向判断（只排除标题栏），不要求「焦点必须在正文」：
+         键盘弹起时焦点会短暂落到 BODY，那种情况仍要画，否则回退 204 的坑。 */
+      const ae = document.activeElement;
+      if (ae && ae.id === 'titleInput') { cmHide(); return; }
       let r = cmLiveRange();
       if (!r || !r.collapsed) {
         /* 选区还没进正文 / 被扩选时，退回上次位置；连上次都没有就在正文开头
@@ -6882,11 +6889,10 @@
       el.style.height = h + 'px';
       const col = cmColorAt(r);
       if (col) el.style.background = col;
-      /* 常亮：不再用闪烁定时器切 .blink-off。用户反复遇到「闪着闪着就没了」，
-         最稳的做法是根本没有「闪」这个动作；自绘光标像一根静止的竖线，
-         只要还在编辑就一直在。 */
+      /* 半透明闪烁：只切 .blink-off（opacity 1↔.38），绝不闪到 0。
+         这里不再 remove('blink-off')——闪烁由下面的定时器独占，
+         否则每次重绘都把闪烁状态清掉，光标就不闪了（2026-11-29 反馈）。 */
       el.classList.remove('hidden');
-      el.classList.remove('blink-off');
       document.body.classList.add('sj-caret-drawn');
     }
     /* 选区变了、滚动了、调完格式都走这里：位置重算一遍 */
@@ -6922,6 +6928,14 @@
       /* 兜底：个别内核滚动时不派发 scroll（或被节流得很厉害），
          每 250ms 对一次位置，代价只有一次 getClientRects。 */
       setInterval(cmPaint, 250);
+      /* 闪烁：只切 .blink-off（CSS 里 opacity 1↔.38），绝不闪到 0。
+         原来用 CSS animation 闪到 0，内核卡在透明帧时原生又被藏，
+         就是「光标闪一下不见」；现在最暗 .38，卡住也看得见。
+         只动可见的光标，隐藏时不切，避免定时器把它从 hidden 状态搅乱。 */
+      setInterval(() => {
+        const m = cmEnsure();
+        if (!m.classList.contains('hidden')) m.classList.toggle('blink-off');
+      }, 530);
     })();
     /* 面板是 fixed 定位，量出真实高度交给 CSS，把编辑区整体抬到它上方 */
     function syncSheetHeight() {
