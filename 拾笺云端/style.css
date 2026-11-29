@@ -806,7 +806,7 @@ mark { background: rgba(255, 193, 7, .42); color: inherit; border-radius: 2px; p
   line-height: 1.6;
   color: var(--text-3);
   display: -webkit-box;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 1;
   -webkit-box-orient: vertical;
   overflow: hidden;
   margin-bottom: 7px;

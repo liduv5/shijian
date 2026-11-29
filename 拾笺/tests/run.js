@@ -1204,6 +1204,10 @@ ok('两端 CSS 有浅/深淡色，卡片背景走变量、选中与打开态不�
   && /\.note-card\.active \{[\s\S]{0,120}background: var\(--accent-soft\);/.test(css)
   && /\.home-card \{[\s\S]{0,300}background: var\(--card-tint, var\(--surface\)\);/.test(css)
   && /\.recent-item \{[\s\S]{0,300}background: var\(--card-tint, transparent\);/.test(css));
+ok('桌面列表卡与网格卡正文只显示一行',
+  /\.note-card-snippet \{[\s\S]{0,200}-webkit-line-clamp: 1;/.test(css)
+  && /\.home-card-snippet \{[\s\S]{0,200}-webkit-line-clamp: 1;/.test(css)
+  && !/-webkit-line-clamp: [23];/.test(css));
 
 console.log(`\n结果：${pass} 通过，${fail} 失败`);
 process.exit(fail ? 1 : 0);

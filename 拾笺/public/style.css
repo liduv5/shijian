@@ -904,7 +904,7 @@ html[data-theme="dark"] #homeNewNote:hover {
   line-height: 1.6;
   color: var(--text-3);
   display: -webkit-box;
-  -webkit-line-clamp: 3;
+  -webkit-line-clamp: 1;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
@@ -1016,7 +1016,7 @@ html[data-theme="dark"] #homeNewNote:hover {
   line-height: 1.6;
   color: var(--text-3);
   display: -webkit-box;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 1;
   -webkit-box-orient: vertical;
   overflow: hidden;
   margin-bottom: 7px;
