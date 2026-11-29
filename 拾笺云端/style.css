@@ -4331,26 +4331,11 @@ html[data-theme="dark"] .pwd-tip button { color: #1c1a17; }
     color: var(--text-3); text-align: center;
   }
 
-  /* ---- 自绘光标：面板开着、键盘压着时，手机内核不保证一直画原生光标。
-     这里在正文上方画一根自己的，跟着文字滚（位置由脚本按选区算）。
-     窄屏编辑态一律用自绘的，原生那条设成透明避免两根一起闪——
-     只在面板开着时换，收起面板那一刻光标会断一下（用户 2026-11-21 反馈）。 */
-  .sj-caret-mark {
-    position: fixed; z-index: 91;
-    width: 2px; border-radius: 1px;
-    background: var(--text);
-    pointer-events: none;
-    /* 闪烁和标题栏原生光标保持一致，但绝不闪到 0：原生光标已被
-       body.sj-caret-drawn 设成 transparent，这根是唯一的可见光标。
-       闪烁交给 app.js 的定时器切 .blink-off，最暗也留 .38——
-       内核卡在透明帧时也不会「光标突然没了」（用户 2026-11-28 反馈）。 */
-  }
-  /* 不用 CSS animation：它会把 opacity 打到 0，卡帧就消失 */
-  .sj-caret-mark.blink-off { opacity: .38; }
-  .sj-caret-mark.hidden { display: none; }
-  /* 只有自绘光标真的画出来了才藏原生光标：万一本脚本没画出（选区不在这里、
-     失焦等），原生光标还在，用户不会「一根都没有」 */
-  body.sj-caret-drawn .rich-pane { caret-color: transparent; }
+  /* 正文光标用浏览器原生（与标题栏一致，真闪烁）。
+     2026-11-29 起移除自绘光标：此前为「键盘被压住时内核不画原生光标」手绘一根，
+     但 JS 定时器只能做 1↔.38 的「一黑一灰」假闪烁，且衍生出空段落定位、
+     失焦消失、两根并存、SW 换版等一系列问题。现代内核认 virtualkeyboardpolicy，
+     打字态原生光标可靠，故不再覆盖 caret-color。 */
 
   .sj-ss-head {
     display: flex; align-items: center; justify-content: space-between;

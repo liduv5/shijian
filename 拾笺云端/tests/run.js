@@ -15,7 +15,7 @@ const crypto = require('crypto');
 
 const CLOUD = path.join(__dirname, '..');
 const DESKTOP = path.join(CLOUD, '..', '拾笺');
-const BUILD = '2026-11-29-002';
+const BUILD = '2026-11-29-003';
 const SC = 'X4WPKTHLIN';
 const SHARED = ['export.js', 'sjplus.js', 'sjplus.css', 'backlinks.js', 'conflict.js', 'diffview.js', 'fts.js',
   /* 2026-11-26：富文本⇄Markdown 的内核也收成两端一份，
@@ -706,7 +706,7 @@ ok('输入法：格式操作静默聚焦不弹键盘，点正文才唤起输入�
   /function openStyleSheet\(\) \{[\s\S]{0,420}hideSoftKeyboard\(\)/.test(appSrc) &&
   /* 收起面板不立刻放开键盘策略：一撤属性输入法就弹，和高度回落叠起来就是闪屏 */
   !/function closeStyleSheet\(\) \{[\s\S]{0,600}setKbManual\(false\)/.test(appSrc) &&
-  /function closeStyleSheet\(\) \{[\s\S]{0,1100}cmSettle\(\)/.test(appSrc) &&
+  /function closeStyleSheet\(\) \{[\s\S]{0,1300}focusQuiet\(rp\)/.test(appSrc) &&
   /* 收起时面板淡出再隐藏，别在编辑区回落时留一块空白 */
   /\.sj-style-sheet\.sj-ss-closing \{[\s\S]{0,160}opacity: 0/.test(styleSrc) &&
   /clearTimeout\(ssCloseTimer\)/.test(appSrc) &&
@@ -747,33 +747,29 @@ ok('光标常驻 + 面板不误关：收键盘后焦点仍在正文，点正文�
   /* 只有一根光标时点 B/I/U 也要有反馈：先选中所在段落再套格式 */
   /if \(NARROW\(\) && \/\^\(bold\|italic\|underline\)\$\//.test(appSrc) &&
   (appSrc.match(/function ensureBlockSel\(/g) || []).length === 1 &&
-  /* 自绘光标：手机内核不保证聚焦时一直画原生光标，面板开着就自己画一根 */
-  /\.sj-caret-mark \{[\s\S]{0,220}position: fixed/.test(styleSrc) &&
-  /body\.sj-caret-drawn \.rich-pane \{ caret-color: transparent; \}/.test(styleSrc) &&
-  /function cmHide\(\) \{[\s\S]{0,220}classList\.remove\('sj-caret-drawn'\)/.test(appSrc) &&
-  /document\.body\.classList\.add\('sj-caret-drawn'\)/.test(appSrc) &&
-  /function cmPaint\(\) \{[\s\S]{0,3200}classList\.remove\('hidden'\)/.test(appSrc) &&
-  /caretRefresh = cmSync/.test(appSrc) &&
-  (appSrc.match(/refreshCaret\(\)/g) || []).length >= 6 &&
-  /pane\.addEventListener\('scroll'[\s\S]{0,200}cmPaint\(\)/.test(appSrc) &&
-  /* 兜底对位改成全局定时（cmPaint 自己判断该不该画） */
-  /setInterval\(cmPaint, 250\)/.test(appSrc) &&
-  /* 窄屏编辑态一直画，且不再因失焦 / 面板状态而隐藏：
-     键盘弹起会短暂抢焦点、把正文压短，那时藏掉就再也回不来 */
-  /if \(!NARROW\(\) \|\| !editing\) \{ cmHide\(\); return; \}/.test(appSrc) &&
-  !/!\(focused \|\| styleSheetOpen\(\) \|\| styleSheetPending\(\)\)/.test(appSrc) &&
-  /document\.addEventListener\('selectionchange', cmPaint\)/.test(appSrc));
+  /* 2026-11-29 光标回归浏览器原生：与标题栏一样由内核真闪（有/无），
+     不再自绘——自绘只做得出 1↔.38 的「一黑一灰」假闪烁，还衍生一堆补丁 */
+  !/sj-caret-mark/.test(styleSrc) &&
+  !/sj-caret-drawn/.test(styleSrc) &&
+  !/caret-color:\s*transparent/.test(styleSrc) &&
+  !/function cmPaint\(/.test(appSrc) &&
+  !/function cmEnsure\(/.test(appSrc) &&
+  !/setInterval\(cmPaint/.test(appSrc) &&
+  !/classList\.toggle\('blink-off'\)/.test(appSrc) &&
+  /* refreshCaret 保留成 no-op 空壳，调用点不用改，但不再有人给它赋值 */
+  /function refreshCaret\(\) \{[\s\S]{0,120}if \(!caretRefresh\) return;/.test(appSrc) &&
+  !/caretRefresh = cmSync/.test(appSrc));
 
-ok('收起样式面板不闪屏：高度回落有过渡、键盘不抢着弹、光标不断',
+ok('收起样式面板不闪屏：高度回落有过渡、键盘不抢着弹、收起后焦点回正文',
   /* 过渡写在基础规则上，收起时才不会从 378 瞬跳到 56 */
   /body\.sj-note-open \.app \{[\s\S]{0,300}transition: bottom \.18s/.test(styleSrc) &&
-  /function cmSettle\(\) \{[\s\S]{0,200}forEach\(\(t\) => setTimeout\(cmPaint, t\)\)/.test(appSrc) &&
-  /function closeStyleSheet\(\) \{[\s\S]{0,1100}cmSettle\(\)/.test(appSrc) &&
+  /* 光标已回归原生，不再有自绘补画定时器；收起后靠焦点回正文让原生光标继续 */
+  !/cmSettle/.test(appSrc) &&
+  /function closeStyleSheet\(\) \{[\s\S]{0,1300}focusQuiet\(rp\)/.test(appSrc) &&
   /* 收起时面板淡出再隐藏，别在编辑区回落时留一块空白 */
   /\.sj-style-sheet\.sj-ss-closing \{[\s\S]{0,160}opacity: 0/.test(styleSrc) &&
   /clearTimeout\(ssCloseTimer\)/.test(appSrc) &&
-  /STYLE_SHEET\.classList\.add\('sj-ss-closing'\)/.test(appSrc) &&
-  /function openSheetNow\(\) \{[\s\S]{0,900}cmSettle\(\)/.test(appSrc));
+  /STYLE_SHEET\.classList\.add\('sj-ss-closing'\)/.test(appSrc));
 
 ok('列表：数字/字母/圆点/待办可互相换类型，数字列表真的是 <ol>',
   /* 数字列表必须走 insertOrderedList，之前只判了 alpha，点数字出来是圆点 */
@@ -792,42 +788,21 @@ ok('列表：数字/字母/圆点/待办可互相换类型，数字列表真的�
   (appSrc.match(/function retagList\(/g) || []).length === 1 &&
   (appSrc.match(/function unwrapList\(/g) || []).length === 1);
 
-ok('自绘光标跟着字色变：改成紫字，光标就是紫的',
-  /function cmColorAt\(r\) \{[\s\S]{0,420}getComputedStyle\(n\)\.color/.test(appSrc) &&
-  /const col = cmColorAt\(r\);[\s\S]{0,80}el\.style\.background = col/.test(appSrc) &&
-  /\.sj-caret-mark \{[\s\S]{0,220}background: var\(--text\)/.test(styleSrc));
+/* 2026-11-29：正文光标彻底回归浏览器原生。此前自绘光标用 JS 定时器切
+   opacity 1↔.38，只能做「一黑一灰」的假闪烁，跟标题栏真闪不一致；
+   而且为它打了 203/204/205/001/002 五个构建的补丁。现整体移除。 */
+ok('正文光标用浏览器原生、与标题栏一致真闪烁：无任何自绘残留',
+  !/sj-caret-mark/.test(styleSrc) &&
+  !/sj-caret-drawn/.test(styleSrc) &&
+  !/sj-caret-blink/.test(styleSrc) &&
+  !/caret-color:\s*transparent/.test(styleSrc) &&
+  !/cmColorAt|cmPaint|cmEnsure|cmHide|cmSync|cmSettle|cmLiveRange/.test(appSrc) &&
+  !/toggle\('blink-off'\)/.test(appSrc) &&
+  /* 焦点唯一由原生焦点天然保证：不留自绘刷新桥 */
+  !/SJCaretRefresh/.test(appSrc));
 
-ok('自绘光标半透明闪烁（1↔.38，不闪到 0）、编辑态下绝不因失焦/滚出可视区而消失',
-  /* 闪烁只允许 .blink-off 的 .38，绝不用 CSS animation 闪到 0 */
-  !/animation:\s*sj-caret-blink/.test(styleSrc) &&
-  !/@keyframes\s+sj-caret-blink/.test(styleSrc) &&
-  /\.sj-caret-mark\.blink-off \{ opacity: \.38; \}/.test(styleSrc) &&
-  /setInterval\(\(\) => \{[\s\S]{0,180}classList\.toggle\('blink-off'\)[\s\S]{0,40}\}, 530\)/.test(appSrc) &&
-  /* 重绘不许清掉闪烁状态，否则定时器切的 .blink-off 每次都被抹掉 */
-  !/el\.classList\.remove\('blink-off'\)/.test(appSrc) &&
-  /* 编辑态只排除「非窄屏 / 非编辑」；不再因 focus / styleSheet 状态而隐藏 */
-  /if \(!NARROW\(\) \|\| !editing\) \{ cmHide\(\); return; \}/.test(appSrc) &&
-  /* 选区不在正文时造一个折叠选区兜底，不留「一根都没有」的空窗 */
-  /r = document\.createRange\(\);[\s\S]{0,120}r\.collapse\(true\)/.test(appSrc) &&
-  /* 滚出可视区改成 clamp 到边界，不再 cmHide */
-  /Math\.max\(pr\.top \+ 2, Math\.min\(box\.top, pr\.bottom - h - 2\)\)/.test(appSrc) &&
-  !/y \+ h < pr\.top \|\| \(!sheetUp && y > pr\.bottom\)/.test(appSrc));
-
-/* 2026-11-29：新建空笔记里光标画在 left=0（正文 padding 左边），删空格后正文只剩
-   <br>、getClientRects() 返回 []，光标就"消失"。空段落 fallback 必须算 padding。 */
-ok('空段落光标落在正文行首：getClientRects 为空时用 padding 算位置，不再 cmHide',
-  /if \(!box\) \{[\s\S]{0,900}left: pr\.left \+ \(parseFloat\(pcs\.paddingLeft\) \|\| 0\)/.test(appSrc) &&
-  /if \(!box\) \{[\s\S]{0,900}top: top,[\s\S]{0,60}height: lh/.test(appSrc) &&
-  !/if \(!el \|\| !el\.getBoundingClientRect\) \{ cmHide\(\); return; \}/.test(appSrc) &&
-  /const pcs = window\.getComputedStyle\(pane\)/.test(appSrc));
-
-/* 2026-11-29：标题栏原生光标 + 正文自绘光标两根同时出现。焦点明确在标题栏时
-   正文这根必须收起；只排除标题栏（不用「焦点必须在正文」），免得键盘弹起
-   焦点短暂落 BODY 时把光标收掉，回退 204 的坑。 */
-ok('光标全局唯一：焦点在标题栏时正文不画自绘光标，点正文才出现',
-  /const ae = document\.activeElement;[\s\S]{0,80}ae\.id === 'titleInput'\) \{ cmHide\(\); return; \}/.test(appSrc) &&
-  /* 反向判断的证据：不能写成「焦点必须是 richPane 才画」 */
-  !/activeElement === pane\)\s*\{\s*cmPaint\(\)/.test(appSrc));
+ok('载入体检仍抹掉历史内容里的内联 caret-color（防止旧数据把光标设隐形）',
+  /function normalizeRich[\s\S]{0,900}caret-color/.test(appSrc));
 
 ok('点 A 打开面板不闪屏：等键盘收完再弹、面板不透明上滑、高度只量一次、光标行滑过去而不是跳过去',
   /* 面板要占 378px 底边：可视区只剩「键盘那么点高」时先别弹，
@@ -839,8 +814,8 @@ ok('点 A 打开面板不闪屏：等键盘收完再弹、面板不透明上滑�
   /function whenViewportQuiet\([\s\S]{0,900}> 640/.test(appSrc) &&
   /* 等着的时候再点一下 A 算取消；收起面板也把等待掐掉 */
   /if \(styleSheetPending\(\)\) \{[\s\S]{0,200}stopViewportQuiet\(\)/.test(appSrc) &&
-  /* 等待期间正文已经 blur，系统不画光标；自绘这根无条件顶上（编辑态不隐藏） */
-  /if \(!NARROW\(\) \|\| !editing\) \{ cmHide\(\); return; \}/.test(appSrc) &&
+  /* 等待期间正文 blur 过：hideSoftKeyboard 恢复选区，光标回归原生后靠焦点回来 */
+  /function hideSoftKeyboard\(\) \{[\s\S]{0,900}sel\.addRange\(keep\)/.test(appSrc) &&
   /function closeStyleSheet\(\) \{[\s\S]{0,200}stopViewportQuiet\(\)/.test(appSrc) &&
   /* 面板出场只滑不淡：opacity 从 .4 起步时，下面上抬的正文会透出来 */
   /animation: sj-sheet-up \.18s/.test(styleSrc) &&

@@ -1628,10 +1628,8 @@
   }
 
   /* 正文 HTML 进编辑面前先过一遍体检，两件事必须在这里做：
-       ① 内联 caret-color —— 本机是自绘光标（body.sj-caret-drawn 把原生光标
-          设成透明），Chrome 执行 foreColor 时会把当时算出来的 caret-color
-          一起写进 span。这份内容同步到桌面端后没有自绘光标，光标就成了隐形，
-          点进去像「落不下去」。这里统一抹掉，别再往外带。
+       ① 内联 caret-color —— 历史版本里 color 命令会把 caret-color 一起写进 span，
+          这份内容同步到别的端可能把光标设成隐形，点进去像「落不下去」。统一抹掉。
        ② 列表里混进来的段落 —— <ol><li>…</li><p><br></p><li>…</li></ol>
           不是合法结构，列表项之间会多一大段空档，点进去光标停在空段落里。 */
   function normalizeRich(html) {
@@ -2848,7 +2846,7 @@
 
   /* 发布版本标记：与 index.html 的 SWV 等六处同步，供维护核对，
      不参与界面，也不影响运行。 */
-  const APP_BUILD = '2026-11-29-002';
+  const APP_BUILD = '2026-11-29-003';
   /* 暴露给 index.html 的内联版本守卫：HTML 每次都是新的、脚本可能还是缓存里的旧版，
      内联脚本拿这个值一比就知道要不要弹「发现新版本」，不用等用户去点某个功能。 */
   window.__SJ_APP_BUILD__ = APP_BUILD;
@@ -6755,14 +6753,12 @@
       if (b) b.classList.remove('on');
       /* 这里不再立刻放开键盘策略：正文还有焦点，属性一撤输入法会自己弹起来，
          视口再被压一次，和上面的高度回落叠在一起就是「闪一下」。
-         留给下一次点正文的 focusTyping 去撤——那时弹键盘才是用户的本意。
-         自绘光标也不藏：窄屏编辑态一直画着，收起面板时位置连续，不会断一下。 */
+         留给下一次点正文的 focusTyping 去撤——那时弹键盘才是用户的本意。 */
       clearTimeout(ssCloseTimer);
       ssCloseTimer = setTimeout(() => {
         STYLE_SHEET.classList.add('hidden');
         STYLE_SHEET.classList.remove('sj-ss-closing');
       }, 180);
-      cmSettle();
       /* 收起后正文要是没焦点了（开面板收键盘时 blur 过），把焦点静默放回去：
          没有焦点，系统连光标都不画，用户会觉得「光标没了」。 */
       const rp = $('#richPane');
@@ -6772,171 +6768,13 @@
     }
     /* 返回手势要能在面板开着时先收面板（外层拿不到这个闭包，用 window 桥） */
     window.SJCloseStyleSheet = closeStyleSheet;
-    /* 面板升降有 180ms 的高度过渡，期间布局一直在变，光标得多跟几帧 */
-    function cmSettle() {
-      [0, 60, 130, 220, 340].forEach((t) => setTimeout(cmPaint, t));
-    }
 
-    /* ---------------- 自绘光标 ----------------
-       手机内核在「正文有焦点、但键盘被压住」这种状态里，不保证一直画那根竖线：
-       面板开着上翻正文，原生光标就没了，得再点一次正文才回来（用户 2026-11-21 反馈）。
-       与其跟各家的聚焦/失焦行为较劲，不如自己画一根：位置每帧按选区算，
-       跟着正文滚、跟着格式变，只要面板开着就在。原生光标在面板开着时设成透明，
-       免得和自绘的两根打架。 */
-    let cmEl = null, cmRange = null;
-    function cmEnsure() {
-      if (cmEl) return cmEl;
-      cmEl = document.createElement('div');
-      cmEl.className = 'sj-caret-mark hidden';
-      cmEl.setAttribute('aria-hidden', 'true');
-      document.body.appendChild(cmEl);
-      return cmEl;
-    }
-    function cmLiveRange() {
-      const pane = $('#richPane');
-      if (!pane) return null;
-      const sel = window.getSelection();
-      if (sel && sel.rangeCount) {
-        const r = sel.getRangeAt(0);
-        if (r && pane.contains(r.startContainer)) return r;
-      }
-      if (cmRange && pane.contains(cmRange.startContainer)) return cmRange;
-      if (savedRange && pane.contains(savedRange.startContainer)) return savedRange;
-      return null;
-    }
-    function cmHide() {
-      if (cmEl) cmEl.classList.add('hidden');
-      /* 自绘光标一收，原生光标就得回来，否则正文里一根都没有 */
-      document.body.classList.remove('sj-caret-drawn');
-    }
-    /* 光标跟着字色走：改成紫字，光标就该是紫的，不然在彩色行里找不到它在哪 */
-    function cmColorAt(r) {
-      try {
-        let n = r.startContainer;
-        if (n && n.nodeType === 1) {
-          const kids = n.childNodes;
-          n = kids[Math.min(r.startOffset, kids.length - 1)] || n;
-        }
-        if (n && n.nodeType !== 1) n = n.parentElement;
-        if (!n) return '';
-        return window.getComputedStyle(n).color || '';
-      } catch (_) { return ''; }
-    }
-    function cmPaint() {
-      const pane = $('#richPane');
-      if (!pane) return;
-      /* 窄屏编辑态就一直画自绘光标，宽屏仍用系统原生光标。
-         2026-11-28：用户反馈「进编辑态光标闪一下就不见」。真机上键盘弹起时
-         会把焦点短暂抢走、正文被压缩到只剩一条——原来这两个时刻都会 cmHide()，
-         而原生光标又被 caret-color:transparent 藏掉，于是藏了就再也不回来。
-         这里改成：只要是编辑态，绝不因为「暂时失焦 / 光标行滚出可视区」而隐藏，
-         位置按可视区 clamp，光标始终看得见。 */
-      const editing = document.body.classList.contains('sj-note-edit');
-      if (!NARROW() || !editing) { cmHide(); return; }
-      /* 焦点唯一：光标在页面只能有一根。焦点明确在标题栏时，正文这根自绘
-         必须收起来——新建笔记默认就停在标题栏，原来正文照样画，于是标题栏
-         原生光标 + 正文自绘光标两根并存（用户 2026-11-29 反馈）。
-         这里用反向判断（只排除标题栏），不要求「焦点必须在正文」：
-         键盘弹起时焦点会短暂落到 BODY，那种情况仍要画，否则回退 204 的坑。 */
-      const ae = document.activeElement;
-      if (ae && ae.id === 'titleInput') { cmHide(); return; }
-      let r = cmLiveRange();
-      if (!r || !r.collapsed) {
-        /* 选区还没进正文 / 被扩选时，退回上次位置；连上次都没有就在正文开头
-           造一个折叠选区——宁可画在开头，也不要出现「一根都没有」。 */
-        r = (cmRange && pane.contains(cmRange.startContainer)) ? cmRange
-          : (savedRange && pane.contains(savedRange.startContainer)) ? savedRange : null;
-        if (!r) {
-          try {
-            r = document.createRange();
-            r.setStart(pane.firstChild || pane, 0);
-            r.collapse(true);
-          } catch (_) { cmHide(); return; }
-        }
-      }
-      let box = null;
-      try { const rs = r.getClientRects(); if (rs && rs.length) box = rs[rs.length - 1]; } catch (_) {}
-      const pr = pane.getBoundingClientRect();
-      const pcs = window.getComputedStyle(pane);
-      const lh = parseFloat(pcs.lineHeight) || 22;
-      if (!box) {
-        /* 空段落（正文只有 <br> 或输入法合成中，选区还在 DIV 上）时
-           getClientRects() 返回空数组。原先退回 pane.getBoundingClientRect()，
-           但那个 left 是容器左边界、不含 padding，光标被画到正文左边的空白里
-           ——用户看到的就是「光标不显示」，按个空格有了文本节点才归位（2026-11-29）。
-           这里用正文真实行首 = 容器边界 + padding + border，高度取行高；
-           块级子元素有尺寸时取它的 top，多行空段落也能落在对应的行。 */
-        let top = pr.top + (parseFloat(pcs.paddingTop) || 0) + (parseFloat(pcs.borderTopWidth) || 0);
-        let host = r.startContainer;
-        if (host && host.nodeType !== 1) host = host.parentElement;
-        if (host && host !== pane && host.getBoundingClientRect) {
-          const hb = host.getBoundingClientRect();
-          if (hb.height > 0 && hb.top >= pr.top - 2) top = hb.top;
-        }
-        box = {
-          left: pr.left + (parseFloat(pcs.paddingLeft) || 0) + (parseFloat(pcs.borderLeftWidth) || 0),
-          top: top,
-          height: lh
-        };
-      }
-      const el = cmEnsure();
-      const h = Math.round(box.height || lh);
-      /* 光标行滚出正文可视区：不再隐藏，夹到上下边界继续画。
-         键盘弹起把正文压到只剩一条时尤其关键——那时藏掉就再也回不来。 */
-      const y = Math.round(Math.max(pr.top + 2, Math.min(box.top, pr.bottom - h - 2)));
-      el.style.left = Math.round(box.left) + 'px';
-      el.style.top = y + 'px';
-      el.style.height = h + 'px';
-      const col = cmColorAt(r);
-      if (col) el.style.background = col;
-      /* 半透明闪烁：只切 .blink-off（opacity 1↔.38），绝不闪到 0。
-         这里不再 remove('blink-off')——闪烁由下面的定时器独占，
-         否则每次重绘都把闪烁状态清掉，光标就不闪了（2026-11-29 反馈）。 */
-      el.classList.remove('hidden');
-      document.body.classList.add('sj-caret-drawn');
-    }
-    /* 选区变了、滚动了、调完格式都走这里：位置重算一遍 */
-    function cmSync() {
-      const r = cmLiveRange();
-      cmRange = r ? r.cloneRange() : null;
-      cmPaint();
-    }
-    window.SJCaretRefresh = cmSync;
-    caretRefresh = cmSync;
-    (function () {
-      const pane = $('#richPane');
-      if (!pane) return;
-      /* 滚动时直接重画（按 16ms 节流）：不用 rAF——部分内核/后台标签页里 rAF
-         会被节流甚至不跑，光标就会停在旧位置，用户看到的就是「又没了」。
-         cmPaint 自己判断该不该画，这里不用再套条件。 */
-      let last = 0;
-      pane.addEventListener('scroll', () => {
-        const now = Date.now();
-        if (now - last < 16) return;
-        last = now;
-        cmPaint();
-      }, { passive: true });
-      /* 打字、挪光标：选区一变就重画（自绘光标是唯一的可见光标） */
-      document.addEventListener('selectionchange', cmPaint);
-      pane.addEventListener('input', cmPaint);
-      pane.addEventListener('keyup', cmPaint);
-      window.addEventListener('resize', cmPaint);
-      if (window.visualViewport) {
-        window.visualViewport.addEventListener('resize', cmPaint);
-        window.visualViewport.addEventListener('scroll', cmPaint);
-      }
-      /* 兜底：个别内核滚动时不派发 scroll（或被节流得很厉害），
-         每 250ms 对一次位置，代价只有一次 getClientRects。 */
-      setInterval(cmPaint, 250);
-      /* 闪烁：只切 .blink-off（CSS 里 opacity 1↔.38），绝不闪到 0。
-         原来用 CSS animation 闪到 0，内核卡在透明帧时原生又被藏，
-         就是「光标闪一下不见」；现在最暗 .38，卡住也看得见。
-         只动可见的光标，隐藏时不切，避免定时器把它从 hidden 状态搅乱。 */
-      setInterval(() => {
-        const m = cmEnsure();
-        if (!m.classList.contains('hidden')) m.classList.toggle('blink-off');
-      }, 530);
-    })();
+    /* ---------------- 光标：回归浏览器原生 ----------------
+       2026-11-29 起正文不再自绘光标。此前 11-21 为「键盘被压住时内核不画原生光标」
+       引入手绘竖线，代价是 JS 定时器只能做 1↔.38 的「一黑一灰」假闪烁，
+       且衍生出空段落定位、失焦消失、两根并存、SW 换版等一系列问题（203/204/205/001/002）。
+       现代内核认 virtualkeyboardpolicy，打字态原生光标可靠，故移除整个自绘模块，
+       正文用回原生光标——和标题栏一样由浏览器真闪（有/无）。 */
     /* 面板是 fixed 定位，量出真实高度交给 CSS，把编辑区整体抬到它上方 */
     function syncSheetHeight() {
       if (!STYLE_SHEET || STYLE_SHEET.classList.contains('hidden')) return;
@@ -7032,12 +6870,11 @@
       if (b) b.classList.add('on');
       syncStyleStates();
       syncPaperSwatches(document.body.dataset.paper || paperOf(currentNote()));
-      requestAnimationFrame(() => { syncSheetHeight(); refreshCaret(); });
+      requestAnimationFrame(() => { syncSheetHeight(); });
       /* 把正在调的那一行带进视野：以前等 180ms 动画走完就一把 scrollTop 过去，
          正文会在面板停稳的瞬间跳一大截（用户 2026-11-21 反馈「首次点 A 闪屏」）。
-         现在改成等视口也安静下来（键盘收完）再滑过去，自绘光标跟着走。 */
+         现在改成等视口也安静下来（键盘收完）再滑过去。 */
       scheduleSheetReveal();
-      cmSettle();
     }
 
     /* 对齐 / 缩进 / 颜色必须 styleWithCSS=true：否则浏览器会生成 align 属性或
