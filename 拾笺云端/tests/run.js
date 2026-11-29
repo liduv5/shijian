@@ -15,7 +15,7 @@ const crypto = require('crypto');
 
 const CLOUD = path.join(__dirname, '..');
 const DESKTOP = path.join(CLOUD, '..', '拾笺');
-const BUILD = '2026-11-29-003';
+const BUILD = '2026-11-29-004';
 const SC = 'X4WPKTHLIN';
 const SHARED = ['export.js', 'sjplus.js', 'sjplus.css', 'backlinks.js', 'conflict.js', 'diffview.js', 'fts.js',
   /* 2026-11-26：富文本⇄Markdown 的内核也收成两端一份，
@@ -1903,6 +1903,45 @@ ok('notes-core 在 app.js 之前加载（云端 / 桌面同一顺序）',
      < fs.readFileSync(path.join(DESKTOP, 'public', 'index.html'), 'utf8').indexOf('/app.js'));
 ok('离线预缓存里有 notes-core（漏了就是首屏白屏）',
   /'\/notes-core\.js'/.test(swSrc) && sw.ASSET_PATHS.has('/notes-core.js'));
+
+/* 2026-11-29：点父分类看整棵子树，顺序要跟树上的「1+3」口径一致——
+   置顶全局最前，其余本级 → 子 → 孙，同级按 order，组内按排序模式。 */
+const GCATS = [
+  { id: 'root', name: '学习素材', order: 0 },
+  { id: 'a', name: '前端开发', parentId: 'root', order: 0 },
+  { id: 'b', name: '后端', parentId: 'root', order: 1 },
+  { id: 'aa', name: '页面布局', parentId: 'a', order: 0 },
+];
+const GNOTES = [
+  { id: 'n1', categoryId: 'aa', title: '孙', updatedAt: 100 },
+  { id: 'n2', categoryId: 'root', title: '本级', updatedAt: 50 },
+  { id: 'n3', categoryId: 'b', title: '子B', updatedAt: 90 },
+  { id: 'n4', categoryId: 'a', title: '子A', updatedAt: 80 },
+  { id: 'n5', categoryId: 'root', title: '置顶', updatedAt: 10 },
+];
+const gsort = (list, pin) => notesCore.sortNotes(list, 'updated', pin);
+const grouped = cloudCat.orderedCatNotes(GCATS, GNOTES, 'root', gsort, new Set(['n5']));
+ok('分类视图排序：置顶 → 本级 → 子 → 孙，孙不插到兄弟子分类前面',
+  ids(grouped.list) === 'n5n2n4n3n1'
+  && grouped.groups.map((g) => g.label).join('|') === '置顶|学习素材|前端开发|后端|页面布局'
+  && grouped.groups.map((g) => g.start + ':' + g.count).join('|') === '0:1|1:1|2:1|3:1|4:1');
+ok('分类分组组内仍按排序模式，置顶集合只影响第一段',
+  ids(cloudCat.orderedCatNotes(GCATS, GNOTES, 'root',
+    (list, pin) => notesCore.sortNotes(list, 'title', pin), new Set(['n5'])).list) === 'n5n2n4n3n1'
+  && ids(cloudCat.orderedCatNotes(GCATS, GNOTES, 'root', gsort, new Set()).list) === 'n2n5n4n3n1');
+ok('分组纯函数不改传入数组、不吞子树外的笔记',
+  GNOTES.map((n) => n.id).join('') === 'n1n2n3n4n5'
+  && ids(cloudCat.orderedCatNotes(GCATS, GNOTES.concat([{ id: 'out', categoryId: 'other', updatedAt: 999 }]),
+    'root', gsort, new Set()).list) === 'n2n5n4n3n1');
+ok('两端 app.js 的分类分支都走分组内核，只有分类视图插分组小标题',
+  /SJCats\.orderedCatNotes\(state\.categories, list, state\.selCat,/.test(appSrc)
+  && /scopeGroups = r\.groups;/.test(appSrc)
+  && /const groupAt = new Map\(\(scopeGroups \|\| \[\]\)\.map\(\(g\) => \[g\.start, g\]\)\)/.test(appSrc)
+  && /head\.className = 'sj-group-head'/.test(appSrc)
+  && /SJCats\.orderedCatNotes\(state\.categories, list, state\.selCat,/.test(
+    fs.readFileSync(path.join(DESKTOP, 'public', 'app.js'), 'utf8'))
+  && /\.sj-group-head \{/.test(styleSrc)
+  && /\.sj-group-head \{/.test(fs.readFileSync(path.join(DESKTOP, 'public', 'style.css'), 'utf8')));
 
 console.log('\n接口契约');
 const contract = require(path.join(CLOUD, 'api-contract.js'));

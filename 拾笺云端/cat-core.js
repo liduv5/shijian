@@ -116,6 +116,54 @@
     return { total, own, sub: total - own };
   }
 
+  /* 分类视图的列表顺序（2026-11-29）：置顶笔记全局最前；其余按层级
+     分组——本级 → 子 → 孙……层内按分类 order，组内再交给注入的排序器
+     （SJNotesCore.sortNotes，mode 由调用方注入；内核不碰 localStorage）。
+     这样点父分类看到的「1+3」顺序，和树上的「本层 + 子分类」口径一致。
+     返回 { list, groups }：list 是排好的平铺笔记（renderHome 等无感），
+     groups 是 [{ catId, label, start, count }]，供列表插分组小标题；
+     catId=null 是「置顶」那一段。 */
+  function orderedCatNotes(cats, notes, rootId, sorter, pins) {
+    const ids = subtreeIds(cats, rootId);          // 自己 + 整棵子树
+    const pin = pins instanceof Set ? pins : new Set(pins || []);
+    const byId = new Map();
+    for (const c of (cats || [])) if (c && c.id) byId.set(c.id, c);
+    const sort = typeof sorter === 'function' ? sorter : (list) => list || [];
+    const all = notes || [];
+
+    /* 按层级广度展开：第 0 层是 rootId 自己，第 1 层是它的直接子分类……
+       同级按 order → 名字，保证「子A 的孙」不会插到「子B」前面。 */
+    const levels = [[rootId]];
+    let frontier = [rootId], guard = 0;
+    while (frontier.length && guard++ < MAX_DEPTH) {
+      const next = [];
+      for (const pid of frontier) {
+        const kids = (cats || []).filter((c) => c && (c.parentId || null) === pid && ids.has(c.id));
+        kids.sort((a, b) => ((Number(a.order) || 0) - (Number(b.order) || 0))
+          || cmpText(String(a.name || ''), String(b.name || '')));
+        for (const c of kids) if (!next.includes(c.id)) next.push(c.id);
+      }
+      if (next.length) levels.push(next);
+      frontier = next;
+    }
+
+    const list = [], groups = [];
+    const append = (catId, label, arr) => {
+      if (!arr.length) return;
+      groups.push({ catId, label, start: list.length, count: arr.length });
+      for (const n of sort(arr, pin)) list.push(n);
+    };
+    append(null, '置顶', all.filter((n) => n && pin.has(n.id) && ids.has(n.categoryId)));
+    for (const layer of levels) {
+      for (const cid of layer) {
+        const cat = byId.get(cid);
+        append(cid, cat ? cat.name : '',
+          all.filter((n) => n && n.categoryId === cid && !pin.has(n.id)));
+      }
+    }
+    return { list, groups };
+  }
+
   /* 内容权重：直属笔记优先（×1000），再看子树规模。合并时保留内容多的
      那一份，树不会因此变浅、笔记看起来也不会「换了个篮子」。 */
   function richness(cat, cats, notes) {
@@ -584,7 +632,7 @@
 
   return {
     normName, cleanName, catKey, siblingOf, uniqueName,
-    subtreeIds, catPathOf, catCounts,
+    subtreeIds, catPathOf, catCounts, orderedCatNotes,
     mergeCats, dedupeCats, resolveId, remapAll, pickDuplicateCatIds,
     normTag, healTags, healIntegrity, dedupeNotes, plainText, diceSim,
   };

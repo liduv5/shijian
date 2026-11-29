@@ -728,6 +728,18 @@ mark { background: rgba(255, 193, 7, .42); color: inherit; border-radius: 2px; p
   min-height: 0;
 }
 
+/* 分类视图的分组小标题：置顶 / 本级 / 各子分类。贴在卡片流里，
+   比卡片矮一档、颜色淡一档，只做分隔，不抢笔记标题的注意力。 */
+.sj-group-head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 13px 12px 5px; margin-bottom: 1px;
+  font-size: 11px; letter-spacing: .04em; color: var(--text-3);
+}
+.sj-group-head:first-child { padding-top: 5px; }
+.sj-group-label { font-weight: 600; }
+.sj-group-count { font-variant-numeric: tabular-nums; opacity: .8; }
+.sj-group-head.pinned .sj-group-label { color: var(--accent); }
+
 .note-card {
   padding: 11px 12px 10px;
   border-radius: var(--r-md);

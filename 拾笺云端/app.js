@@ -748,8 +748,10 @@
     });
   }
 
+  let scopeGroups = null;      /* notesInScope 最近一次分类视图的分组边界，非分类时为 null */
   function notesInScope() {
     let list = state.notes;
+    scopeGroups = null;
     if (state.search.trim()) {
       /* v1.8.0：优先用全文检索索引（中文分词 + 相关度排序）；模块未加载时回退到原来的子串匹配 */
       const q = state.search.trim();
@@ -774,8 +776,15 @@
       list = list.filter((n) => (n.tags || []).includes(tag));
     }
     else if (state.selCat !== 'all') {
-      const ids = SJCats.subtreeIds(state.categories, state.selCat);
-      list = list.filter((n) => ids.has(n.categoryId));
+      /* 2026-11-29：点分类看整棵子树时，按「置顶 → 本级 → 子 → 孙」分组排，
+         和树上的「1+3」口径一致。内核只返回平铺顺序 + 分组边界；
+         renderHome 等只取 .list，不受影响；renderList 读 scopeGroups 插小标题。 */
+      let mode = 'updated';
+      try { mode = localStorage.getItem(SORT_KEY) || 'updated'; } catch (_) {}
+      const r = SJCats.orderedCatNotes(state.categories, list, state.selCat,
+        (arr, pin) => SJNotesCore.sortNotes(arr, mode, pin), new Set(pinnedIds()));
+      scopeGroups = r.groups;
+      return r.list;
     }
     return sortNotes(list);
   }
@@ -834,7 +843,19 @@
       const tip = path ? ` title="这篇在「${escapeHtml(path)}」里"` : '';
       return `<span class="sj-from"${tip}>${escapeHtml(path) || '未分类'}</span>`;
     };
-    for (const n of list) {
+    /* 分类视图按分组边界插小标题（置顶 / 本级 / 各子分类），非分类视图 groups 为 null。
+       用 Map 按 start 定位，一次建好，循环里 O(1) 查；count 一起显示成「N 篇」，
+       和树上「本层 + 子分类」的口径对得上。 */
+    const groupAt = new Map((scopeGroups || []).map((g) => [g.start, g]));
+    for (let i = 0; i < list.length; i++) {
+      const n = list[i];
+      const g = groupAt.get(i);
+      if (g) {
+        const head = document.createElement('div');
+        head.className = 'sj-group-head' + (g.catId === null ? ' pinned' : '');
+        head.innerHTML = `<span class="sj-group-label">${escapeHtml(g.label)}</span><span class="sj-group-count">${g.count} 篇</span>`;
+        frag.appendChild(head);
+      }
       const card = document.createElement('div');
       card.className = 'note-card' + (state.selNote === n.id ? ' active' : '') + (batchSel.has(n.id) ? ' selected' : '');
       card.dataset.id = n.id;
@@ -2846,7 +2867,7 @@
 
   /* 发布版本标记：与 index.html 的 SWV 等六处同步，供维护核对，
      不参与界面，也不影响运行。 */
-  const APP_BUILD = '2026-11-29-003';
+  const APP_BUILD = '2026-11-29-004';
   /* 暴露给 index.html 的内联版本守卫：HTML 每次都是新的、脚本可能还是缓存里的旧版，
      内联脚本拿这个值一比就知道要不要弹「发现新版本」，不用等用户去点某个功能。 */
   window.__SJ_APP_BUILD__ = APP_BUILD;

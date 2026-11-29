@@ -787,6 +787,37 @@ ok('notes-core 在 app.js 之前加载',
   html.indexOf('src="/notes-core.js"') > 0
   && html.indexOf('src="/notes-core.js"') < html.indexOf('src="/app.js"'));
 
+/* 2026-11-29：点父分类看整棵子树，置顶全局最前，其余本级 → 子 → 孙，
+   同级按 order，组内按排序模式；和树上的「1+3」口径一致。 */
+const GCATS = [
+  { id: 'root', name: '学习素材', order: 0 },
+  { id: 'a', name: '前端开发', parentId: 'root', order: 0 },
+  { id: 'b', name: '后端', parentId: 'root', order: 1 },
+  { id: 'aa', name: '页面布局', parentId: 'a', order: 0 },
+];
+const GNOTES = [
+  { id: 'n1', categoryId: 'aa', title: '孙', updatedAt: 100 },
+  { id: 'n2', categoryId: 'root', title: '本级', updatedAt: 50 },
+  { id: 'n3', categoryId: 'b', title: '子B', updatedAt: 90 },
+  { id: 'n4', categoryId: 'a', title: '子A', updatedAt: 80 },
+  { id: 'n5', categoryId: 'root', title: '置顶', updatedAt: 10 },
+];
+const gsort = (list, pin) => SJNotesCore.sortNotes(list, 'updated', pin);
+const grouped = SJCats.orderedCatNotes(GCATS, GNOTES, 'root', gsort, new Set(['n5']));
+ok('分类视图排序：置顶 → 本级 → 子 → 孙，孙不插到兄弟子分类前面',
+  nIds(grouped.list) === 'n5n2n4n3n1'
+  && grouped.groups.map((g) => g.label).join('|') === '置顶|学习素材|前端开发|后端|页面布局'
+  && grouped.groups.map((g) => g.start + ':' + g.count).join('|') === '0:1|1:1|2:1|3:1|4:1');
+ok('分组纯函数不改传入数组、不吞子树外的笔记',
+  GNOTES.map((n) => n.id).join('') === 'n1n2n3n4n5'
+  && nIds(SJCats.orderedCatNotes(GCATS, GNOTES.concat([{ id: 'out', categoryId: 'other', updatedAt: 999 }]),
+    'root', gsort, new Set()).list) === 'n2n5n4n3n1');
+ok('桌面 app.js 的分类分支走分组内核，分类视图插分组小标题',
+  /SJCats\.orderedCatNotes\(state\.categories, list, state\.selCat,/.test(js)
+  && /scopeGroups = r\.groups;/.test(js)
+  && /const groupAt = new Map\(\(scopeGroups \|\| \[\]\)\.map\(\(g\) => \[g\.start, g\]\)\)/.test(js)
+  && /head\.className = 'sj-group-head'/.test(js)
+  && /\.sj-group-head \{/.test(css));
 
 console.log('状态与刷新收口（2026-11-26）');
 /* 以前 state 有 50 处直接赋值、工具条高亮有 8 处零散调用，

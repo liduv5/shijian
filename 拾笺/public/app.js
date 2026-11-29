@@ -756,8 +756,10 @@
     });
   }
 
+  let scopeGroups = null;      /* notesInScope 最近一次分类视图的分组边界，非分类时为 null */
   function notesInScope() {
     let list = state.notes;
+    scopeGroups = null;
     if (state.search.trim()) {
       /* 优先走全文检索（中文分词 + 相关度排序，支持 tag: 过滤、多词共现）。
          若 fts.js 未加载，回退到原来的子串匹配。 */
@@ -786,8 +788,15 @@
       list = list.filter((n) => (n.tags || []).includes(tag));
     }
     else if (state.selCat !== 'all') {
-      const ids = SJCats.subtreeIds(state.categories, state.selCat);
-      list = list.filter((n) => ids.has(n.categoryId));
+      /* 2026-11-29：点分类看整棵子树时，按「置顶 → 本级 → 子 → 孙」分组排，
+         和树上的「1+3」口径一致。内核只返回平铺顺序 + 分组边界；
+         renderHome 等只取 .list，不受影响；renderList 读 scopeGroups 插小标题。 */
+      let mode = 'updated';
+      try { mode = localStorage.getItem(SORT_KEY) || 'updated'; } catch (_) {}
+      const r = SJCats.orderedCatNotes(state.categories, list, state.selCat,
+        (arr, pin) => SJNotesCore.sortNotes(arr, mode, pin), new Set(pinnedIds()));
+      scopeGroups = r.groups;
+      return r.list;
     }
     return sortNotes(list);
   }
@@ -838,7 +847,19 @@
       const tip = path ? ` title="这篇在「${escapeHtml(path)}」里"` : '';
       return `<span class="sj-from"${tip}>${escapeHtml(path) || '未分类'}</span>`;
     };
-    for (const n of list) {
+    /* 分类视图按分组边界插小标题（置顶 / 本级 / 各子分类），非分类视图 groups 为 null。
+       用 Map 按 start 定位，一次建好，循环里 O(1) 查；count 一起显示成「N 篇」，
+       和树上「本层 + 子分类」的口径对得上。 */
+    const groupAt = new Map((scopeGroups || []).map((g) => [g.start, g]));
+    for (let i = 0; i < list.length; i++) {
+      const n = list[i];
+      const g = groupAt.get(i);
+      if (g) {
+        const head = document.createElement('div');
+        head.className = 'sj-group-head' + (g.catId === null ? ' pinned' : '');
+        head.innerHTML = `<span class="sj-group-label">${escapeHtml(g.label)}</span><span class="sj-group-count">${g.count} 篇</span>`;
+        frag.appendChild(head);
+      }
       const card = document.createElement('div');
       card.className = 'note-card' + (state.selNote === n.id ? ' active' : '') + (batchSel.has(n.id) ? ' selected' : '');
       card.dataset.id = n.id;
