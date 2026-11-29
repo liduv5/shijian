@@ -5293,15 +5293,27 @@
      全被 20.4px 盖掉，选了没反应）。
      字号可调之后（阅读态那颗 Aa），下界不能写死 22：24px 正文配 22px 行距
      必然叠字，所以下界一律按当前字号算 —— 桌面 16→20、24→30。 */
-  function fsBounds() { return { min: 14, max: 24 }; }
-  function fsDefault() { return 16; }
+  /* 字号/行距档位统一从 CSS 变量读（真源在 style.css 的 :root 与媒体查询）。
+     这样「宽屏/手机用什么字号」只有一个主人，app.js 两端逐字相同。
+     读不到（测试 vm / CSS 未加载）时用桌面兜底，保证不返回 NaN。 */
+  function sjCssNum(name, fallback) {
+    try {
+      const raw = getComputedStyle(document.documentElement).getPropertyValue(name);
+      const n = Number(String(raw).trim());
+      return Number.isFinite(n) && n > 0 ? n : fallback;
+    } catch (_) { return fallback; }
+  }
+  function fsBounds() {
+    return { min: sjCssNum('--sj-fs-min', 14), max: sjCssNum('--sj-fs-max', 24) };
+  }
+  function fsDefault() { return sjCssNum('--sj-fs-default', 16); }
   function clampFs(v) {
     const b = fsBounds();
     const n = Math.round(Number(v) || 0);
     return Math.min(b.max, Math.max(b.min, n));
   }
   function curFs() { return clampFs(state.richFs || fsDefault()); }
-  function lhBasePx() { return state.richFs || 16; }
+  function lhBasePx() { return state.richFs || sjCssNum('--sj-lh-base', 16); }
   function lhMin() { return Math.ceil(lhBasePx() * 1.2 / 2) * 2; }
   function lhSteps() {
     const out = [];

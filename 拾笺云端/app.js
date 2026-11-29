@@ -2867,7 +2867,7 @@
 
   /* 发布版本标记：与 index.html 的 SWV 等六处同步，供维护核对，
      不参与界面，也不影响运行。 */
-  const APP_BUILD = '2026-11-29-004';
+  const APP_BUILD = '2026-11-29-005';
   /* 暴露给 index.html 的内联版本守卫：HTML 每次都是新的、脚本可能还是缓存里的旧版，
      内联脚本拿这个值一比就知道要不要弹「发现新版本」，不用等用户去点某个功能。 */
   window.__SJ_APP_BUILD__ = APP_BUILD;
@@ -5488,8 +5488,20 @@
   /* 正文基准字号（本机显示偏好）。0 = 跟随形态默认（宽屏 16 / 手机 19）。
      范围按设备给：手机 15–26、宽屏 14–24 —— 再大一行只剩几个字，
      再小就够不着了。这是「阅读舒适度」，和工具条里那个改选中文字的字号不是一回事。 */
-  function fsBounds() { return NARROW() ? { min: 15, max: 26 } : { min: 14, max: 24 }; }
-  function fsDefault() { return NARROW() ? 19 : 16; }
+  /* 字号/行距档位统一从 CSS 变量读（真源在 style.css 的 :root 与媒体查询）。
+     这样「宽屏/手机用什么字号」只有一个主人，app.js 两端逐字相同。
+     读不到（测试 vm / CSS 未加载）时用桌面兜底，保证不返回 NaN。 */
+  function sjCssNum(name, fallback) {
+    try {
+      const raw = getComputedStyle(document.documentElement).getPropertyValue(name);
+      const n = Number(String(raw).trim());
+      return Number.isFinite(n) && n > 0 ? n : fallback;
+    } catch (_) { return fallback; }
+  }
+  function fsBounds() {
+    return { min: sjCssNum('--sj-fs-min', 14), max: sjCssNum('--sj-fs-max', 24) };
+  }
+  function fsDefault() { return sjCssNum('--sj-fs-default', 16); }
   function clampFs(v) {
     const b = fsBounds();
     const n = Math.round(Number(v) || 0);
@@ -5505,7 +5517,7 @@
     rebuildLhOptions();
   }
 
-  function lhBasePx() { return state.richFs || (NARROW() ? 19 : 17); }
+  function lhBasePx() { return state.richFs || sjCssNum('--sj-lh-base', 16); }
   function lhBounds() {
     return { min: Math.ceil(lhBasePx() * 1.2 / 2) * 2, max: 48 };
   }

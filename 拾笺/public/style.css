@@ -48,6 +48,12 @@
   --div1: 0px;   /* 侧栏 | 列表 可拖拽分隔条（默认 0，无间隙；hover 跨缝抓取区） */
   --div2: 0px;   /* 列表 | 编辑 可拖拽分隔条 */
   --ease: cubic-bezier(.22, .61, .36, 1);
+  /* 富文本字号/行距档位：JS 从 CSS 读这些值，避免把设备偏好写死在 app.js。
+     桌面固定值；云端在 @media(max-width:980px) 里覆盖成手机值。 */
+  --sj-fs-min: 14;
+  --sj-fs-max: 24;
+  --sj-fs-default: 16;
+  --sj-lh-base: 16;
 }
 
 html[data-theme="light"] {

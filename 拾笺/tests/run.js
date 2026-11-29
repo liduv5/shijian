@@ -1145,5 +1145,39 @@ ok('桌面媒体块不引用 app.js 私有 NARROW，正文图片尺寸只绑一�
   !/\bNARROW\s*\(/.test(mediaJs)
   && (js.match(/bindImgResize\(\$\('#richPane'\), 'rich'\)/g) || []).length === 1);
 
+/* 同名不同实现函数登记制（2026-11-29）：
+   双端是分层设计，同名函数允许不同实现，但必须登记在 function-registry.json。
+   清单与实际不一致 → 红：新增同名不同实现忘了登记，或登记项已收编/改名。 */
+const REG_PATH = path.join(__dirname, '..', '..', 'function-registry.json');
+ok('同名不同实现函数登记表存在', fs.existsSync(REG_PATH));
+if (fs.existsSync(REG_PATH)) {
+  const reg = JSON.parse(fs.readFileSync(REG_PATH, 'utf8'));
+  const grabFns = (src) => {
+    const out = new Map();
+    const re = /function\s+([A-Za-z_$][\w$]*)\s*\(([^)]*)\)\s*\{/g;
+    let m;
+    while ((m = re.exec(src))) {
+      const start = m.index;
+      let i = re.lastIndex, dep = 1;
+      while (i < src.length && dep) {
+        if (src[i] === '{') dep++;
+        else if (src[i] === '}') dep--;
+        i++;
+      }
+      out.set(m[1], src.slice(start, i));
+    }
+    return out;
+  };
+  const cloudJs = fs.readFileSync(path.join(CLOUD_DIR, 'app.js'), 'utf8');
+  const dFns = grabFns(js), cFns = grabFns(cloudJs);
+  const realDiff = [...dFns.keys()].filter((n) => cFns.has(n) && dFns.get(n) !== cFns.get(n)).sort();
+  const listed = reg.functions.map((f) => f.name).sort();
+  ok('登记表与实际同名不同实现函数一致（无遗漏、无幽灵项）',
+    reg.count === listed.length && JSON.stringify(realDiff) === JSON.stringify(listed));
+  ok('登记表每项分类合法且两端确实都有该函数',
+    reg.functions.every((f) => ['screen', 'platform', 'state', 'ui'].includes(f.cause)
+      && dFns.has(f.name) && cFns.has(f.name)));
+}
+
 console.log(`\n结果：${pass} 通过，${fail} 失败`);
 process.exit(fail ? 1 : 0);

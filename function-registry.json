@@ -1,0 +1,294 @@
+{
+  "count": 72,
+  "note": "同名不同实现函数登记表。cause: screen=屏幕自适应, platform=运行时能力/存储, state=状态管理封装, ui=交互/渲染细节",
+  "functions": [
+    {
+      "name": "aaClose",
+      "cause": "ui"
+    },
+    {
+      "name": "aaSync",
+      "cause": "ui"
+    },
+    {
+      "name": "aaToggle",
+      "cause": "ui"
+    },
+    {
+      "name": "afterPickCategory",
+      "cause": "ui"
+    },
+    {
+      "name": "api",
+      "cause": "platform"
+    },
+    {
+      "name": "applyDeleteCat",
+      "cause": "state"
+    },
+    {
+      "name": "applyPlatformKeyLabels",
+      "cause": "ui"
+    },
+    {
+      "name": "applyRichFs",
+      "cause": "ui"
+    },
+    {
+      "name": "applyRichLh",
+      "cause": "state"
+    },
+    {
+      "name": "applyTextColor",
+      "cause": "ui"
+    },
+    {
+      "name": "applyTheme",
+      "cause": "state"
+    },
+    {
+      "name": "attDisplaySrc",
+      "cause": "platform"
+    },
+    {
+      "name": "batchDelete",
+      "cause": "state"
+    },
+    {
+      "name": "boot",
+      "cause": "platform"
+    },
+    {
+      "name": "catNode",
+      "cause": "ui"
+    },
+    {
+      "name": "clampLh",
+      "cause": "ui"
+    },
+    {
+      "name": "closeDrawer",
+      "cause": "ui"
+    },
+    {
+      "name": "closeEditor",
+      "cause": "state"
+    },
+    {
+      "name": "closeModal",
+      "cause": "ui"
+    },
+    {
+      "name": "commitTag",
+      "cause": "ui"
+    },
+    {
+      "name": "createCategory",
+      "cause": "ui"
+    },
+    {
+      "name": "createNote",
+      "cause": "state"
+    },
+    {
+      "name": "cssCmd",
+      "cause": "ui"
+    },
+    {
+      "name": "deleteCategory",
+      "cause": "state"
+    },
+    {
+      "name": "deleteNote",
+      "cause": "state"
+    },
+    {
+      "name": "discardDraft",
+      "cause": "state"
+    },
+    {
+      "name": "dropBlockFontSize",
+      "cause": "ui"
+    },
+    {
+      "name": "exec",
+      "cause": "screen"
+    },
+    {
+      "name": "execFont",
+      "cause": "ui"
+    },
+    {
+      "name": "execFontSize",
+      "cause": "ui"
+    },
+    {
+      "name": "hideCtx",
+      "cause": "ui"
+    },
+    {
+      "name": "insertAttachment",
+      "cause": "ui"
+    },
+    {
+      "name": "lhSteps",
+      "cause": "ui"
+    },
+    {
+      "name": "looksLikeMarkdown",
+      "cause": "ui"
+    },
+    {
+      "name": "markDirty",
+      "cause": "ui"
+    },
+    {
+      "name": "mergeTags",
+      "cause": "state"
+    },
+    {
+      "name": "noteHtml",
+      "cause": "ui"
+    },
+    {
+      "name": "noteMenu",
+      "cause": "ui"
+    },
+    {
+      "name": "noteRow",
+      "cause": "ui"
+    },
+    {
+      "name": "notesInScope",
+      "cause": "ui"
+    },
+    {
+      "name": "onRichInput",
+      "cause": "ui"
+    },
+    {
+      "name": "openCategoryPicker",
+      "cause": "ui"
+    },
+    {
+      "name": "openDrawer",
+      "cause": "ui"
+    },
+    {
+      "name": "openExportMenu",
+      "cause": "ui"
+    },
+    {
+      "name": "openHelp",
+      "cause": "ui"
+    },
+    {
+      "name": "openHistory",
+      "cause": "ui"
+    },
+    {
+      "name": "openModal",
+      "cause": "ui"
+    },
+    {
+      "name": "openNote",
+      "cause": "platform"
+    },
+    {
+      "name": "openPrompt",
+      "cause": "ui"
+    },
+    {
+      "name": "patchNoteTags",
+      "cause": "ui"
+    },
+    {
+      "name": "rebuildLhOptions",
+      "cause": "ui"
+    },
+    {
+      "name": "refreshMetaFor",
+      "cause": "ui"
+    },
+    {
+      "name": "removeTag",
+      "cause": "state"
+    },
+    {
+      "name": "removeTagEverywhere",
+      "cause": "state"
+    },
+    {
+      "name": "renameCategory",
+      "cause": "ui"
+    },
+    {
+      "name": "renderAttachments",
+      "cause": "ui"
+    },
+    {
+      "name": "renderHome",
+      "cause": "ui"
+    },
+    {
+      "name": "renderList",
+      "cause": "screen"
+    },
+    {
+      "name": "renderNoteTags",
+      "cause": "ui"
+    },
+    {
+      "name": "renderTags",
+      "cause": "state"
+    },
+    {
+      "name": "renderToolbar",
+      "cause": "state"
+    },
+    {
+      "name": "restoreEditDraft",
+      "cause": "ui"
+    },
+    {
+      "name": "restoreLastCat",
+      "cause": "state"
+    },
+    {
+      "name": "richCodeBlock",
+      "cause": "ui"
+    },
+    {
+      "name": "richHistRestore",
+      "cause": "ui"
+    },
+    {
+      "name": "saveNow",
+      "cause": "ui"
+    },
+    {
+      "name": "setNoteMode",
+      "cause": "ui"
+    },
+    {
+      "name": "settleDraft",
+      "cause": "state"
+    },
+    {
+      "name": "showCtx",
+      "cause": "ui"
+    },
+    {
+      "name": "syncNoteMode",
+      "cause": "screen"
+    },
+    {
+      "name": "tagMgrRow",
+      "cause": "state"
+    },
+    {
+      "name": "uploadFiles",
+      "cause": "ui"
+    }
+  ]
+}
