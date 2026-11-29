@@ -15,7 +15,7 @@ const crypto = require('crypto');
 
 const CLOUD = path.join(__dirname, '..');
 const DESKTOP = path.join(CLOUD, '..', '拾笺');
-const BUILD = '2026-11-29-007';
+const BUILD = '2026-11-29-008';
 const SC = 'X4WPKTHLIN';
 const SHARED = ['export.js', 'sjplus.js', 'sjplus.css', 'backlinks.js', 'conflict.js', 'diffview.js', 'fts.js',
   /* 2026-11-26：富文本⇄Markdown 的内核也收成两端一份，
@@ -2081,6 +2081,9 @@ ok('云端 CSS 有浅/深淡色，卡片背景走变量、选中与打开态不�
   && /\.note-card \{[\s\S]{0,300}background: var\(--card-tint, var\(--surface\)\);/.test(styleSrc)
   && /\.note-card\.active \{[\s\S]{0,120}background: var\(--accent-soft\);/.test(styleSrc)
   && /\.recent-item \{[\s\S]{0,300}background: var\(--card-tint, transparent\);/.test(styleSrc));
+ok('手机首页 .note-card 不被写死 surface，分类淡色能透出',
+  /body:not\(\.sj-note-open\) \.note-card \{[\s\S]{0,120}background: var\(--card-tint, var\(--surface\)\);/.test(styleSrc)
+  && !/body:not\(\.sj-note-open\) \.note-card \{[\s\S]{0,120}background: var\(--surface\);/.test(styleSrc));
 
 console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败');
 process.exit(fail ? 1 : 0);
