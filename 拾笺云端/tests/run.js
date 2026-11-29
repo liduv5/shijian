@@ -15,7 +15,7 @@ const crypto = require('crypto');
 
 const CLOUD = path.join(__dirname, '..');
 const DESKTOP = path.join(CLOUD, '..', '拾笺');
-const BUILD = '2026-11-28-205';
+const BUILD = '2026-11-29-001';
 const SC = 'X4WPKTHLIN';
 const SHARED = ['export.js', 'sjplus.js', 'sjplus.css', 'backlinks.js', 'conflict.js', 'diffview.js', 'fts.js',
   /* 2026-11-26：富文本⇄Markdown 的内核也收成两端一份，
@@ -752,7 +752,7 @@ ok('光标常驻 + 面板不误关：收键盘后焦点仍在正文，点正文�
   /body\.sj-caret-drawn \.rich-pane \{ caret-color: transparent; \}/.test(styleSrc) &&
   /function cmHide\(\) \{[\s\S]{0,220}classList\.remove\('sj-caret-drawn'\)/.test(appSrc) &&
   /document\.body\.classList\.add\('sj-caret-drawn'\)/.test(appSrc) &&
-  /function cmPaint\(\) \{[\s\S]{0,2200}classList\.remove\('hidden'\)/.test(appSrc) &&
+  /function cmPaint\(\) \{[\s\S]{0,3200}classList\.remove\('hidden'\)/.test(appSrc) &&
   /caretRefresh = cmSync/.test(appSrc) &&
   (appSrc.match(/refreshCaret\(\)/g) || []).length >= 6 &&
   /pane\.addEventListener\('scroll'[\s\S]{0,200}cmPaint\(\)/.test(appSrc) &&
@@ -810,6 +810,14 @@ ok('自绘光标常亮不闪、编辑态下绝不因失焦/滚出可视区而消
   /* 滚出可视区改成 clamp 到边界，不再 cmHide */
   /Math\.max\(pr\.top \+ 2, Math\.min\(box\.top, pr\.bottom - h - 2\)\)/.test(appSrc) &&
   !/y \+ h < pr\.top \|\| \(!sheetUp && y > pr\.bottom\)/.test(appSrc));
+
+/* 2026-11-29：新建空笔记里光标画在 left=0（正文 padding 左边），删空格后正文只剩
+   <br>、getClientRects() 返回 []，光标就"消失"。空段落 fallback 必须算 padding。 */
+ok('空段落光标落在正文行首：getClientRects 为空时用 padding 算位置，不再 cmHide',
+  /if \(!box\) \{[\s\S]{0,900}left: pr\.left \+ \(parseFloat\(pcs\.paddingLeft\) \|\| 0\)/.test(appSrc) &&
+  /if \(!box\) \{[\s\S]{0,900}top: top,[\s\S]{0,60}height: lh/.test(appSrc) &&
+  !/if \(!el \|\| !el\.getBoundingClientRect\) \{ cmHide\(\); return; \}/.test(appSrc) &&
+  /const pcs = window\.getComputedStyle\(pane\)/.test(appSrc));
 
 ok('点 A 打开面板不闪屏：等键盘收完再弹、面板不透明上滑、高度只量一次、光标行滑过去而不是跳过去',
   /* 面板要占 378px 底边：可视区只剩「键盘那么点高」时先别弹，

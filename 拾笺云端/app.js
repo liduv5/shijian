@@ -2848,7 +2848,7 @@
 
   /* 发布版本标记：与 index.html 的 SWV 等六处同步，供维护核对，
      不参与界面，也不影响运行。 */
-  const APP_BUILD = '2026-11-28-205';
+  const APP_BUILD = '2026-11-29-001';
   /* 暴露给 index.html 的内联版本守卫：HTML 每次都是新的、脚本可能还是缓存里的旧版，
      内联脚本拿这个值一比就知道要不要弹「发现新版本」，不用等用户去点某个功能。 */
   window.__SJ_APP_BUILD__ = APP_BUILD;
@@ -6849,16 +6849,30 @@
       }
       let box = null;
       try { const rs = r.getClientRects(); if (rs && rs.length) box = rs[rs.length - 1]; } catch (_) {}
-      if (!box) {
-        let el = r.startContainer;
-        if (el && el.nodeType !== 1) el = el.parentElement;
-        if (!el || !el.getBoundingClientRect) { cmHide(); return; }
-        const b = el.getBoundingClientRect();
-        box = { left: b.left, top: b.top, height: Math.min(b.height, 32) };
-      }
       const pr = pane.getBoundingClientRect();
+      const pcs = window.getComputedStyle(pane);
+      const lh = parseFloat(pcs.lineHeight) || 22;
+      if (!box) {
+        /* 空段落（正文只有 <br> 或输入法合成中，选区还在 DIV 上）时
+           getClientRects() 返回空数组。原先退回 pane.getBoundingClientRect()，
+           但那个 left 是容器左边界、不含 padding，光标被画到正文左边的空白里
+           ——用户看到的就是「光标不显示」，按个空格有了文本节点才归位（2026-11-29）。
+           这里用正文真实行首 = 容器边界 + padding + border，高度取行高；
+           块级子元素有尺寸时取它的 top，多行空段落也能落在对应的行。 */
+        let top = pr.top + (parseFloat(pcs.paddingTop) || 0) + (parseFloat(pcs.borderTopWidth) || 0);
+        let host = r.startContainer;
+        if (host && host.nodeType !== 1) host = host.parentElement;
+        if (host && host !== pane && host.getBoundingClientRect) {
+          const hb = host.getBoundingClientRect();
+          if (hb.height > 0 && hb.top >= pr.top - 2) top = hb.top;
+        }
+        box = {
+          left: pr.left + (parseFloat(pcs.paddingLeft) || 0) + (parseFloat(pcs.borderLeftWidth) || 0),
+          top: top,
+          height: lh
+        };
+      }
       const el = cmEnsure();
-      const lh = parseFloat(window.getComputedStyle(pane).lineHeight) || 22;
       const h = Math.round(box.height || lh);
       /* 光标行滚出正文可视区：不再隐藏，夹到上下边界继续画。
          键盘弹起把正文压到只剩一条时尤其关键——那时藏掉就再也回不来。 */
