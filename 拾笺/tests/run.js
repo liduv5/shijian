@@ -1241,5 +1241,11 @@ ok('阅读态附件只读：插入/下载/删除、添加附件收掉，大图�
   && /async function deleteAttachment\(a\) \{[\s\S]{0,240}if \(!document\.body\.classList\.contains\('sj-note-edit'\)\) return;/.test(js)
   && /addEventListener\('paste', async \(e\) => \{[\s\S]{0,260}if \(!document\.body\.classList\.contains\('sj-note-edit'\)\) return;/.test(js));
 
+/* 收起态左留白单独一档（2026-12-01 用户：展开态合适、收起态太小，两者不必一致）：
+   收起后编辑区从窗口左缘起算，沿用展开态的 6.5vw 会贴边，改 12.5vw 起。 */
+ok('宽屏收起态左留白单独放大，不沿用展开态的 6.5vw',
+  /body\.nav-sb-collapse\.sj-note-read \.rich-pane,[\s\S]{0,900}margin-left: clamp\(180px, 12\.5vw, 300px\);/.test(css)
+  && !/body\.nav-sb-collapse[\s\S]{0,120}margin-left: clamp\(104px, 6\.5vw, 168px\);/.test(css));
+
 console.log(`\n结果：${pass} 通过，${fail} 失败`);
 process.exit(fail ? 1 : 0);

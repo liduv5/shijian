@@ -3419,4 +3419,21 @@ body.sj-note-edit .title-input { font-size: 19px; }
   body.nav-sb-collapse.sj-note-read .rich-pane,
   body.nav-sb-collapse.sj-note-read .sj-read-hero { max-width: clamp(860px, 68%, 1120px); }
   body.sj-note-edit.nav-sb-collapse { --doc-col: clamp(940px, 68%, 1180px); }
+
+  /* 收起态的左边距单独一档（2026-12-01 用户：展开态合适、收起态太小，两者不必一致）。
+     原因：收起后编辑区从「窗口左缘」起算，若沿用展开态的 104~168，正文离屏幕边只剩
+     125（1920），比展开时的 368+125=493 紧得多，看着像贴边。
+     展开态仍是 6.5vw 那档不动；收起态放大到 12.5vw —— 1920 取 240、1440 取 180、
+     2560 封顶 300，既不贴边，也不至于把正文推到屏幕中央。
+     编辑态五行必须一起改，否则标题行/工具条会和正文错开一条线。 */
+  body.nav-sb-collapse.sj-note-read .rich-pane,
+  body.nav-sb-collapse.sj-note-read .sj-read-hero,
+  body.sj-note-edit.nav-sb-collapse .rich-pane,
+  body.sj-note-edit.nav-sb-collapse .editor-head,
+  body.sj-note-edit.nav-sb-collapse .meta-row,
+  body.sj-note-edit.nav-sb-collapse .tag-row,
+  body.sj-note-edit.nav-sb-collapse .toolbar {
+    margin-left: clamp(180px, 12.5vw, 300px);
+    margin-right: auto;
+  }
 }
