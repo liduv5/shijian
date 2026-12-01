@@ -5570,18 +5570,25 @@
     let c = { sb: false, list: false };
     try { c = Object.assign(c, JSON.parse(localStorage.getItem(NAV_K) || '{}')); } catch (_) {}
     const app = document.querySelector('.app');
-    let sbW = clamp(parseInt(localStorage.getItem(W_SB_K)) || 320, SB_MIN, SB_MAX);
+    /* 默认宽度只由 CSS 决定（--sidebar-w / --list-w），这里不再写内联兜底值。
+       原来无条件写 320/312，内联样式优先级高于 :root，等于把面板宽度锁死在
+       1280 时代的值——宽屏断点（≥1440）改了 CSS 也不生效（实测 1920 视口下面板
+       仍是 320）。只有用户真的拖过分隔条（localStorage 里有宽度）才由他的值接管。 */
+    const sbSaved = parseInt(localStorage.getItem(W_SB_K), 10);
+    const listSaved = parseInt(localStorage.getItem(W_LIST_K), 10);
+    let sbW = Number.isFinite(sbSaved) ? clamp(sbSaved, SB_MIN, SB_MAX) : 0;
     /* 侧栏加图标栏后，旧存档里的宽度（多半是 268 这个老默认）会让内容区凭空
        窄掉 52px。只迁移一次：把窄于 320 的旧值抬到 320，之后尊重用户自己拖的值。 */
     try {
-      if (!localStorage.getItem('sj_rail_v1')) {
+      if (sbW && !localStorage.getItem('sj_rail_v1')) {
         localStorage.setItem('sj_rail_v1', '1');
         if (sbW < 320) sbW = 320;
       }
     } catch (_) {}
-    const lw = clamp(parseInt(localStorage.getItem(W_LIST_K)) || 312, LIST_MIN, LIST_MAX);
-    app.style.setProperty('--sidebar-w', sbW + 'px');
-    app.style.setProperty('--list-w', lw + 'px');
+    if (sbW) app.style.setProperty('--sidebar-w', sbW + 'px');
+    if (Number.isFinite(listSaved)) {
+      app.style.setProperty('--list-w', clamp(listSaved, LIST_MIN, LIST_MAX) + 'px');
+    }
     document.body.classList.toggle('nav-sb-collapse', !!c.sb);
     document.body.classList.toggle('nav-list-collapse', !!c.list);
     return c;

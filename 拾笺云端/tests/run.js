@@ -15,7 +15,7 @@ const crypto = require('crypto');
 
 const CLOUD = path.join(__dirname, '..');
 const DESKTOP = path.join(CLOUD, '..', '拾笺');
-const BUILD = '2026-12-01-001';
+const BUILD = '2026-12-01-002';
 const SC = 'X4WPKTHLIN';
 const SHARED = ['export.js', 'sjplus.js', 'sjplus.css', 'backlinks.js', 'conflict.js', 'diffview.js', 'fts.js',
   /* 2026-11-26：富文本⇄Markdown 的内核也收成两端一份，
@@ -2091,6 +2091,10 @@ ok('悬停提示统一走 data-tip，不再用原生 title',
   !/\stitle="/.test(indexSrc)
   && !/\stitle="/.test(appSrc.replace(/<select[^>]*>/g, ''))
   && (appSrc.match(/data-tip=/g) || []).length >= 10);
+/* 宽屏（≥1440）：与桌面端同一口径，面板与阅读列各放宽一档 */
+ok('宽屏断点放宽面板与阅读列',
+  /@media \(min-width: 1440px\) \{[\s\S]{0,400}--sidebar-w: 368px; --list-w: 344px;/.test(styleSrc)
+  && /@media \(min-width: 1440px\) \{[\s\S]{0,400}\.rich-pane \{ max-width: 940px; \}/.test(styleSrc));
 
 console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败');
 process.exit(fail ? 1 : 0);

@@ -4574,3 +4574,13 @@ html[data-theme="dark"] .pwd-tip button { color: #1c1a17; }
   html[data-theme="dark"] .pwd-tip span,
   html[data-theme="dark"] .pwd-tip button { color: #1c1a17; }
 }
+
+/* ============================================================ 宽屏（≥1440px） */
+/* 与桌面端同一条：面板宽度与阅读列上限都是在 1280 视口下调出来的定值，
+   1920 视口下（24" 显示器 100% 缩放）多出的宽度全变成留白 —— 实测阅读列
+   占屏 46%，1280 下是 69%。这里只放宽上限、仍然居中，行宽不散；
+   <1440 的机器完全不受影响。 */
+@media (min-width: 1440px) {
+  :root { --sidebar-w: 368px; --list-w: 344px; }
+  .rich-pane { max-width: 940px; }
+}

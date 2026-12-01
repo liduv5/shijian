@@ -1212,6 +1212,14 @@ ok('悬停提示统一走 data-tip，不再用原生 title',
   !/\stitle="/.test(html)
   && !/\stitle="/.test(js.replace(/<select[^>]*>/g, ''))
   && (js.match(/data-tip=/g) || []).length >= 12);
+/* 宽屏（≥1440）：面板与阅读列各放宽一档；<1440 完全不受影响。
+   配套守卫：navLoad 不再无条件写内联默认宽度，否则 CSS 断点被内联样式盖死。 */
+ok('宽屏断点放宽面板与阅读列，且不再被内联默认宽度盖住',
+  /@media \(min-width: 1440px\) \{[\s\S]{0,400}--sidebar-w: 368px; --list-w: 344px;/.test(css)
+  && /@media \(min-width: 1440px\) \{[\s\S]{0,800}body\.sj-note-read \.rich-pane,[\s\S]{0,120}max-width: 860px;/.test(css)
+  && /@media \(min-width: 1440px\) \{[\s\S]{0,900}body\.sj-note-edit \{ --doc-col: 940px; \}/.test(css)
+  && /if \(sbW\) app\.style\.setProperty\('--sidebar-w', sbW \+ 'px'\);/.test(js)
+  && !/parseInt\(localStorage\.getItem\(W_SB_K\)\) \|\| 320/.test(js));
 
 console.log(`\n结果：${pass} 通过，${fail} 失败`);
 process.exit(fail ? 1 : 0);

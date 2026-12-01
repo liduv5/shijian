@@ -3367,3 +3367,22 @@ body.sj-note-edit .sj-edit-acts { display: flex; }
 .sj-ea-btn.sj-ea-done { color: var(--accent); }
 .sj-ea-btn.sj-ea-done .ico { stroke-width: 2.4; }
 body.sj-note-edit .title-input { font-size: 19px; }
+
+/* ============================================================ 宽屏（≥1440px） */
+/* 面板宽度、阅读列宽都是在 1280 视口下调出来的定值。到 1920 视口（24" 显示器
+   100% 缩放的常见情形）时多出来的宽度没有任何规则去吸收，全变成留白：
+   实测阅读列只占屏 40%，而 1280 视口下占 59%，正文孤零零悬在中间。
+   这里只放宽上限、仍然居中，行宽不散；<1440 的机器（含 150% 缩放笔记本）
+   完全不受影响。 */
+@media (min-width: 1440px) {
+  :root { --sidebar-w: 368px; --list-w: 344px; }
+
+  body.sj-note-read .rich-pane,
+  body.sj-note-read .sj-read-hero { max-width: 860px; }
+  body.sj-note-edit { --doc-col: 940px; }
+
+  /* 收起某一栏后编辑区整块让出来，列宽再放宽一档（与 981 那档同一逻辑） */
+  body.nav-sb-collapse.sj-note-read .rich-pane,
+  body.nav-sb-collapse.sj-note-read .sj-read-hero { max-width: 980px; }
+  body.sj-note-edit.nav-sb-collapse { --doc-col: 1080px; }
+}
