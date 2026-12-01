@@ -1247,5 +1247,12 @@ ok('宽屏收起态左留白单独放大，不沿用展开态的 6.5vw',
   /body\.nav-sb-collapse\.sj-note-read \.rich-pane,[\s\S]{0,900}margin-left: clamp\(180px, 12\.5vw, 300px\);/.test(css)
   && !/body\.nav-sb-collapse[\s\S]{0,120}margin-left: clamp\(104px, 6\.5vw, 168px\);/.test(css));
 
+/* 收起态编辑区左右对称（2026-12-01 用户：整块偏左、左边距合适，希望加宽后对称）：
+   左留白不动，右边距取同值，宽度必须放开（max-width:none），否则卡在 1180 天花板，
+   1920 下右边永远空 500。 */
+ok('宽屏收起态编辑区左右对称，宽度不再卡 1180 天花板',
+  /body\.sj-note-edit\.nav-sb-collapse \.rich-pane \{[\s\S]{0,160}max-width: none;[\s\S]{0,200}margin-right: clamp\(180px, 12\.5vw, 300px\);/.test(css)
+  && /body\.sj-note-edit\.nav-sb-collapse \.toolbar \{[\s\S]{0,200}width: auto;/.test(css));
+
 console.log(`\n结果：${pass} 通过，${fail} 失败`);
 process.exit(fail ? 1 : 0);

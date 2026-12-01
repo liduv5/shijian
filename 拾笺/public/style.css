@@ -3425,15 +3425,31 @@ body.sj-note-edit .title-input { font-size: 19px; }
      125（1920），比展开时的 368+125=493 紧得多，看着像贴边。
      展开态仍是 6.5vw 那档不动；收起态放大到 12.5vw —— 1920 取 240、1440 取 180、
      2560 封顶 300，既不贴边，也不至于把正文推到屏幕中央。
-     编辑态五行必须一起改，否则标题行/工具条会和正文错开一条线。 */
+     阅读态只改左边距：行宽有 1120 天花板，读的行不能无限长。
+     编辑态另外单独处理（见下一条），它在收起时还要做到左右对称。 */
   body.nav-sb-collapse.sj-note-read .rich-pane,
-  body.nav-sb-collapse.sj-note-read .sj-read-hero,
-  body.sj-note-edit.nav-sb-collapse .rich-pane,
+  body.nav-sb-collapse.sj-note-read .sj-read-hero {
+    margin-left: clamp(180px, 12.5vw, 300px);
+    margin-right: auto;
+  }
+
+  /* 收起态编辑：左留白不动，右边距取同一档 → 整块在两条边距之间铺满，左右对称
+     （2026-12-01 用户：编辑区整体偏左、左边距合适，希望加宽后左右对称）。
+     原来卡在 --doc-col 的 1180 天花板，1920 下右边永远空 500，看着像整块贴左。
+     宽度交给「左右同值边距」自然决定，所以 max-width 必须放开；那四行在 981 档里
+     写过 width:100%，不改成 auto 会 100%+两边距 溢出出横向滚动条。 */
+  body.sj-note-edit.nav-sb-collapse .rich-pane {
+    max-width: none;
+    margin-left: clamp(180px, 12.5vw, 300px);
+    margin-right: clamp(180px, 12.5vw, 300px);
+  }
   body.sj-note-edit.nav-sb-collapse .editor-head,
   body.sj-note-edit.nav-sb-collapse .meta-row,
   body.sj-note-edit.nav-sb-collapse .tag-row,
   body.sj-note-edit.nav-sb-collapse .toolbar {
+    width: auto;
+    max-width: none;
     margin-left: clamp(180px, 12.5vw, 300px);
-    margin-right: auto;
+    margin-right: clamp(180px, 12.5vw, 300px);
   }
 }
