@@ -4603,14 +4603,20 @@ html[data-theme="dark"] .pwd-tip button { color: #1c1a17; }
 body.sj-note-open:not(.sj-note-edit) .att-acts,
 body.sj-note-open:not(.sj-note-edit) #attachAddBtn { display: none; }
 
-/* ============================================================ 编辑态文档列的两条浅线 */
-/* 2026-12-01 与桌面端同步：编辑态给正文列左右各一条浅线，标出列的边界。
-   只加在 ≥981px（手机是通栏，线会贴屏幕边，反而碍事）；只加在编辑态，
-   阅读态不需要边框。.rich-pane 是 .editor-body 的拉伸子项，高度等于可视区，
-   线自然通到底，短笔记也不会只剩一小截。 */
+/* ============================================================ 编辑态纸面（文档列） */
+/* 2026-12-01 与桌面端同步：编辑区底色压成 --bg，正文列是 --surface 的「纸」，
+   圆角 + 极浅投影，不画线 —— 边界靠底色差体现（Google Docs / Word 的做法）。
+   只在 ≥981px 生效：手机是通栏，纸会顶满宽度，没有边可看；窄屏另有一套
+   「纸张底色」（body[data-paper]）在用，两者互不覆盖。
+   只改编辑态：阅读态保持原样。 */
 @media (min-width: 981px) {
+  body.sj-note-edit .editor-pane { background: var(--bg); }
   body.sj-note-edit .rich-pane {
-    border-left: 1px solid var(--border);
-    border-right: 1px solid var(--border);
+    background: var(--surface);
+    border-radius: var(--r-md);
+    box-shadow: var(--shadow-sm);
   }
+  /* 深色主题：--surface 与 --bg 只差 7 级，纸边看不出来，提一档到 --surface-2。
+     浅色主题不受影响。 */
+  html[data-theme="dark"] body.sj-note-edit .rich-pane { background: var(--surface-2); }
 }

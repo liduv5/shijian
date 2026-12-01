@@ -3458,19 +3458,25 @@ body.sj-note-edit .title-input { font-size: 19px; }
   }
 }
 
-/* ============================================================ 编辑态文档列的两条浅线 */
-/* 2026-12-01 用户：编辑态下给编辑区一个左右两侧的边框线，浅色。
-   目的不是装饰，是给「这条列到这里为止」一个可见边界 —— 宽屏下正文与两侧留白
-   同为浅底，文字列浮在中间没有落点，编辑时判断不了自己写到了哪里。
-   为什么只加在 .rich-pane：它已是 .editor-body（flex 行容器）的拉伸子项，
-   高度天然等于可视区高度，线会从工具条下方一直到底部，空笔记/短笔记也不会只剩
-   一小截线；加在 .editor-body 上就会跑到窗口两侧去。
-   为什么只在 ≥981px：这一档以下编辑列是通栏的，线会贴在屏幕边上，反而多余。
-   用 border 而非伪元素：border-box 下 1px 由列宽内部消化，列左缘与工具条、
-   标题行仍是同一条竖线（实测 0px 偏移）。 */
+/* ============================================================ 编辑态纸面（文档列） */
+/* 2026-12-01 用户选「纸面」：编辑区底色压成 --bg（画布），正文列仍是 --surface（纸），
+   圆角 + 极浅投影，不再画线。列边界靠「纸比画布亮一档」体现。
+   为什么不用竖线：列内列外原本同为 --surface，等于是同色底上画了一道极淡的线，
+   站着看还行、凑近看是无源之物；主流（Google Docs / Word / Craft）都是让列浮起来。
+   为什么只加 ≥981px：这一档以下编辑列通栏，纸会顶满整个宽度，没有边缘可看。
+   为什么 (.editor-pane) 整块换底色：只压 .editor-body 会在工具条下方留一条
+   横向接缝（上面 surface、下面 bg），像错版；整块换底色后工具条变成画布上的工具栏，
+   纸从工具条下方开始，和 Docs 的「chrome + 页面」一个关系。
+   纸是 .rich-pane 本身（editor-body 的拉伸子项），高度恒等于可视区，短笔记也是整张纸。 */
 @media (min-width: 981px) {
+  body.sj-note-edit .editor-pane { background: var(--bg); }
   body.sj-note-edit .rich-pane {
-    border-left: 1px solid var(--border);
-    border-right: 1px solid var(--border);
+    background: var(--surface);
+    border-radius: var(--r-md);
+    box-shadow: var(--shadow-sm);
   }
+  /* 深色下 --surface(#1b1e20) 与 --bg(#141618) 只差 7 级，纸边几乎看不出来（实测像素
+     27,30,32 vs 20,22,24）；提一档到 --surface-2(#23272a) 才与浅色主题的观感相当，
+     也不刺眼。只影响深色主题。 */
+  html[data-theme="dark"] body.sj-note-edit .rich-pane { background: var(--surface-2); }
 }
