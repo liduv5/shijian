@@ -87,7 +87,7 @@ ok('整行不再直接绑 openCategoryPicker',
 /* ---------- 3. 顶栏小标题接管 ---------- */
 console.log('\n顶栏小标题接管');
 ok('有 placeReadTitle 函数', /function placeReadTitle\(/.test(js));
-ok('按滚动位置算接管进度', /const p = Math\.min\(1, Math\.max\(0, \(headBottom - hero\.bottom\)/.test(js));
+ok('按滚动位置算接管进度', /const prog = headBottom - hero\.bottom;/.test(js));
 ok('滚动时重新计算', /addEventListener\('scroll'[\s\S]{0,120}placeReadTitle\(\)/.test(js));
 
 /* ---------- 4. 常驻编辑工具条（取代原弹出式格式面板） ---------- */
@@ -1261,6 +1261,13 @@ ok('编辑态纸面：编辑区压成画布色，正文列为 surface 纸且不�
   /@media \(min-width: 981px\) \{\s*body\.sj-note-edit \.editor-pane \{ background: var\(--bg\); \}[\s\S]{0,240}body\.sj-note-edit \.rich-pane \{\s*background: var\(--surface\);\s*border-radius: var\(--r-md\);\s*box-shadow: var\(--shadow-sm\);/.test(css)
   && !/body\.sj-note-edit \.rich-pane \{[^}]*border-(left|right):/.test(css)
   && !/body\.sj-note-read[^{}]*\.editor-pane[^{}]*\{[^}]*background: var\(--bg\)/.test(css));
+
+/* 短正文滚到底，顶栏标题必须走到实色（2026-12-01 用户：正文不够长时标题停在灰色）。
+   过渡窗口按「已走 + 还能滚」收紧，滚到底剩下 0 → 分母等于已走距离 → p 正好 1；
+   长正文还能滚很远，窗口仍是 heroH，行为不变。 */
+ok('短正文滚到底时顶栏标题走到实色（窗口按剩余可滚收紧）',
+  /const prog = headBottom - hero\.bottom;[\s\S]{0,400}Math\.min\(win, Math\.max\(1, prog \+ remain\)\)/.test(js)
+  && !/const p = Math\.min\(1, Math\.max\(0, \(headBottom - hero\.bottom\) \/ Math\.max\(40, heroH\)\)\);/.test(js));
 
 console.log(`\n结果：${pass} 通过，${fail} 失败`);
 process.exit(fail ? 1 : 0);

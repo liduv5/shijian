@@ -2903,7 +2903,7 @@
 
   /* 发布版本标记：与 index.html 的 SWV 等六处同步，供维护核对，
      不参与界面，也不影响运行。 */
-  const APP_BUILD = '2026-12-01-014';
+  const APP_BUILD = '2026-12-01-016';
   /* 暴露给 index.html 的内联版本守卫：HTML 每次都是新的、脚本可能还是缓存里的旧版，
      内联脚本拿这个值一比就知道要不要弹「发现新版本」，不用等用户去点某个功能。 */
   window.__SJ_APP_BUILD__ = APP_BUILD;
@@ -7644,7 +7644,10 @@
          标题正好收到最终字号，之后一直贴着顶部不动。 */
       const hh = head ? head.offsetHeight : 85;
       const y = pane.scrollTop;
-      const p = Math.min(1, Math.max(0, y / Math.max(56, hh)));
+      /* 与阅读态同一处理：笔记少、列表滚不动一整段时，标题也会停在半缩放的中间态。
+         窗口按「还能滚多远」收紧，滚到底刚好收到位；列表够长时窗口不变。 */
+      const remain = Math.max(0, pane.scrollHeight - pane.clientHeight - y);
+      const p = Math.min(1, Math.max(0, y / Math.min(Math.max(56, hh), Math.max(1, y + remain))));
       if (title) title.style.transform = p > 0 ? 'scale(' + (1 - 0.34 * p).toFixed(3) + ')' : '';
       /* 一开始滚动就给顶栏下沿补一条软过渡，切掉的残边不会变成一条硬灰线 */
       bar.classList.toggle('scrolled', p > 0.02);
@@ -7670,7 +7673,13 @@
          标题一两行还是三行都对得上，两份标题也不会同时叠在屏幕上。 */
       if (!NOTE_HEAD || !READ_TITLE) return;
       const gap = READ_TITLE.getBoundingClientRect().bottom - NOTE_HEAD.getBoundingClientRect().bottom;
-      const p = Math.min(1, Math.max(0, (4 - gap) / 24));
+      /* 过渡窗口本来固定 24px，但正文不够长时容器滚到底也走不完这 24px，
+         标题就永久停在半透明（发灰，而不是最终的实色）。改成按「还能滚多远」收紧窗口：
+         窗口 = min(24, 已走过 + 还能滚)。滚到底时剩下 0 → 分母等于已走的距离 → p 正好 1，
+         全过程连续，不会在最后一像素里跳一下；长正文还能滚很远，窗口仍是 24，行为不变。 */
+      const prog = 4 - gap;
+      const remain = BODY_BOX ? (BODY_BOX.scrollHeight - BODY_BOX.clientHeight - BODY_BOX.scrollTop) : 24;
+      const p = prog > 0 ? Math.min(1, prog / Math.min(24, Math.max(1, prog + remain))) : 0;
       if (ti) ti.style.opacity = p > 0.02 ? p.toFixed(2) : '';
       /* 大标题滚过去后才给顶栏补实心背景遮住滚过的正文 */
       document.body.classList.toggle('sj-head-solid', p > 0.95);

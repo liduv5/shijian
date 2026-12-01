@@ -1636,7 +1636,13 @@
     const head = document.querySelector('.editor-head');
     const headBottom = head ? head.getBoundingClientRect().bottom : 0;
     const heroH = hero.height || 1;
-    const p = Math.min(1, Math.max(0, (headBottom - hero.bottom) / Math.max(40, heroH)));
+    /* 同云端：窗口按「还能滚多远」收紧，短正文滚到底刚好走完淡入（否则停在半透明、
+       标题发灰）；长正文窗口不变，行为与以前一致。 */
+    const prog = headBottom - hero.bottom;
+    const box = $('#editorBody');
+    const remain = box ? (box.scrollHeight - box.clientHeight - box.scrollTop) : 1e6;
+    const win = Math.max(40, heroH);
+    const p = prog > 0 ? Math.min(1, prog / Math.min(win, Math.max(1, prog + remain))) : 0;
     ti.style.opacity = p > 0.05 ? p.toFixed(2) : '0';
     document.body.classList.toggle('sj-head-solid', p > 0.9);
   }

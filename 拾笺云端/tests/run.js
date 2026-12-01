@@ -15,7 +15,7 @@ const crypto = require('crypto');
 
 const CLOUD = path.join(__dirname, '..');
 const DESKTOP = path.join(CLOUD, '..', '拾笺');
-const BUILD = '2026-12-01-014';
+const BUILD = '2026-12-01-016';
 const SC = 'X4WPKTHLIN';
 const SHARED = ['export.js', 'sjplus.js', 'sjplus.css', 'backlinks.js', 'conflict.js', 'diffview.js', 'fts.js',
   /* 2026-11-26：富文本⇄Markdown 的内核也收成两端一份，
@@ -997,7 +997,7 @@ ok('首页大标题原地缩小并钉在顶部：不再「先飞出屏幕再由�
   /* 大标题原地缩（只动 transform，不改高度、不改位置，滚动里不会抖） */
   /\.sj-home-title \{ transform-origin: left top/.test(styleSrc) &&
   /* 缩到位的距离 = 条数+搜索那段的高度；到头才出细线；滚动时补软过渡 */
-  /function placeHome\(\)[\s\S]{0,900}head\.offsetHeight[\s\S]{0,300}scale\([\s\S]{0,400}classList\.toggle\('scrolled', p > 0\.02\)[\s\S]{0,200}classList\.toggle\('show', p > 0\.9\)/.test(appSrc));
+  /function placeHome\(\)[\s\S]{0,900}head\.offsetHeight[\s\S]{0,700}scale\([\s\S]{0,400}classList\.toggle\('scrolled', p > 0\.02\)[\s\S]{0,200}classList\.toggle\('show', p > 0\.9\)/.test(appSrc));
 
 ok('阅读态大标题随正文滚出、顶栏小标题淡入接管（华为备忘录方式，见视频）',
   /* 正文顶部保留大标题节点，跟着 editor-body 一起滚走 */
@@ -1013,9 +1013,9 @@ ok('阅读态大标题随正文滚出、顶栏小标题淡入接管（华为备�
   /rpEl\.scrollTop = Math\.max\(0, bodyY - heroH\)/.test(appSrc) &&
   /BODY_BOX\.scrollTop = rpY \+ heroH/.test(appSrc) &&
   /* placeRead 用「大标题底边离顶栏底边多远」算透明度，滚过去后淡入接管 */
-  /function placeRead\(\)[\s\S]{0,1100}READ_TITLE\.getBoundingClientRect\(\)\.bottom - NOTE_HEAD\.getBoundingClientRect\(\)\.bottom/.test(appSrc) &&
-  /function placeRead\(\)[\s\S]{0,1200}ti\.style\.opacity = p > 0\.02 \? p\.toFixed\(2\)/.test(appSrc) &&
-  /function placeRead\(\)[\s\S]{0,1300}classList\.toggle\('sj-head-solid', p > 0\.95\)/.test(appSrc));
+  /function placeRead\(\)[\s\S]{0,1500}READ_TITLE\.getBoundingClientRect\(\)\.bottom - NOTE_HEAD\.getBoundingClientRect\(\)\.bottom/.test(appSrc) &&
+  /function placeRead\(\)[\s\S]{0,1700}ti\.style\.opacity = p > 0\.02 \? p\.toFixed\(2\)/.test(appSrc) &&
+  /function placeRead\(\)[\s\S]{0,1800}classList\.toggle\('sj-head-solid', p > 0\.95\)/.test(appSrc));
 
 ok('顶栏不出现标题框下边框线（首页和笔记页都去掉）',
   /* 首页：show 到位不再给 .sj-home-bar::after 上边框 */
@@ -2116,6 +2116,12 @@ ok('阅读态附件只读：附件动作、添加附件收掉，大图「下载�
 ok('编辑态纸面：≥981 才生效，且不画线',
   /@media \(min-width: 981px\) \{\s*body\.sj-note-edit \.editor-pane \{ background: var\(--bg\); \}[\s\S]{0,240}body\.sj-note-edit \.rich-pane \{\s*background: var\(--surface\);\s*border-radius: var\(--r-md\);\s*box-shadow: var\(--shadow-sm\);/.test(styleSrc)
   && !/body\.sj-note-edit \.rich-pane \{[^}]*border-(left|right):/.test(styleSrc));
+
+/* 短正文滚到底，顶栏标题必须走到实色（2026-12-01 用户：正文不够长时标题停在灰色）。
+   阅读态与首页大标题两处共用同一套「按剩余可滚收紧窗口」的写法。 */
+ok('短正文滚到底时顶栏标题走到实色（两处窗口都按剩余可滚收紧）',
+  /const prog = 4 - gap;[\s\S]{0,400}Math\.min\(24, Math\.max\(1, prog \+ remain\)\)/.test(appSrc)
+  && /const remain = Math\.max\(0, pane\.scrollHeight - pane\.clientHeight - y\);[\s\S]{0,200}Math\.min\(Math\.max\(56, hh\), Math\.max\(1, y \+ remain\)\)/.test(appSrc));
 
 console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败');
 process.exit(fail ? 1 : 0);
