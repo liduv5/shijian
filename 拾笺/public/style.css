@@ -1135,13 +1135,13 @@ body.sj-note-read .read-aa-btn.on { background: var(--surface-2); color: var(--t
 body.sj-note-read #imgBtn,
 body.sj-note-read #attachBtn { display: none; }
 
-/* 附件卡片上的三个动作（插入正文 / 下载 / 删除）、面板右上角的「添加附件」、
-   大图里的「下载原图」都属写操作或写入口，阅读态一并收掉 —— 阅读态只读，
-   要动附件先进编辑态。.att-acts 本来就是 hover 才浮出来的浮层，隐藏后
-   卡片观感不变。 */
+/* 附件卡片上的三个动作（插入正文 / 下载 / 删除）、面板右上角的「添加附件」
+   都属写操作或写入口，阅读态一并收掉 —— 阅读态只读，要动附件先进编辑态。
+   .att-acts 本来就是 hover 才浮出来的浮层，隐藏后卡片观感不变。
+   大图里的「下载原图」例外（2026-12-01 用户要求保留）：它只是把当前这张图
+   交给浏览器存盘，不动笔记里的任何数据，留着不破坏只读；其余入口照旧收掉。 */
 body.sj-note-read .att-acts,
-body.sj-note-read #attachAddBtn,
-body.sj-note-read .att-lightbox-dl { display: none; }
+body.sj-note-read #attachAddBtn { display: none; }
 
 .read-aa-pop {
   position: fixed; z-index: 220;

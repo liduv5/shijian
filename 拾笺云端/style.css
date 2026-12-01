@@ -4596,8 +4596,9 @@ html[data-theme="dark"] .pwd-tip button { color: #1c1a17; }
 
 /* ============================================================ 阅读态：附件只读 */
 /* 阅读态只读：附件卡片上的三个动作（插入正文 / 下载 / 删除）、面板右上角的
-   「添加附件」、大图里的「下载原图」全部收掉（2026-12-01 用户要求）。
-   想动附件先进编辑态。.att-acts 本来就是 hover 浮层，隐藏后卡片观感不变。 */
+   「添加附件」全部收掉（2026-12-01 用户要求）。想动附件先进编辑态。
+   .att-acts 本来就是 hover 浮层，隐藏后卡片观感不变。
+   大图里的「下载原图」例外（2026-12-01 用户补充要求）：它只是把当前这张图交给
+   浏览器存盘，不动笔记数据，阅读态保留；其余入口照旧收掉。 */
 body.sj-note-open:not(.sj-note-edit) .att-acts,
-body.sj-note-open:not(.sj-note-edit) #attachAddBtn,
-body.sj-note-open:not(.sj-note-edit) .att-view-dl { display: none; }
+body.sj-note-open:not(.sj-note-edit) #attachAddBtn { display: none; }

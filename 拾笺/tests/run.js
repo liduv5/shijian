@@ -1232,10 +1232,11 @@ ok('宽屏正文列左靠交界，编辑态各行同步左移',
   && /body\.sj-note-edit \.rich-pane,[\s\S]{0,300}\.toolbar \{[\s\S]{0,200}margin-left: clamp\(104px, 6\.5vw, 168px\);/.test(css));
 
 /* 阅读态只读（2026-12-01 用户要求）：附件卡片上的插入/下载/删除、面板的
-   「添加附件」、大图的「下载原图」全部收掉；函数层再守一道，防止残留 DOM
-   或快捷键绕过界面把内容写进去。 */
-ok('阅读态附件只读：插入/下载/删除、添加附件、大图下载全部收掉',
-  /body\.sj-note-read \.att-acts,[\s\S]{0,180}#attachAddBtn,[\s\S]{0,140}\.att-lightbox-dl \{ display: none; \}/.test(css)
+   「添加附件」全部收掉；大图的「下载原图」按用户补充要求保留（只存图不改数据）。
+   函数层再守一道，防止残留 DOM 或快捷键绕过界面把内容写进去。 */
+ok('阅读态附件只读：插入/下载/删除、添加附件收掉，大图「下载原图」保留',
+  /body\.sj-note-read \.att-acts,[\s\S]{0,80}#attachAddBtn \{ display: none; \}/.test(css)
+  && !/body\.sj-note-read[^{}]*\.att-lightbox-dl[^{}]*\{[^}]*display: none/.test(css)
   && /function insertAttachment\(a\) \{[\s\S]{0,240}if \(!document\.body\.classList\.contains\('sj-note-edit'\)\) return;/.test(js)
   && /async function deleteAttachment\(a\) \{[\s\S]{0,240}if \(!document\.body\.classList\.contains\('sj-note-edit'\)\) return;/.test(js)
   && /addEventListener\('paste', async \(e\) => \{[\s\S]{0,260}if \(!document\.body\.classList\.contains\('sj-note-edit'\)\) return;/.test(js));
