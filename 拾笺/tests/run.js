@@ -1255,5 +1255,12 @@ ok('宽屏收起态编辑区左右对称且宽度封顶 1180',
   && !/body\.sj-note-edit\.nav-sb-collapse \.rich-pane \{[^}]*[;{]\s*width: min\(/.test(css)
   && /body\.sj-note-edit\.nav-sb-collapse \.toolbar \{[\s\S]{0,120}width: 100%;[\s\S]{0,120}max-width: min\(/.test(css));
 
+/* 编辑态正文列左右各一条浅线（2026-12-01 用户要求）：只标出列的边界，
+   只在 ≥981px 出现（更窄时列是通栏的，线会贴屏幕边），阅读态不加。
+   必须是 .rich-pane 上的 border —— 它是 editor-body 的拉伸子项，线才通到底。 */
+ok('编辑态正文列左右浅线：≥981 才有，且不落到阅读态',
+  /@media \(min-width: 981px\) \{\s*body\.sj-note-edit \.rich-pane \{\s*border-left: 1px solid var\(--border\);\s*border-right: 1px solid var\(--border\);/.test(css)
+  && !/body\.sj-note-read[^{}]*\.rich-pane[^{}]*\{[^}]*border-(left|right)/.test(css));
+
 console.log(`\n结果：${pass} 通过，${fail} 失败`);
 process.exit(fail ? 1 : 0);

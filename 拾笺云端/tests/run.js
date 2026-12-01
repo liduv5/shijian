@@ -15,7 +15,7 @@ const crypto = require('crypto');
 
 const CLOUD = path.join(__dirname, '..');
 const DESKTOP = path.join(CLOUD, '..', '拾笺');
-const BUILD = '2026-12-01-011';
+const BUILD = '2026-12-01-012';
 const SC = 'X4WPKTHLIN';
 const SHARED = ['export.js', 'sjplus.js', 'sjplus.css', 'backlinks.js', 'conflict.js', 'diffview.js', 'fts.js',
   /* 2026-11-26：富文本⇄Markdown 的内核也收成两端一份，
@@ -2110,6 +2110,12 @@ ok('阅读态附件只读：附件动作、添加附件收掉，大图「下载�
   && /function insertAttachment\(a\) \{[\s\S]{0,240}if \(!document\.body\.classList\.contains\('sj-note-edit'\)\) return;/.test(appSrc)
   && /async function deleteAttachment\(a\) \{[\s\S]{0,240}if \(!document\.body\.classList\.contains\('sj-note-edit'\)\) return;/.test(appSrc)
   && /addEventListener\('paste', async \(e\) => \{[\s\S]{0,260}if \(!document\.body\.classList\.contains\('sj-note-edit'\)\) return;/.test(appSrc));
+
+/* 编辑态正文列左右浅线（2026-12-01 与桌面端同步）：只在 ≥981px、只在编辑态。
+   手机是通栏，线会贴屏幕边，不加。 */
+ok('编辑态正文列左右浅线：≥981 才有，且不落到阅读态',
+  /@media \(min-width: 981px\) \{\s*body\.sj-note-edit \.rich-pane \{\s*border-left: 1px solid var\(--border\);\s*border-right: 1px solid var\(--border\);/.test(styleSrc)
+  && !/body\.sj-note-open:not\(\.sj-note-edit\)[^{}]*\.rich-pane[^{}]*\{[^}]*border-(left|right)/.test(styleSrc));
 
 console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败');
 process.exit(fail ? 1 : 0);

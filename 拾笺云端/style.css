@@ -4602,3 +4602,15 @@ html[data-theme="dark"] .pwd-tip button { color: #1c1a17; }
    浏览器存盘，不动笔记数据，阅读态保留；其余入口照旧收掉。 */
 body.sj-note-open:not(.sj-note-edit) .att-acts,
 body.sj-note-open:not(.sj-note-edit) #attachAddBtn { display: none; }
+
+/* ============================================================ 编辑态文档列的两条浅线 */
+/* 2026-12-01 与桌面端同步：编辑态给正文列左右各一条浅线，标出列的边界。
+   只加在 ≥981px（手机是通栏，线会贴屏幕边，反而碍事）；只加在编辑态，
+   阅读态不需要边框。.rich-pane 是 .editor-body 的拉伸子项，高度等于可视区，
+   线自然通到底，短笔记也不会只剩一小截。 */
+@media (min-width: 981px) {
+  body.sj-note-edit .rich-pane {
+    border-left: 1px solid var(--border);
+    border-right: 1px solid var(--border);
+  }
+}

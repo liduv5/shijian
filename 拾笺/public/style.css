@@ -3457,3 +3457,20 @@ body.sj-note-edit .title-input { font-size: 19px; }
     margin-right: auto;
   }
 }
+
+/* ============================================================ 编辑态文档列的两条浅线 */
+/* 2026-12-01 用户：编辑态下给编辑区一个左右两侧的边框线，浅色。
+   目的不是装饰，是给「这条列到这里为止」一个可见边界 —— 宽屏下正文与两侧留白
+   同为浅底，文字列浮在中间没有落点，编辑时判断不了自己写到了哪里。
+   为什么只加在 .rich-pane：它已是 .editor-body（flex 行容器）的拉伸子项，
+   高度天然等于可视区高度，线会从工具条下方一直到底部，空笔记/短笔记也不会只剩
+   一小截线；加在 .editor-body 上就会跑到窗口两侧去。
+   为什么只在 ≥981px：这一档以下编辑列是通栏的，线会贴在屏幕边上，反而多余。
+   用 border 而非伪元素：border-box 下 1px 由列宽内部消化，列左缘与工具条、
+   标题行仍是同一条竖线（实测 0px 偏移）。 */
+@media (min-width: 981px) {
+  body.sj-note-edit .rich-pane {
+    border-left: 1px solid var(--border);
+    border-right: 1px solid var(--border);
+  }
+}
