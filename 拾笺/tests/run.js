@@ -1269,5 +1269,10 @@ ok('短正文滚到底时顶栏标题走到实色（窗口按剩余可滚收紧�
   /const prog = headBottom - hero\.bottom;[\s\S]{0,400}Math\.min\(win, Math\.max\(1, prog \+ remain\)\)/.test(js)
   && !/const p = Math\.min\(1, Math\.max\(0, \(headBottom - hero\.bottom\) \/ Math\.max\(40, heroH\)\)\);/.test(js));
 
+/* 第二道缺口：正文太短时 gap 降不到 4，prog 恒 <= 0，上面的收紧窗口不生效，
+   顶栏一直空白 —— 需「最后一段滚动收尾」兜底。 */
+ok('正文太短、gap 降不到 4 时，滚到底标题也要走满（收尾兜底）',
+  /const maxS = box \? \(box\.scrollHeight - box\.clientHeight\) : 0;[\s\S]{0,600}const TAIL = Math\.min\(56, maxS\);[\s\S]{0,200}p = Math\.max\(p, 1 - remain \/ TAIL\)/.test(js));
+
 console.log(`\n结果：${pass} 通过，${fail} 失败`);
 process.exit(fail ? 1 : 0);

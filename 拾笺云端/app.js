@@ -2903,7 +2903,7 @@
 
   /* 发布版本标记：与 index.html 的 SWV 等六处同步，供维护核对，
      不参与界面，也不影响运行。 */
-  const APP_BUILD = '2026-12-01-016';
+  const APP_BUILD = '2026-12-01-017';
   /* 暴露给 index.html 的内联版本守卫：HTML 每次都是新的、脚本可能还是缓存里的旧版，
      内联脚本拿这个值一比就知道要不要弹「发现新版本」，不用等用户去点某个功能。 */
   window.__SJ_APP_BUILD__ = APP_BUILD;
@@ -7678,8 +7678,16 @@
          窗口 = min(24, 已走过 + 还能滚)。滚到底时剩下 0 → 分母等于已走的距离 → p 正好 1，
          全过程连续，不会在最后一像素里跳一下；长正文还能滚很远，窗口仍是 24，行为不变。 */
       const prog = 4 - gap;
-      const remain = BODY_BOX ? (BODY_BOX.scrollHeight - BODY_BOX.clientHeight - BODY_BOX.scrollTop) : 24;
-      const p = prog > 0 ? Math.min(1, prog / Math.min(24, Math.max(1, prog + remain))) : 0;
+      const maxS = BODY_BOX ? (BODY_BOX.scrollHeight - BODY_BOX.clientHeight) : 0;
+      const remain = BODY_BOX ? (maxS - BODY_BOX.scrollTop) : 24;
+      let p = prog > 0 ? Math.min(1, prog / Math.min(24, Math.max(1, prog + remain))) : 0;
+      /* 第二道缺口：整篇的可滚距离还凑不到「大标题底边贴到顶栏」这一步（gap 降不到 4），
+         prog 恒 <= 0，p 恒 0 —— 顶栏就一直是空的。实测 390×655、12 行诗：
+         可滚 31px、滚到底 gap 仍剩 7，标题永不出现。
+         只要还能滚（maxS > 0），就把最后一段滚动当收尾：滚到底 p 正好 1，且连续无跳变。
+         超长正文此时 pGap 早就是 1，取 max 不改变任何行为。 */
+      const TAIL = Math.min(56, maxS);
+      if (maxS > 0 && remain < TAIL) p = Math.max(p, 1 - remain / TAIL);
       if (ti) ti.style.opacity = p > 0.02 ? p.toFixed(2) : '';
       /* 大标题滚过去后才给顶栏补实心背景遮住滚过的正文 */
       document.body.classList.toggle('sj-head-solid', p > 0.95);

@@ -1640,9 +1640,15 @@
        标题发灰）；长正文窗口不变，行为与以前一致。 */
     const prog = headBottom - hero.bottom;
     const box = $('#editorBody');
-    const remain = box ? (box.scrollHeight - box.clientHeight - box.scrollTop) : 1e6;
+    const maxS = box ? (box.scrollHeight - box.clientHeight) : 0;
+    const remain = box ? (maxS - box.scrollTop) : 1e6;
     const win = Math.max(40, heroH);
-    const p = prog > 0 ? Math.min(1, prog / Math.min(win, Math.max(1, prog + remain))) : 0;
+    let p = prog > 0 ? Math.min(1, prog / Math.min(win, Math.max(1, prog + remain))) : 0;
+    /* 同云端第二道缺口：可滚距离不足时 prog 恒 <= 0（大标题底边贴不到顶栏），
+       p 恒 0、顶栏一直空白。还能滚就把最后一段当收尾，滚到底 p 正好 1；
+       长正文此时 pGap 已是 1，取 max 不改变行为。 */
+    const TAIL = Math.min(56, maxS);
+    if (maxS > 0 && remain < TAIL) p = Math.max(p, 1 - remain / TAIL);
     ti.style.opacity = p > 0.05 ? p.toFixed(2) : '0';
     document.body.classList.toggle('sj-head-solid', p > 0.9);
   }

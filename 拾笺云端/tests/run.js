@@ -15,7 +15,7 @@ const crypto = require('crypto');
 
 const CLOUD = path.join(__dirname, '..');
 const DESKTOP = path.join(CLOUD, '..', '拾笺');
-const BUILD = '2026-12-01-016';
+const BUILD = '2026-12-01-017';
 const SC = 'X4WPKTHLIN';
 const SHARED = ['export.js', 'sjplus.js', 'sjplus.css', 'backlinks.js', 'conflict.js', 'diffview.js', 'fts.js',
   /* 2026-11-26：富文本⇄Markdown 的内核也收成两端一份，
@@ -1014,8 +1014,8 @@ ok('阅读态大标题随正文滚出、顶栏小标题淡入接管（华为备�
   /BODY_BOX\.scrollTop = rpY \+ heroH/.test(appSrc) &&
   /* placeRead 用「大标题底边离顶栏底边多远」算透明度，滚过去后淡入接管 */
   /function placeRead\(\)[\s\S]{0,1500}READ_TITLE\.getBoundingClientRect\(\)\.bottom - NOTE_HEAD\.getBoundingClientRect\(\)\.bottom/.test(appSrc) &&
-  /function placeRead\(\)[\s\S]{0,1700}ti\.style\.opacity = p > 0\.02 \? p\.toFixed\(2\)/.test(appSrc) &&
-  /function placeRead\(\)[\s\S]{0,1800}classList\.toggle\('sj-head-solid', p > 0\.95\)/.test(appSrc));
+  /function placeRead\(\)[\s\S]{0,2400}ti\.style\.opacity = p > 0\.02 \? p\.toFixed\(2\)/.test(appSrc) &&
+  /function placeRead\(\)[\s\S]{0,2600}classList\.toggle\('sj-head-solid', p > 0\.95\)/.test(appSrc));
 
 ok('顶栏不出现标题框下边框线（首页和笔记页都去掉）',
   /* 首页：show 到位不再给 .sj-home-bar::after 上边框 */
@@ -2122,6 +2122,12 @@ ok('编辑态纸面：≥981 才生效，且不画线',
 ok('短正文滚到底时顶栏标题走到实色（两处窗口都按剩余可滚收紧）',
   /const prog = 4 - gap;[\s\S]{0,400}Math\.min\(24, Math\.max\(1, prog \+ remain\)\)/.test(appSrc)
   && /const remain = Math\.max\(0, pane\.scrollHeight - pane\.clientHeight - y\);[\s\S]{0,200}Math\.min\(Math\.max\(56, hh\), Math\.max\(1, y \+ remain\)\)/.test(appSrc));
+
+/* 第二道缺口（2026-12-01 用户：正文太短时滚到底顶栏还是没标题）。
+   可滚距离凑不到「大标题底边贴顶栏」那一步，gap 降不到 4、prog 恒 <= 0，
+   上面的收紧窗口也就无从生效。必须有「最后一段滚动收尾」这条兜底。 */
+ok('正文太短、gap 降不到 4 时，滚到底标题也要走满（收尾兜底）',
+  /const maxS = BODY_BOX \? \(BODY_BOX\.scrollHeight - BODY_BOX\.clientHeight\) : 0;[\s\S]{0,600}const TAIL = Math\.min\(56, maxS\);[\s\S]{0,200}p = Math\.max\(p, 1 - remain \/ TAIL\)/.test(appSrc));
 
 console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败');
 process.exit(fail ? 1 : 0);
