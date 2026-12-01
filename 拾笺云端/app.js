@@ -351,7 +351,7 @@
     row.dataset.nid = n.id;
     row.draggable = true;
     row.style.paddingLeft = 28 + d * 18 + 'px';
-    row.title = n.title || '无标题笔记';
+    row.setAttribute('data-tip', n.title || '无标题笔记');
     /* 批量子集不换 DOM 结构：勾选框常驻，只在 .tree.batch-mode 时显形，
        这样进出多选不必重建整棵树，行高也不会跳。 */
     row.innerHTML = `
@@ -481,10 +481,10 @@
     row.innerHTML = `
       <span class="caret${kids.length ? '' : ' leaf'}" data-act="toggle">${I.chevron}</span>
       <span class="tree-label">${I.folder.replace('class="ico"', 'class="ico tree-folder"')}${escapeHtml(cat.name)}</span>
-      <span class="tree-count" title="${countTip}">${countText}</span>
+      <span class="tree-count" data-tip="${countTip}">${countText}</span>
       <span class="tree-acts">
-        <button class="tree-act" data-act="add" title="新建子类别">${I.plus}</button>
-        <button class="tree-act" data-act="more" title="更多">${I.dots}</button>
+        <button class="tree-act" data-act="add" aria-label="新建子类别" data-tip="新建子类别">${I.plus}</button>
+        <button class="tree-act" data-act="more" aria-label="更多" data-tip="更多">${I.dots}</button>
       </span>`;
     frag.appendChild(row);
 
@@ -610,7 +610,7 @@
     if (!$('#sjBatchBtn')) {
       const btn = document.createElement('button');
       btn.className = 'icon-btn sm'; btn.id = 'sjBatchBtn';
-      btn.title = '多选整理'; btn.setAttribute('aria-label', '多选整理');
+      btn.setAttribute('data-tip', '多选整理'); btn.setAttribute('aria-label', '多选整理');
       /* 与目录头其它按钮同一套线性图标，避免 ☑ 字形被系统字体画成实心方块 */
       btn.innerHTML = '<svg viewBox="0 0 24 24" class="ico"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8.4 12.4l2.6 2.6 4.6-5.2"/></svg>';
       btn.addEventListener('click', () => {
@@ -662,7 +662,7 @@
       .concat(state.categories.map((c) => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}</option>`)).join('');
     const m = window.openModal(
       '<div class="hist-head"><div><h3>批量移动类别</h3><p>已选 ' + ids.length + ' 篇</p></div>'
-      + '<button class="icon-btn" data-act="close" title="关闭">✕</button></div>'
+      + '<button class="icon-btn" data-act="close" aria-label="关闭" data-tip="关闭">✕</button></div>'
       + '<div class="sj-batch-form"><select id="sjBatchCat" class="tag-input" style="width:100%">' + opts + '</select>'
       + '<div class="modal-actions"><button class="btn ghost" data-act="close">取消</button>'
       + '<button class="btn primary" id="sjBatchGo">移动</button></div></div>');
@@ -840,7 +840,7 @@
        有的有路径有的没有，看不出「这篇到底在哪一层」。没分类的写「未分类」。 */
     const fromCat = (n) => {
       const path = catPath(n.categoryId);
-      const tip = path ? ` title="这篇在「${escapeHtml(path)}」里"` : '';
+      const tip = path ? ` data-tip="这篇在「${escapeHtml(path)}」里"` : '';
       return `<span class="sj-from"${tip}>${escapeHtml(path) || '未分类'}</span>`;
     };
     /* 分类视图按分组边界插小标题（置顶 / 本级 / 各子分类），非分类视图 groups 为 null。
@@ -866,7 +866,7 @@
       const snippet = plainText(n).slice(0, 90);
       card.innerHTML = `
         <input type="checkbox" class="sj-sel" ${batchSel.has(n.id) ? 'checked' : ''} aria-label="选择这篇笔记">
-        <button class="note-more" data-more="1" aria-label="更多操作" title="更多操作">${I.dots}</button>
+        <button class="note-more" data-more="1" aria-label="更多操作" data-tip="更多操作">${I.dots}</button>
         ${pins.has(n.id) ? '<span class="sj-pin">置顶</span>' : ''}
         <div class="note-card-title">
           ${n.starred ? I.starFill.replace('<svg', '<svg fill="currentColor"') : ''}
@@ -901,7 +901,7 @@
       const tint = SJCats.catTintIndex(state.categories, n);
       const tintStyle = tint === null ? '' : ` style="--card-tint: var(--ct${tint})"`;
       return `
-      <div class="recent-item${state.selNote === n.id ? ' active' : ''}" data-nid="${n.id}" title="${escapeHtml(n.title || '无标题笔记')}"${tintStyle}>
+      <div class="recent-item${state.selNote === n.id ? ' active' : ''}" data-nid="${n.id}" aria-label="${escapeHtml(n.title || '无标题笔记')}" data-tip="${escapeHtml(n.title || '无标题笔记')}"${tintStyle}>
         ${I.doc.replace('class="ico"', 'class="ico recent-ico"')}
         <span class="recent-title">${escapeHtml(n.title || '无标题笔记')}</span>
         <span class="recent-date">${fmtDate(n.updatedAt)}</span>
@@ -1058,7 +1058,7 @@
       const el = document.createElement('span');
       el.className = 'tag-chip' + (state.selCat === 'tag:' + tag ? ' active' : '');
       el.innerHTML = `<span class="tag-text">${escapeHtml(tag)}</span><span class="tag-count">${count}</span>`;
-      el.title = `筛选含「${tag}」的笔记`;
+      el.setAttribute('data-tip', `筛选含「${tag}」的笔记`);
       el.addEventListener('click', () => {
         state.selCat = state.selCat === 'tag:' + tag ? 'all' : 'tag:' + tag;
         state.search = '';
@@ -1079,7 +1079,7 @@
     (note.tags || []).forEach((tag) => {
       const chip = document.createElement('span');
       chip.className = 'tag-chip';
-      chip.innerHTML = `<span class="tag-text">${escapeHtml(tag)}</span><button class="tag-x" title="移除标签">×</button>`;
+      chip.innerHTML = `<span class="tag-text">${escapeHtml(tag)}</span><button class="tag-x" aria-label="移除标签" data-tip="移除标签">×</button>`;
       chip.querySelector('.tag-x').addEventListener('click', () => removeTag(tag));
       list.appendChild(chip);
     });
@@ -1251,7 +1251,7 @@
     const m = openModal(`
       <div class="tm-head">
         <h3>标签管理</h3>
-        <button class="tm-x" data-act="close" title="关闭" aria-label="关闭">×</button>
+        <button class="tm-x" data-act="close" data-tip="关闭" aria-label="关闭">×</button>
       </div>
       <div class="tm-sub" id="tmSub"></div>
       <div class="tm-tools">
@@ -1310,7 +1310,7 @@
     row.dataset.tag = t.name;
     row.innerHTML = `
       <input type="checkbox" class="tm-chk"${tagMgr.sel.has(t.name) ? ' checked' : ''} aria-label="选择标签">
-      <span class="tm-name" title="点击筛选含「${escapeHtml(t.name)}」的笔记">#${escapeHtml(t.name)}</span>
+      <span class="tm-name" data-tip="点击筛选含「${escapeHtml(t.name)}」的笔记">#${escapeHtml(t.name)}</span>
       <span class="tm-n">${t.count} 篇</span>
       <span class="tm-btns">
         <button class="tm-btn" data-act="rename">改名</button>
@@ -1864,7 +1864,7 @@
     const btn = (html, title, fn, cls = '') => {
       const b = document.createElement('button');
       b.className = 'tb-btn ' + cls;
-      b.title = title;
+      b.setAttribute('data-tip', title);
       b.innerHTML = html;
       b.addEventListener('mousedown', (e) => e.preventDefault());
       b.addEventListener('click', (e) => { e.preventDefault(); fn(); });
@@ -2900,7 +2900,7 @@
 
   /* 发布版本标记：与 index.html 的 SWV 等六处同步，供维护核对，
      不参与界面，也不影响运行。 */
-  const APP_BUILD = '2026-11-29-009';
+  const APP_BUILD = '2026-12-01-001';
   /* 暴露给 index.html 的内联版本守卫：HTML 每次都是新的、脚本可能还是缓存里的旧版，
      内联脚本拿这个值一比就知道要不要弹「发现新版本」，不用等用户去点某个功能。 */
   window.__SJ_APP_BUILD__ = APP_BUILD;
@@ -3809,13 +3809,13 @@
           ? `<img class="att-thumb" src="${attDisplaySrc(a)}" alt="">`
           : `<div class="att-ext">${escapeHtml(ext)}</div>`}
         <div class="att-meta">
-          <div class="att-name" data-tip="${escapeHtml(a.name)}">${escapeHtml(a.name)}</div>
+          <div class="att-name" aria-label="${escapeHtml(a.name)}" data-tip="${escapeHtml(a.name)}">${escapeHtml(a.name)}</div>
           <div class="att-size">${size}</div>
         </div>
         <div class="att-acts">
-          <button class="att-act" data-act="insert" data-tip="插入到正文">${I.plus}</button>
-          <button class="att-act" data-act="dl" data-att="${escapeHtml(a.id)}" data-tip="下载">${I.download}</button>
-          <button class="att-act del" data-act="del" data-tip="删除附件">${I.x}</button>
+          <button class="att-act" data-act="insert" aria-label="插入到正文" data-tip="插入到正文">${I.plus}</button>
+          <button class="att-act" data-act="dl" data-att="${escapeHtml(a.id)}" aria-label="下载" data-tip="下载">${I.download}</button>
+          <button class="att-act del" data-act="del" aria-label="删除附件" data-tip="删除附件">${I.x}</button>
         </div>`;
       el.querySelector('[data-act="insert"]').addEventListener('click', () => insertAttachment(a));
       /* 附件卡片按钮：图片先给大图（可长按保存），其余附件直接下载。 */
@@ -4350,7 +4350,7 @@
           <h3>历史版本</h3>
           <p>${versions.length ? `共 ${versions.length} 个版本，选中后可预览与恢复` : '还没有历史版本'}</p>
         </div>
-        <button class="icon-btn" data-act="close" title="关闭">${I.x}</button>
+        <button class="icon-btn" data-act="close" aria-label="关闭" data-tip="关闭">${I.x}</button>
       </div>
       <div class="hist-body" id="histBody"></div>
       <div class="hist-foot">
@@ -6169,7 +6169,7 @@
          和 15px 的数字不搭。 */
       const { total, own, sub } = SJCats.catCounts(state.categories, state.notes, cat.id);
       const countText = sub > 0 ? `${own} + ${sub}` : String(total);
-      const countHtml = `<span class="sj-cat-n"${sub > 0 ? ` title="本层 ${own} 篇、子分类 ${sub} 篇"` : ''}>${countText}</span>`;
+      const countHtml = `<span class="sj-cat-n"${sub > 0 ? ` data-tip="本层 ${own} 篇、子分类 ${sub} 篇"` : ''}>${countText}</span>`;
       const tail = (isRoot && kids.length)
         ? countHtml + `<button type="button" class="sj-cat-toggle${sheetCollapsed.has(cat.id) ? ' closed' : ''}" data-act="cat-toggle" data-id="${id}" aria-label="展开或收起"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 9l6.5 6.5L18.5 9"/></svg></button>`
         : countHtml;

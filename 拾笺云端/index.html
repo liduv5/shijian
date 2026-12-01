@@ -19,7 +19,7 @@
      内联兜底注册必须和 pwa.js / 速记页用**完全相同**的脚本 URL：两个不同
      v= 会互相顶替安装，每次启动都触发 controllerchange → 整页自动刷新，
      刚点开的列表抽屉被刷掉，看起来就是「闪一下又回到笔记」。 */
-  var SWV = '2026-11-29-009';
+  var SWV = '2026-12-01-001';
   window.__SJ_SWV__ = SWV;
   try {
     var saved = localStorage.getItem(SC_LS) || '';
@@ -355,12 +355,12 @@
 <body>
 <!-- ============ 手机端顶栏（仅窄屏显示） ============ -->
 <header class="m-bar" id="mBar">
-  <button class="icon-btn" id="mTreeBtn" aria-label="打开目录" title="目录">
+  <button class="icon-btn" id="mTreeBtn" aria-label="打开目录" data-tip="目录">
     <svg viewBox="0 0 24 24" class="ico"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
   </button>
   <!-- 返回出口要一眼可见：以前和「目录」都是三条横线的纯图标，
        打开笔记后用户找不到回列表的路，会以为页面卡住。 -->
-  <button class="icon-btn m-back" id="mListBtn" aria-label="返回笔记列表" title="返回笔记列表">
+  <button class="icon-btn m-back" id="mListBtn" aria-label="返回笔记列表" data-tip="返回笔记列表">
     <svg viewBox="0 0 24 24" class="ico"><path d="M15 18l-6-6 6-6"/></svg>
     <span class="m-back-label">列表</span>
   </button>
@@ -369,16 +369,16 @@
        曾一度改成朱砂方块 + 拾笺 + 朱点的固定品牌，手机上看着更"完整"，
        但品牌每屏都在、位置信息只此一处；而且方块 + 20px 字挤掉两三个字的标题空间。 -->
   <div class="m-bar-title" id="mBarTitle">拾笺</div>
-  <button class="icon-btn" id="mSyncBtn" aria-label="同步到云端" title="同步到云端">
+  <button class="icon-btn" id="mSyncBtn" aria-label="同步到云端" data-tip="同步到云端">
     <svg viewBox="0 0 24 24" class="ico"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>
   </button>
   <!-- 华为 / EMUI 自带浏览器不读 manifest shortcuts，长按图标没有「随手记」。
        给一个 App 内不依赖系统快捷方式的入口，同标签跳到速记页。 -->
-  <button class="icon-btn m-quick" id="mQuickBtn" aria-label="随手记（速记）" title="随手记">
+  <button class="icon-btn m-quick" id="mQuickBtn" aria-label="随手记（速记）" data-tip="随手记">
     <svg viewBox="0 0 24 24" class="ico"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17v3z"/><path d="M13.5 6.5l3 3"/></svg>
     <span class="m-quick-label">随手记</span>
   </button>
-  <button class="icon-btn" id="mNewBtn" aria-label="新建笔记" title="新建笔记">
+  <button class="icon-btn" id="mNewBtn" aria-label="新建笔记" data-tip="新建笔记">
     <svg viewBox="0 0 24 24" class="ico"><path d="M12 5v14M5 12h14"/></svg>
   </button>
   <!-- 华为风：整条顶栏在手机端收起，设置/工具入口收进右上角四点菜单 (#sjMoreBtn)。
@@ -440,7 +440,7 @@
       <div class="side-scroll" id="sideScroll">
         <!-- 最近笔记：最近 6 条平铺，默认收起 -->
         <div class="recent-section collapsed" id="recentSection">
-          <div class="tree-head recent-head" id="recentHead" role="button" tabindex="0" aria-expanded="false" title="展开 / 收起最近笔记">
+          <div class="tree-head recent-head" id="recentHead" role="button" tabindex="0" aria-expanded="false" aria-label="展开 / 收起最近笔记" data-tip="展开 / 收起最近笔记">
             <span class="tag-head-left">
               <svg viewBox="0 0 24 24" class="ico tag-caret"><path d="M9 6l6 6-6 6"/></svg><span>最近笔记</span>
             </span>
@@ -451,13 +451,13 @@
         <div class="tree-head">
           <span>目录</span>
           <div class="tree-head-actions">
-            <button class="icon-btn sm" id="helpBtn" title="分类与归属说明" aria-label="分类与归属说明">
+            <button class="icon-btn sm" id="helpBtn" data-tip="分类与归属说明" aria-label="分类与归属说明">
               <svg viewBox="0 0 24 24" class="ico"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.2a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1.1.9-1.1 1.7v.3"/><path d="M12 16.8h.01"/></svg>
             </button>
-            <button class="icon-btn sm" id="collapseAllBtn" title="全部收起">
+            <button class="icon-btn sm" id="collapseAllBtn" aria-label="全部收起" data-tip="全部收起">
               <svg viewBox="0 0 24 24" class="ico"><path d="M4 9l8-6 8 6M4 15l8 6 8-6"/></svg>
             </button>
-            <button class="icon-btn sm" id="addRootCatBtn" title="新建顶层类别">
+            <button class="icon-btn sm" id="addRootCatBtn" aria-label="新建顶层类别" data-tip="新建顶层类别">
               <svg viewBox="0 0 24 24" class="ico"><path d="M12 5v14M5 12h14"/></svg>
             </button>
           </div>
@@ -468,13 +468,13 @@
     </div>
 
     <div class="tag-section" id="tagSection">
-      <div class="tree-head tag-head" id="tagHead" role="button" tabindex="0" aria-expanded="true" title="收起 / 展开标签">
+      <div class="tree-head tag-head" id="tagHead" role="button" tabindex="0" aria-expanded="true" aria-label="收起 / 展开标签" data-tip="收起 / 展开标签">
         <span class="tag-head-left">
           <svg viewBox="0 0 24 24" class="ico tag-caret"><path d="M9 6l6 6-6 6"/></svg><span>标签</span>
         </span>
         <span class="tag-head-right">
           <span class="tag-total" id="tagTotal"></span>
-          <button class="tag-manage" id="tagManageBtn" title="管理标签">管理</button>
+          <button class="tag-manage" id="tagManageBtn" aria-label="管理标签" data-tip="管理标签">管理</button>
         </span>
       </div>
       <div class="tag-cloud" id="tagCloud"></div>
@@ -511,17 +511,17 @@
         <span id="listCount"></span>
       </div>
       <div class="list-head-actions">
-        <button class="icon-btn sm" id="quickNoteBtn" title="随手记（速记）" aria-label="随手记">
+        <button class="icon-btn sm" id="quickNoteBtn" data-tip="随手记（速记）" aria-label="随手记">
           <svg viewBox="0 0 24 24" class="ico"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17v3z"/><path d="M13.5 6.5l3 3"/></svg>
         </button>
-        <button class="icon-btn sm" id="newNoteBtn2" title="新建笔记">
+        <button class="icon-btn sm" id="newNoteBtn2" aria-label="新建笔记" data-tip="新建笔记">
           <svg viewBox="0 0 24 24" class="ico"><path d="M12 5v14M5 12h14"/></svg>
         </button>
       </div>
     </header>
     <div class="note-list" id="noteList"></div>
     <!-- 右下悬浮 + ：单击弹出「新建笔记 / 随手记」小菜单（替代原底部双 tab） -->
-    <button type="button" class="sj-fab" id="sjFab" aria-label="新建笔记或随手记" title="新建 / 随手记" aria-expanded="false">
+    <button type="button" class="sj-fab" id="sjFab" aria-label="新建笔记或随手记" data-tip="新建 / 随手记" aria-expanded="false">
       <svg viewBox="0 0 24 24" class="ico"><path d="M12 5v14M5 12h14"/></svg>
     </button>
     <!-- 右下加号的径向菜单：两项从加号中心沿圆弧平滑散开，收起时退回中心 -->
@@ -576,29 +576,29 @@
         <!-- 阅读态唯一的「进编辑」入口（用户 2026-11-22 定：阅读就只是阅读，
              点正文不再跳进编辑态）。放在 acts 之后，靠 flex 顺序落在最右。
              图标与电脑端阅读态那颗铅笔同一枚 —— 两端同一个动作是同一个符号。 -->
-        <button type="button" class="sj-nh-edit" data-act="nh-edit" aria-label="编辑" title="编辑这篇笔记">
+        <button type="button" class="sj-nh-edit" data-act="nh-edit" aria-label="编辑" data-tip="编辑这篇笔记">
           <svg viewBox="0 0 24 24" class="ico"><path d="M4 20h4L18.5 9.5l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>
         </button>
       </header>
       <header class="editor-head">
         <input id="titleInput" class="title-input" placeholder="无标题笔记" spellcheck="false">
         <div class="editor-actions">
-          <button class="icon-btn" id="starBtn" title="收藏">
+          <button class="icon-btn" id="starBtn" aria-label="收藏" data-tip="收藏">
             <svg viewBox="0 0 24 24" class="ico"><path d="M12 3.6l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9L3.5 9.8l5.9-.8z"/></svg>
           </button>
-          <button class="icon-btn" id="historyBtn" title="历史版本">
+          <button class="icon-btn" id="historyBtn" aria-label="历史版本" data-tip="历史版本">
             <svg viewBox="0 0 24 24" class="ico"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3 4v5h5"/><path d="M12 8v4.5l3 1.8"/></svg>
           </button>
-          <button class="icon-btn" id="imgBtn" title="插入图片（也可直接粘贴或拖拽图片）" aria-label="插入图片">
+          <button class="icon-btn" id="imgBtn" data-tip="插入图片（也可直接粘贴或拖拽图片）" aria-label="插入图片">
             <svg viewBox="0 0 24 24" class="ico"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="1.5"/><path d="M21 16l-4.5-4.5L11 17l-2-2-4 4"/></svg>
           </button>
           <button class="icon-btn" id="attachBtn" data-tip="添加附件 / 图片" aria-label="添加附件">
             <svg viewBox="0 0 24 24" class="ico"><path d="M21 11l-8.5 8.5a5 5 0 0 1-7-7L14 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L15 6"/></svg>
           </button>
-          <button class="icon-btn" id="exportBtn2" title="导出">
+          <button class="icon-btn" id="exportBtn2" aria-label="导出" data-tip="导出">
             <svg viewBox="0 0 24 24" class="ico"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg>
           </button>
-          <button class="icon-btn danger-hover" id="deleteNoteBtn" title="删除笔记">
+          <button class="icon-btn danger-hover" id="deleteNoteBtn" aria-label="删除笔记" data-tip="删除笔记">
             <svg viewBox="0 0 24 24" class="ico"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg>
           </button>
         </div>
@@ -645,10 +645,10 @@
         <div class="attach-head">
           <span>附件 <em id="attCount">0</em></span>
           <div class="attach-head-actions">
-            <button class="icon-btn sm" id="attachAddBtn" data-tip="添加附件">
+            <button class="icon-btn sm" id="attachAddBtn" aria-label="添加附件" data-tip="添加附件">
               <svg viewBox="0 0 24 24" class="ico"><path d="M12 5v14M5 12h14"/></svg>
             </button>
-            <button class="icon-btn sm" id="closeAttachBtn" data-tip="收起">
+            <button class="icon-btn sm" id="closeAttachBtn" aria-label="收起" data-tip="收起">
               <svg viewBox="0 0 24 24" class="ico"><path d="M6 9l6 6 6-6"/></svg>
             </button>
           </div>
@@ -919,7 +919,7 @@
 
 <!-- 华为风右上角四点菜单（仅窄屏显示）：顶栏收起后，设置/工具全部收进这里。
      同样放 .app 外、body 直属，保证 z-index 不被抽屉上下文困住。 -->
-<button type="button" class="sj-more-btn hidden" id="sjMoreBtn" aria-label="更多设置" title="更多设置">
+<button type="button" class="sj-more-btn hidden" id="sjMoreBtn" aria-label="更多设置" data-tip="更多设置">
   <svg viewBox="0 0 24 24" class="ico">
     <circle cx="9" cy="9" r="1.8"/><circle cx="15" cy="9" r="1.8"/>
     <circle cx="9" cy="15" r="1.8"/><circle cx="15" cy="15" r="1.8"/>

@@ -15,7 +15,7 @@ const crypto = require('crypto');
 
 const CLOUD = path.join(__dirname, '..');
 const DESKTOP = path.join(CLOUD, '..', '拾笺');
-const BUILD = '2026-11-29-009';
+const BUILD = '2026-12-01-001';
 const SC = 'X4WPKTHLIN';
 const SHARED = ['export.js', 'sjplus.js', 'sjplus.css', 'backlinks.js', 'conflict.js', 'diffview.js', 'fts.js',
   /* 2026-11-26：富文本⇄Markdown 的内核也收成两端一份，
@@ -323,7 +323,7 @@ ok('分类面板按截图分卡排列、子分类缩进、带展开箭头',
 ok('手机分类页的计数也拆成「本层 + 子分类」，与电脑端目录树一致',
   /const \{ total, own, sub \} = SJCats\.catCounts\(state\.categories, state\.notes, cat\.id\);/.test(appSrc) &&
   /const countText = sub > 0 \? `\$\{own\} \+ \$\{sub\}` : String\(total\);/.test(appSrc) &&
-  /title="本层 \$\{own\} 篇、子分类 \$\{sub\} 篇"/.test(appSrc));
+  /data-tip="本层 \$\{own\} 篇、子分类 \$\{sub\} 篇"/.test(appSrc));
 ok('根文件夹既有数字又有展开箭头（以前一颗 ⌄ 顶掉了数字）',
   /countHtml \+ `<button type="button" class="sj-cat-toggle/.test(appSrc));
 ok('数字与箭头之间的间距收窄，长名字仍可省略',
@@ -2087,6 +2087,10 @@ ok('手机首页 .note-card 不被写死 surface，分类淡色能透出',
 ok('云端列表卡正文只显示一行',
   /\.note-card-snippet \{[\s\S]{0,200}-webkit-line-clamp: 1;/.test(styleSrc)
   && !/-webkit-line-clamp: [23];/.test(styleSrc));
+ok('悬停提示统一走 data-tip，不再用原生 title',
+  !/\stitle="/.test(indexSrc)
+  && !/\stitle="/.test(appSrc.replace(/<select[^>]*>/g, ''))
+  && (appSrc.match(/data-tip=/g) || []).length >= 10);
 
 console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败');
 process.exit(fail ? 1 : 0);

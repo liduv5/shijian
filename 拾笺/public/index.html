@@ -16,11 +16,11 @@
 <body>
 <!-- ============ 手机端顶栏（仅窄屏显示） ============ -->
 <header class="m-bar" id="mBar">
-  <button class="icon-btn" id="mTreeBtn" aria-label="打开目录" title="目录">
+  <button class="icon-btn" id="mTreeBtn" aria-label="打开目录" data-tip="目录">
     <svg viewBox="0 0 24 24" class="ico"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
   </button>
   <div class="m-bar-title" id="mBarTitle">拾笺</div>
-  <button class="icon-btn" id="mListBtn" aria-label="笔记列表" title="笔记列表">
+  <button class="icon-btn" id="mListBtn" aria-label="笔记列表" data-tip="笔记列表">
     <svg viewBox="0 0 24 24" class="ico"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></svg>
   </button>
 </header>
@@ -80,7 +80,7 @@
         <!-- 最近笔记：仿 LumiNote 的两段式侧栏，先给最近 6 条，再给分类树。
              默认收起——上一轮明确要保住目录高度，展开与否记在本地。 -->
         <div class="recent-section collapsed" id="recentSection">
-          <div class="tree-head recent-head" id="recentHead" role="button" tabindex="0" aria-expanded="false" title="展开 / 收起最近笔记">
+          <div class="tree-head recent-head" id="recentHead" role="button" tabindex="0" aria-expanded="false" aria-label="展开 / 收起最近笔记" data-tip="展开 / 收起最近笔记">
             <span class="tag-head-left">
               <svg viewBox="0 0 24 24" class="ico tag-caret"><path d="M9 6l6 6-6 6"/></svg><span>最近笔记</span>
             </span>
@@ -91,13 +91,13 @@
         <div class="tree-head">
           <span>目录</span>
           <div class="tree-head-actions">
-            <button class="icon-btn sm" id="helpBtn" title="分类与归属说明" aria-label="分类与归属说明">
+            <button class="icon-btn sm" id="helpBtn" data-tip="分类与归属说明" aria-label="分类与归属说明">
               <svg viewBox="0 0 24 24" class="ico"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.2a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1.1.9-1.1 1.7v.3"/><path d="M12 16.8h.01"/></svg>
             </button>
-            <button class="icon-btn sm" id="collapseAllBtn" title="全部收起">
+            <button class="icon-btn sm" id="collapseAllBtn" aria-label="全部收起" data-tip="全部收起">
               <svg viewBox="0 0 24 24" class="ico"><path d="M4 9l8-6 8 6M4 15l8 6 8-6"/></svg>
             </button>
-            <button class="icon-btn sm" id="addRootCatBtn" title="新建顶层类别">
+            <button class="icon-btn sm" id="addRootCatBtn" aria-label="新建顶层类别" data-tip="新建顶层类别">
               <svg viewBox="0 0 24 24" class="ico"><path d="M12 5v14M5 12h14"/></svg>
             </button>
           </div>
@@ -109,13 +109,13 @@
     </div>
 
     <div class="tag-section" id="tagSection">
-      <div class="tree-head tag-head" id="tagHead" role="button" tabindex="0" aria-expanded="true" title="收起 / 展开标签">
+      <div class="tree-head tag-head" id="tagHead" role="button" tabindex="0" aria-expanded="true" aria-label="收起 / 展开标签" data-tip="收起 / 展开标签">
         <span class="tag-head-left">
           <svg viewBox="0 0 24 24" class="ico tag-caret"><path d="M9 6l6 6-6 6"/></svg><span>标签</span>
         </span>
         <span class="tag-head-right">
           <span class="tag-total" id="tagTotal"></span>
-          <button class="tag-manage" id="tagManageBtn" title="管理标签">管理</button>
+          <button class="tag-manage" id="tagManageBtn" aria-label="管理标签" data-tip="管理标签">管理</button>
         </span>
       </div>
       <div class="tag-cloud" id="tagCloud"></div>
@@ -133,7 +133,7 @@
         <h2 id="listTitle">全部笔记</h2>
         <span id="listCount"></span>
       </div>
-      <button class="icon-btn sm" id="newNoteBtn2" title="新建笔记">
+      <button class="icon-btn sm" id="newNoteBtn2" aria-label="新建笔记" data-tip="新建笔记">
         <svg viewBox="0 0 24 24" class="ico"><path d="M12 5v14M5 12h14"/></svg>
       </button>
     </header>
@@ -160,47 +160,47 @@
 
     <div class="editor-wrap hidden" id="editorWrap">
       <header class="editor-head">
-        <button class="icon-btn editor-back" id="editorBack" title="返回全部笔记" aria-label="返回全部笔记">
+        <button class="icon-btn editor-back" id="editorBack" data-tip="返回全部笔记" aria-label="返回全部笔记">
           <svg viewBox="0 0 24 24" class="ico"><path d="M20 12H5"/><path d="M11 6l-6 6 6 6"/></svg>
         </button>
         <input id="titleInput" class="title-input" placeholder="无标题笔记" spellcheck="false">
         <div class="editor-actions">
           <!-- 阅读态的「Aa」：只调字号、行距（本机显示偏好），不改正文 -->
-          <button class="icon-btn read-aa-btn" id="readAaBtn" title="字体与行距" aria-label="字体与行距">
+          <button class="icon-btn read-aa-btn" id="readAaBtn" data-tip="字体与行距" aria-label="字体与行距">
             <span class="read-aa-glyph">Aa</span>
           </button>
           <!-- 阅读态唯一的「进编辑」入口（2026-11-22：点正文不再进编辑） -->
-          <button class="icon-btn" id="readEditBtn" title="编辑这篇笔记" aria-label="编辑">
+          <button class="icon-btn" id="readEditBtn" data-tip="编辑这篇笔记" aria-label="编辑">
             <svg viewBox="0 0 24 24" class="ico"><path d="M4 20h4L18.5 9.5l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>
           </button>
-          <button class="icon-btn" id="starBtn" title="收藏">
+          <button class="icon-btn" id="starBtn" aria-label="收藏" data-tip="收藏">
             <svg viewBox="0 0 24 24" class="ico"><path d="M12 3.6l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9L3.5 9.8l5.9-.8z"/></svg>
           </button>
-          <button class="icon-btn" id="historyBtn" title="历史版本">
+          <button class="icon-btn" id="historyBtn" aria-label="历史版本" data-tip="历史版本">
             <svg viewBox="0 0 24 24" class="ico"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3 4v5h5"/><path d="M12 8v4.5l3 1.8"/></svg>
           </button>
-          <button class="icon-btn" id="imgBtn" title="插入图片（也可直接粘贴或拖拽图片）" aria-label="插入图片">
+          <button class="icon-btn" id="imgBtn" data-tip="插入图片（也可直接粘贴或拖拽图片）" aria-label="插入图片">
             <svg viewBox="0 0 24 24" class="ico"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="1.5"/><path d="M21 16l-4.5-4.5L11 17l-2-2-4 4"/></svg>
           </button>
           <button class="icon-btn" id="attachBtn" data-tip="添加附件 / 图片" aria-label="添加附件">
             <svg viewBox="0 0 24 24" class="ico"><path d="M21 11l-8.5 8.5a5 5 0 0 1-7-7L14 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L15 6"/></svg>
           </button>
-          <button class="icon-btn" id="exportBtn2" title="导出">
+          <button class="icon-btn" id="exportBtn2" aria-label="导出" data-tip="导出">
             <svg viewBox="0 0 24 24" class="ico"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg>
           </button>
-          <button class="icon-btn danger-hover" id="deleteNoteBtn" title="删除笔记">
+          <button class="icon-btn danger-hover" id="deleteNoteBtn" aria-label="删除笔记" data-tip="删除笔记">
             <svg viewBox="0 0 24 24" class="ico"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg>
           </button>
         </div>
         <!-- 华为风编辑态顶栏：撤销 / 重做 / 完成。阅读态隐藏。 -->
         <div class="sj-edit-acts" id="sjEditActs">
-          <button type="button" class="sj-ea-btn" id="sjUndoBtn" title="撤销 (⌘Z)" aria-label="撤销" disabled>
+          <button type="button" class="sj-ea-btn" id="sjUndoBtn" data-tip="撤销 (⌘Z)" aria-label="撤销" disabled>
             <svg viewBox="0 0 24 24" class="ico"><path d="M9 7L4 12l5 5"/><path d="M4 12h9a5 5 0 0 1 0 10h-2"/></svg>
           </button>
-          <button type="button" class="sj-ea-btn" id="sjRedoBtn" title="重做 (⌘⇧Z)" aria-label="重做" disabled>
+          <button type="button" class="sj-ea-btn" id="sjRedoBtn" data-tip="重做 (⌘⇧Z)" aria-label="重做" disabled>
             <svg viewBox="0 0 24 24" class="ico"><path d="M15 7l5 5-5 5"/><path d="M20 12h-9a5 5 0 0 0 0 10h2"/></svg>
           </button>
-          <button type="button" class="sj-ea-btn sj-ea-done" id="sjDoneBtn" title="完成编辑" aria-label="完成编辑">
+          <button type="button" class="sj-ea-btn sj-ea-done" id="sjDoneBtn" data-tip="完成编辑" aria-label="完成编辑">
             <svg viewBox="0 0 24 24" class="ico"><path d="M4 12.5l5 5L20 6.5"/></svg>
           </button>
         </div>
@@ -259,10 +259,10 @@
         <div class="attach-head">
           <span>附件 <em id="attCount">0</em></span>
           <div class="attach-head-actions">
-            <button class="icon-btn sm" id="attachAddBtn" data-tip="添加附件">
+            <button class="icon-btn sm" id="attachAddBtn" aria-label="添加附件" data-tip="添加附件">
               <svg viewBox="0 0 24 24" class="ico"><path d="M12 5v14M5 12h14"/></svg>
             </button>
-            <button class="icon-btn sm" id="closeAttachBtn" data-tip="收起">
+            <button class="icon-btn sm" id="closeAttachBtn" aria-label="收起" data-tip="收起">
               <svg viewBox="0 0 24 24" class="ico"><path d="M6 9l6 6 6-6"/></svg>
             </button>
           </div>

@@ -630,9 +630,9 @@ ok('只拆一层走 strategy=move，笔记并入父级（根分类则并入未�
 ok('空叶子仍然直接删，不再多问一遍',
   /if \(!affected\.length && !subs\) \{/.test(js) && /toast\('类别已删除'\)/.test(js));
 /* 树上的数字拆成「本层 + 子分类」：父分类允许直接放笔记，只给总数会被当成算错。 */
-ok('树上计数显示「本层 + 子分类」，并带明细 title',
+ok('树上计数显示「本层 + 子分类」，悬停带明细提示',
   /const countText = subCnt > 0 \? `\$\{ownCnt\} \+ \$\{subCnt\}` : String\(total\)/.test(js)
-  && /title="\$\{countTip\}"/.test(js));
+  && /data-tip="\$\{countTip\}"/.test(js));
 /* 用户 2026-11-28 定：加号前后都是「篇数」，不是「子分类个数」，顺序固定本层在前。 */
 ok('帮助里写死口径：加号前后都是篇数，不是子分类个数',
   js.indexOf('加号前后都是笔记篇数，不是子分类个数') >= 0 &&
@@ -1208,6 +1208,10 @@ ok('桌面列表卡与网格卡正文只显示一行',
   /\.note-card-snippet \{[\s\S]{0,200}-webkit-line-clamp: 1;/.test(css)
   && /\.home-card-snippet \{[\s\S]{0,200}-webkit-line-clamp: 1;/.test(css)
   && !/-webkit-line-clamp: [23];/.test(css));
+ok('悬停提示统一走 data-tip，不再用原生 title',
+  !/\stitle="/.test(html)
+  && !/\stitle="/.test(js.replace(/<select[^>]*>/g, ''))
+  && (js.match(/data-tip=/g) || []).length >= 12);
 
 console.log(`\n结果：${pass} 通过，${fail} 失败`);
 process.exit(fail ? 1 : 0);
