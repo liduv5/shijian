@@ -3377,12 +3377,19 @@ body.sj-note-edit .title-input { font-size: 19px; }
 @media (min-width: 1440px) {
   :root { --sidebar-w: 368px; --list-w: 344px; }
 
+  /* 列宽改成「编辑区宽度的百分比 + 上下限」：1280 时代这里是死值 760/880，
+     1920 视口下正文只占屏 40%~46%，两侧各留 346px，看着像屏幕中间贴了条竖条。
+     纯百分比会让行宽随窗口无限变化（2560 上一行 80+ 字，中文回扫会掉行），
+     所以用 clamp 兜住：小窗保底、宽屏按比例长、到天花板就停。
+       1920：编辑区 1552 → 68% = 1055，每行约 62 字，两侧留白 246
+       1440：编辑区 1072 → 68% = 729 → 被下限抬回 860/940（与改前逐像素一致） */
   body.sj-note-read .rich-pane,
-  body.sj-note-read .sj-read-hero { max-width: 860px; }
-  body.sj-note-edit { --doc-col: 940px; }
+  body.sj-note-read .sj-read-hero { max-width: clamp(860px, 68%, 1120px); }
+  body.sj-note-edit { --doc-col: clamp(940px, 68%, 1180px); }
 
-  /* 收起某一栏后编辑区整块让出来，列宽再放宽一档（与 981 那档同一逻辑） */
+  /* 收起侧栏时编辑区整块让出来：百分比会自动变大、由天花板收住。
+     这两条必须写（特异性压过 981 那档的 860 / 980），否则收起后反而更窄。 */
   body.nav-sb-collapse.sj-note-read .rich-pane,
-  body.nav-sb-collapse.sj-note-read .sj-read-hero { max-width: 980px; }
-  body.sj-note-edit.nav-sb-collapse { --doc-col: 1080px; }
+  body.nav-sb-collapse.sj-note-read .sj-read-hero { max-width: clamp(860px, 68%, 1120px); }
+  body.sj-note-edit.nav-sb-collapse { --doc-col: clamp(940px, 68%, 1180px); }
 }

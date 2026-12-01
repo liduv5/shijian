@@ -1213,11 +1213,13 @@ ok('悬停提示统一走 data-tip，不再用原生 title',
   && !/\stitle="/.test(js.replace(/<select[^>]*>/g, ''))
   && (js.match(/data-tip=/g) || []).length >= 12);
 /* 宽屏（≥1440）：面板与阅读列各放宽一档；<1440 完全不受影响。
+   列宽用「百分比 + 上下限」，收起态的特异性必须压过 981 那档的 860/980。
    配套守卫：navLoad 不再无条件写内联默认宽度，否则 CSS 断点被内联样式盖死。 */
 ok('宽屏断点放宽面板与阅读列，且不再被内联默认宽度盖住',
   /@media \(min-width: 1440px\) \{[\s\S]{0,400}--sidebar-w: 368px; --list-w: 344px;/.test(css)
-  && /@media \(min-width: 1440px\) \{[\s\S]{0,800}body\.sj-note-read \.rich-pane,[\s\S]{0,120}max-width: 860px;/.test(css)
-  && /@media \(min-width: 1440px\) \{[\s\S]{0,900}body\.sj-note-edit \{ --doc-col: 940px; \}/.test(css)
+  && /@media \(min-width: 1440px\) \{[\s\S]{0,900}body\.sj-note-read \.rich-pane,[\s\S]{0,120}max-width: clamp\(860px, 68%, 1120px\);/.test(css)
+  && /body\.sj-note-edit \{ --doc-col: clamp\(940px, 68%, 1180px\); \}/.test(css)
+  && /body\.nav-sb-collapse\.sj-note-read \.rich-pane,[\s\S]{0,120}max-width: clamp\(860px, 68%, 1120px\);/.test(css)
   && /if \(sbW\) app\.style\.setProperty\('--sidebar-w', sbW \+ 'px'\);/.test(js)
   && !/parseInt\(localStorage\.getItem\(W_SB_K\)\) \|\| 320/.test(js));
 
