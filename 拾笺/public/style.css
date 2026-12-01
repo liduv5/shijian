@@ -3433,23 +3433,27 @@ body.sj-note-edit .title-input { font-size: 19px; }
     margin-right: auto;
   }
 
-  /* 收起态编辑：左留白不动，右边距取同一档 → 整块在两条边距之间铺满，左右对称
-     （2026-12-01 用户：编辑区整体偏左、左边距合适，希望加宽后左右对称）。
-     原来卡在 --doc-col 的 1180 天花板，1920 下右边永远空 500，看着像整块贴左。
-     宽度交给「左右同值边距」自然决定，所以 max-width 必须放开；那四行在 981 档里
-     写过 width:100%，不改成 auto 会 100%+两边距 溢出出横向滚动条。 */
+  /* 收起态编辑：整块在左右等宽边距之间居中铺开，左右自然对称。
+     上限 = min(容器 - 两侧保底留白, 1180)：短窗保底 180/200 的留白（1440/1600 与
+     前几轮一致），宽窗到 1180 停住、多出来的宽度左右平分，不再一路拉宽
+     （2026-12-01 用户：上一版 1920 拉到 1440 太宽）。1180 就是编辑列原来的天花板，
+     与展开态的 1055 同一密度。
+     必须用 max-width 而不是 width：.editor-body 是 flex 容器，.rich-pane 是 flex
+     子项，写 width 会被 flex 拉伸盖掉（实测 l=0、w=1920 铺满全屏）。 */
   body.sj-note-edit.nav-sb-collapse .rich-pane {
-    max-width: none;
-    margin-left: clamp(180px, 12.5vw, 300px);
-    margin-right: clamp(180px, 12.5vw, 300px);
+    max-width: min(calc(100% - 2 * clamp(180px, 12.5vw, 300px)), 1180px);
+    margin-left: auto;
+    margin-right: auto;
   }
+  /* 这四行是纵向 flex 的子项（父级 align-items:center），写 auto 会缩成内容宽，
+     必须保留 width:100% 让它们撑满，再由 max-width 收到与正文同宽。 */
   body.sj-note-edit.nav-sb-collapse .editor-head,
   body.sj-note-edit.nav-sb-collapse .meta-row,
   body.sj-note-edit.nav-sb-collapse .tag-row,
   body.sj-note-edit.nav-sb-collapse .toolbar {
-    width: auto;
-    max-width: none;
-    margin-left: clamp(180px, 12.5vw, 300px);
-    margin-right: clamp(180px, 12.5vw, 300px);
+    width: 100%;
+    max-width: min(calc(100% - 2 * clamp(180px, 12.5vw, 300px)), 1180px);
+    margin-left: auto;
+    margin-right: auto;
   }
 }
