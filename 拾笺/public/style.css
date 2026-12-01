@@ -3372,8 +3372,8 @@ body.sj-note-edit .title-input { font-size: 19px; }
 /* 面板宽度、阅读列宽都是在 1280 视口下调出来的定值。到 1920 视口（24" 显示器
    100% 缩放的常见情形）时多出来的宽度没有任何规则去吸收，全变成留白：
    实测阅读列只占屏 40%，而 1280 视口下占 59%，正文孤零零悬在中间。
-   这里只放宽上限、仍然居中，行宽不散；<1440 的机器（含 150% 缩放笔记本）
-   完全不受影响。 */
+   这里放宽上限、并把正文往侧栏交界方向靠（左留白 104~168），行宽不散；
+   <1440 的机器（含 150% 缩放笔记本）完全不受影响。 */
 @media (min-width: 1440px) {
   :root { --sidebar-w: 368px; --list-w: 344px; }
 
@@ -3383,9 +3383,28 @@ body.sj-note-edit .title-input { font-size: 19px; }
      所以用 clamp 兜住：小窗保底、宽屏按比例长、到天花板就停。
        1920：编辑区 1552 → 68% = 1055，每行约 62 字，两侧留白 246
        1440：编辑区 1072 → 68% = 729 → 被下限抬回 860/940（与改前逐像素一致） */
+  /* 左留白收到 104~168（随窗口线性增长）：原来 margin 左右等分，1920 时编辑区
+     1552、列 1055，左右各留 248，正文悬在屏幕正中，离侧栏交界太远。
+     现在左留白 < 右留白，正文明显靠近交界，右侧留呼吸位。
+     1440 时取 104，与原来的 106 只差 2px，肉眼几乎无感；
+     2560 时封顶 168，不会一路贴到最左。 */
   body.sj-note-read .rich-pane,
-  body.sj-note-read .sj-read-hero { max-width: clamp(860px, 68%, 1120px); }
+  body.sj-note-read .sj-read-hero {
+    max-width: clamp(860px, 68%, 1120px);
+    margin-left: clamp(104px, 6.5vw, 168px);
+    margin-right: auto;
+  }
   body.sj-note-edit { --doc-col: clamp(940px, 68%, 1180px); }
+  /* 编辑态这五行与正文共用同一条左边线（981 那档统一 margin:auto 居中），
+     必须一起左移，否则标题行、工具条会和正文错开。 */
+  body.sj-note-edit .rich-pane,
+  body.sj-note-edit .editor-head,
+  body.sj-note-edit .meta-row,
+  body.sj-note-edit .tag-row,
+  body.sj-note-edit .toolbar {
+    margin-left: clamp(104px, 6.5vw, 168px);
+    margin-right: auto;
+  }
 
   /* 收起侧栏时编辑区整块让出来：百分比会自动变大、由天花板收住。
      这两条必须写（特异性压过 981 那档的 860 / 980），否则收起后反而更窄。 */

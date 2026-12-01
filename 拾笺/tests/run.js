@@ -1223,5 +1223,13 @@ ok('宽屏断点放宽面板与阅读列，且不再被内联默认宽度盖住'
   && /if \(sbW\) app\.style\.setProperty\('--sidebar-w', sbW \+ 'px'\);/.test(js)
   && !/parseInt\(localStorage\.getItem\(W_SB_K\)\) \|\| 320/.test(js));
 
+/* 宽屏下正文列靠左（不再左右等分）：1920 时编辑区 1552、列 1055，居中会让
+   左右各留 248，正文悬在正中。左留白 clamp(104, 6.5vw, 168)。
+   编辑态的标题行 / meta / 标签 / 工具条与正文共用一条左边线，必须同步左移，
+   否则会出现「标题居中、正文靠左」的错位。 */
+ok('宽屏正文列左靠交界，编辑态各行同步左移',
+  /@media \(min-width: 1440px\) \{[\s\S]{0,1400}body\.sj-note-read \.sj-read-hero \{[\s\S]{0,200}margin-left: clamp\(104px, 6\.5vw, 168px\);/.test(css)
+  && /body\.sj-note-edit \.rich-pane,[\s\S]{0,300}\.toolbar \{[\s\S]{0,200}margin-left: clamp\(104px, 6\.5vw, 168px\);/.test(css));
+
 console.log(`\n结果：${pass} 通过，${fail} 失败`);
 process.exit(fail ? 1 : 0);

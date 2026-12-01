@@ -15,7 +15,7 @@ const crypto = require('crypto');
 
 const CLOUD = path.join(__dirname, '..');
 const DESKTOP = path.join(CLOUD, '..', '拾笺');
-const BUILD = '2026-12-01-003';
+const BUILD = '2026-12-01-004';
 const SC = 'X4WPKTHLIN';
 const SHARED = ['export.js', 'sjplus.js', 'sjplus.css', 'backlinks.js', 'conflict.js', 'diffview.js', 'fts.js',
   /* 2026-11-26：富文本⇄Markdown 的内核也收成两端一份，
@@ -2094,7 +2094,12 @@ ok('悬停提示统一走 data-tip，不再用原生 title',
 /* 宽屏（≥1440）：与桌面端同一口径，面板放宽、列宽走百分比 + 上下限 */
 ok('宽屏断点放宽面板与阅读列',
   /@media \(min-width: 1440px\) \{[\s\S]{0,400}--sidebar-w: 368px; --list-w: 344px;/.test(styleSrc)
-  && /@media \(min-width: 1440px\) \{[\s\S]{0,400}\.rich-pane \{ max-width: clamp\(880px, 68%, 1120px\); \}/.test(styleSrc));
+  && /@media \(min-width: 1440px\) \{[\s\S]{0,900}\.rich-pane \{[\s\S]{0,200}max-width: clamp\(880px, 68%, 1120px\);/.test(styleSrc));
+
+/* 宽屏下正文列靠左（不再左右等分）：1920 时居中会让左右各留 248，
+   正文悬在正中、离侧栏交界太远。左留白 clamp(104, 6.5vw, 168)。 */
+ok('宽屏正文列左靠侧栏交界，不再左右等分',
+  /\.rich-pane \{[\s\S]{0,260}margin-left: clamp\(104px, 6\.5vw, 168px\);[\s\S]{0,80}margin-right: auto;/.test(styleSrc));
 
 console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败');
 process.exit(fail ? 1 : 0);
