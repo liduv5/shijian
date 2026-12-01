@@ -2695,6 +2695,9 @@
 
   /* 粘贴净化 + 图片上传 */
   $('#richPane').addEventListener('paste', async (e) => {
+    /* 阅读态只读：不接受到粘贴内容（正文此时 contenteditable=false，正常也不会触发，
+       这里守一道，防止浏览器差异或外接键盘把内容写进只读区） */
+    if (!document.body.classList.contains('sj-note-edit')) return;
     const files = Array.from(e.clipboardData.files || []);
     if (files.length) {
       e.preventDefault();
@@ -2900,7 +2903,7 @@
 
   /* 发布版本标记：与 index.html 的 SWV 等六处同步，供维护核对，
      不参与界面，也不影响运行。 */
-  const APP_BUILD = '2026-12-01-004';
+  const APP_BUILD = '2026-12-01-005';
   /* 暴露给 index.html 的内联版本守卫：HTML 每次都是新的、脚本可能还是缓存里的旧版，
      内联脚本拿这个值一比就知道要不要弹「发现新版本」，不用等用户去点某个功能。 */
   window.__SJ_APP_BUILD__ = APP_BUILD;
@@ -3905,6 +3908,8 @@
   function insertAttachment(a) {
     const note = currentNote();
     if (!note) return;
+    /* 阅读态只读：入口已隐藏，这里再守一道，避免残留 DOM / 快捷键写入 */
+    if (!document.body.classList.contains('sj-note-edit')) return;
     const isImg = /^image\//.test(a.type);
     const pane = $('#richPane');
     /* 插图不是打字：静默聚焦，别把输入法顶出来，也别丢原来的光标位置 */
@@ -3921,6 +3926,7 @@
   async function deleteAttachment(a) {
     const note = currentNote();
     if (!note) return;
+    if (!document.body.classList.contains('sj-note-edit')) return;   /* 阅读态只读 */
     openConfirm({
       title: '删除附件',
       message: `「${escapeHtml(a.name)}」将从这条笔记中移除，磁盘上的文件也会一并删除，无法恢复。`,
@@ -5399,6 +5405,7 @@
     e.preventDefault();
     dragDepth = 0;
     $('#dropMask').classList.remove('show');
+    if (!document.body.classList.contains('sj-note-edit')) return;   /* 阅读态只读 */
     await uploadFiles(Array.from(e.dataTransfer.files));
   });
 

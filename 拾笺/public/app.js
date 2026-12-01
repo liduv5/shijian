@@ -3628,6 +3628,9 @@
 
   /* 粘贴净化 + 图片上传 + Markdown 识别 */
   $('#richPane').addEventListener('paste', async (e) => {
+    /* 阅读态只读：不接受到粘贴内容（正文此时 contenteditable=false，正常也不会触发，
+       这里守一道，防止浏览器差异或外接键盘把内容写进只读区） */
+    if (!document.body.classList.contains('sj-note-edit')) return;
     const files = Array.from(e.clipboardData.files || []);
     if (files.length) {
       e.preventDefault();
@@ -3968,6 +3971,8 @@
   function insertAttachment(a) {
     const note = currentNote();
     if (!note) return;
+    /* 阅读态只读：入口已隐藏，这里再守一道，避免残留 DOM / 快捷键写入 */
+    if (!document.body.classList.contains('sj-note-edit')) return;
     const isImg = /^image\//.test(a.type);
     const pane = $('#richPane');
     pane.focus();
@@ -3982,6 +3987,7 @@
   async function deleteAttachment(a) {
     const note = currentNote();
     if (!note) return;
+    if (!document.body.classList.contains('sj-note-edit')) return;   /* 阅读态只读 */
     openConfirm({
       title: '删除附件',
       message: `「${escapeHtml(a.name)}」将从这条笔记中移除，磁盘上的文件也会一并删除，无法恢复。`,
@@ -5212,11 +5218,11 @@
     if (files.length) await uploadFiles(files, { insert: doInsert });
   });
 
-  /* 拖放上传 */
+  /* 拖放上传（阅读态只读，不接收拖入文件） */
   const body = $('#editorBody');
   let dragDepth = 0;
   body.addEventListener('dragenter', (e) => {
-    if (!currentNote()) return;
+    if (!currentNote() || noteMode === 'read') return;
     if (e.dataTransfer.types.includes('Files')) {
       dragDepth++;
       $('#dropMask').classList.add('show');
@@ -5234,6 +5240,7 @@
     e.preventDefault();
     dragDepth = 0;
     $('#dropMask').classList.remove('show');
+    if (noteMode === 'read') return;   /* 阅读态只读 */
     await uploadFiles(Array.from(e.dataTransfer.files));
   });
 

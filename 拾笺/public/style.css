@@ -1135,6 +1135,14 @@ body.sj-note-read .read-aa-btn.on { background: var(--surface-2); color: var(--t
 body.sj-note-read #imgBtn,
 body.sj-note-read #attachBtn { display: none; }
 
+/* 附件卡片上的三个动作（插入正文 / 下载 / 删除）、面板右上角的「添加附件」、
+   大图里的「下载原图」都属写操作或写入口，阅读态一并收掉 —— 阅读态只读，
+   要动附件先进编辑态。.att-acts 本来就是 hover 才浮出来的浮层，隐藏后
+   卡片观感不变。 */
+body.sj-note-read .att-acts,
+body.sj-note-read #attachAddBtn,
+body.sj-note-read .att-lightbox-dl { display: none; }
+
 .read-aa-pop {
   position: fixed; z-index: 220;
   top: 66px; right: 26px;

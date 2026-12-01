@@ -15,7 +15,7 @@ const crypto = require('crypto');
 
 const CLOUD = path.join(__dirname, '..');
 const DESKTOP = path.join(CLOUD, '..', '拾笺');
-const BUILD = '2026-12-01-004';
+const BUILD = '2026-12-01-005';
 const SC = 'X4WPKTHLIN';
 const SHARED = ['export.js', 'sjplus.js', 'sjplus.css', 'backlinks.js', 'conflict.js', 'diffview.js', 'fts.js',
   /* 2026-11-26：富文本⇄Markdown 的内核也收成两端一份，
@@ -2100,6 +2100,14 @@ ok('宽屏断点放宽面板与阅读列',
    正文悬在正中、离侧栏交界太远。左留白 clamp(104, 6.5vw, 168)。 */
 ok('宽屏正文列左靠侧栏交界，不再左右等分',
   /\.rich-pane \{[\s\S]{0,260}margin-left: clamp\(104px, 6\.5vw, 168px\);[\s\S]{0,80}margin-right: auto;/.test(styleSrc));
+
+/* 阅读态只读（2026-12-01 用户要求）：附件卡片三动作、添加附件、大图下载全部收掉；
+   函数层再守一道，防止残留 DOM / 快捷键绕过界面写入。 */
+ok('阅读态附件只读：附件动作、添加附件、大图下载全部收掉',
+  /body\.sj-note-open:not\(\.sj-note-edit\) \.att-acts,[\s\S]{0,180}#attachAddBtn,[\s\S]{0,140}\.att-view-dl \{ display: none; \}/.test(styleSrc)
+  && /function insertAttachment\(a\) \{[\s\S]{0,240}if \(!document\.body\.classList\.contains\('sj-note-edit'\)\) return;/.test(appSrc)
+  && /async function deleteAttachment\(a\) \{[\s\S]{0,240}if \(!document\.body\.classList\.contains\('sj-note-edit'\)\) return;/.test(appSrc)
+  && /addEventListener\('paste', async \(e\) => \{[\s\S]{0,260}if \(!document\.body\.classList\.contains\('sj-note-edit'\)\) return;/.test(appSrc));
 
 console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败');
 process.exit(fail ? 1 : 0);
