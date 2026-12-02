@@ -1073,6 +1073,21 @@ ok('自动拉取有开关，默认开启（存 localStorage）',
 ok('上传收尾自动清理云端无用附件，不用再点按钮',
   /let gcDone = 0;\s*try \{ gcDone = await gcQueued\(true\); \} catch \(_\) \{\}/.test(syncJs));
 
+/* 附件重复下载（2026-12-02）：服务端 /api/cloud-att 的幂等判断发生在文件下载
+   之后，所以只靠它挡不住「每次都把云端全量附件重下一遍」。客户端必须先过滤。 */
+ok('拉取前先收集本地已有附件 id，只认落过盘的（有 disk）',
+  /async function localAttIds\(\)/.test(syncJs)
+  && /fetch\('\/api\/state'\)/.test(syncJs)
+  && /if \(a && a\.id && a\.disk\) s\.add\(a\.id\)/.test(syncJs));
+ok('已存在的附件不进补回队列，单独计入 already',
+  /async function restoreAttachments\(notes, haveIds\)/.test(syncJs)
+  && /if \(haveIds && haveIds\.has\(a\.id\)\) \{ already\+\+; continue; \}/.test(syncJs));
+ok('拉取时先取本地 id 集合，再补附件',
+  /const haveIds = await localAttIds\(\);\s*const att = await restoreAttachments\(notes, haveIds\);/.test(syncJs));
+ok('附件全已存在时说「无需补回」，不再谎报已补回',
+  /att\.already\) msg \+= `，另 \$\{att\.already\} 个已存在`/.test(syncJs)
+  && /附件已是最新（\$\{att\.already\} 个无需补回）/.test(syncJs));
+
 /* ---------- 接口契约：约定必须能被机器执行，不能只活在注释里 ---------- */
 console.log('\n接口契约');
 const contract = require(path.join(ROOT, 'api-contract.js'));

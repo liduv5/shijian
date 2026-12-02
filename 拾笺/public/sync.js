@@ -487,14 +487,37 @@
     if (!blob || !blob.size) throw new Error('空文件');
     return blob;
   }
-  async function restoreAttachments(notes) {
+  /* 补附件前先问一次本地状态：已经有同 id 的就别再下载。
+     服务端 /api/cloud-att 是幂等的，但它的幂等判断要等文件传完才生效——
+     不在这里过滤，每次拉取都会把云端全量附件重新下一遍，自动拉取也一样。
+     读不到本地状态就退化成改前的全量补，不阻断同步。 */
+  async function localAttIds() {
+    const s = new Set();
+    try {
+      const r = await fetch('/api/state');
+      if (!r.ok) return s;
+      const j = await r.json().catch(() => ({}));
+      for (const n of (j.notes || [])) {
+        for (const a of (Array.isArray(n.attachments) ? n.attachments : [])) {
+          /* 只认落过盘的：disk 由服务端写入时生成，有它说明文件确实到过本机 */
+          if (a && a.id && a.disk) s.add(a.id);
+        }
+      }
+    } catch (_) { /* 读不到就按老路子全量补 */ }
+    return s;
+  }
+
+  async function restoreAttachments(notes, haveIds) {
     const jobs = [];
+    let already = 0;
     for (const n of notes) {
       for (const a of (Array.isArray(n.attachments) ? n.attachments : [])) {
-        if (a && a.id && a.path) jobs.push({ noteId: n.id, att: a });
+        if (!a || !a.id || !a.path) continue;
+        if (haveIds && haveIds.has(a.id)) { already++; continue; }
+        jobs.push({ noteId: n.id, att: a });
       }
     }
-    if (!jobs.length) return { ok: 0, fail: 0, total: 0 };
+    if (!jobs.length) return { ok: 0, fail: 0, already, total: 0 };
 
     let ok = 0, fail = 0;
     const fails = [];
@@ -526,7 +549,7 @@
       }
     }
     if (fails.length) console.warn('[同步] 附件补回失败：', fails.join('；'));
-    return { ok, fail, total: jobs.length, why: fails };
+    return { ok, fail, already, total: jobs.length, why: fails };
   }
   async function uploadOneAtt(a, owner, cache) {
     if (cache[a.id]) return cache[a.id];
@@ -774,16 +797,19 @@
          附件元数据会被 server.js 过滤掉（丢失数量见 j.lostFiles）。这里按
          path 把文件下载回本地 files/ 并挂回笔记，正文里的 /api/files/<id> 才不再裂图。
          附件失败只影响图片，不回滚已导入的笔记。 */
-      const att = await restoreAttachments(notes);
+      const haveIds = await localAttIds();
+      const att = await restoreAttachments(notes, haveIds);
       let msg = `已拉取：新增 ${j.noteAdded} 篇、更新 ${j.updated || 0} 篇、跳过 ${j.skipped} 篇`;
       if (att.total) {
         msg += `；附件补回 ${att.ok}/${att.total} 个`;
+        if (att.already) msg += `，另 ${att.already} 个已存在`;
         if (att.fail) {
           msg += `（失败 ${att.fail} 个`;
           if (att.why && att.why.length) msg += `：${att.why.slice(0, 2).join('；')}`;
           msg += '）';
         }
       }
+      else if (att.already) msg += `；附件已是最新（${att.already} 个无需补回）`;
       else if (j.lostFiles) msg += `；云端 ${j.lostFiles} 个附件无下载路径，已跳过`;
       if (auto) {
         autoNote = `自动拉取完成：新增 ${j.noteAdded} 篇、更新 ${j.updated || 0} 篇`;
