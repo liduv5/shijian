@@ -42,6 +42,11 @@
     t._t = setTimeout(() => (t.className = 'toast'), 2000);
   }
   function lastSyncAt() { return Number(localStorage.getItem('sj_last_sync') || 0); }
+  /* 自动拉取的节流只看「上次拉取」。以前和 sj_last_sync 共用一个时间戳，
+     点 ✅ 静默推一篇会把时间刷新，10 分钟内切回前台的自动拉取就被挡掉 ——
+     而那期间别的设备改的笔记一条都看不到。手机端 mobilesync.js 早就是分开的。 */
+  const LS_LAST_PULL = 'sj_last_pull';
+  function lastPullAt() { return Number(localStorage.getItem(LS_LAST_PULL) || 0); }
   function fmtTime(ms) {
     if (!ms) return '从未';
     const d = new Date(ms);
@@ -916,6 +921,7 @@
 
       if (!changed.length && !catChanged) {
         localStorage.setItem('sj_last_sync', String(Date.now()));
+        localStorage.setItem(LS_LAST_PULL, String(Date.now()));
         if (auto) {
           autoNote = '自动拉取完成：云端没有新改动';
         } else {
@@ -972,6 +978,7 @@
       const j = await r.json();
       if (!r.ok) throw new Error(j.error || '导入失败');
       localStorage.setItem('sj_last_sync', String(Date.now()));
+      localStorage.setItem(LS_LAST_PULL, String(Date.now()));
       if (window.SJLocal && window.SJLocal.refresh) window.SJLocal.refresh();
 
       /* 文本先落地，再补附件本体：云端行只有 path、没有本地 disk，导入时
@@ -1045,7 +1052,7 @@
     /* force 只给「开机/刚登录」那一次用：上次拉取在 10 分钟内也照拉，
        否则用户看到的就是「明明手机刚改过，打开电脑却没动静」。
        切窗口回来仍受间隔限制，不会因为频繁切换而一直打网络。 */
-    if (!force && Date.now() - lastSyncAt() < AUTO_PULL_GAP) return;
+    if (!force && Date.now() - lastPullAt() < AUTO_PULL_GAP) return;
     if (document.hidden || editingNow()) return;
     autoRunning = true;
     try { await doPull({ auto: true }); } catch (_) {}

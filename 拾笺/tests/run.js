@@ -1063,10 +1063,10 @@ ok('桌面拉取支持静默模式（自动流程不动按钮、不弹 toast）'
   && /if \(!auto && btn\) \{ btn\.disabled = true;/.test(syncJs));
 ok('自动拉取遇到冲突整轮放弃，绝不静默替用户挑一边',
   /if \(conflicts\.length && auto\) \{\s*throw new Error/.test(syncJs));
-ok('打开页面与回到前台时自动拉取，且距上次同步 10 分钟内不重复拉',
+ok('打开页面与回到前台时自动拉取，且距上次拉取 10 分钟内不重复拉',
   /const AUTO_PULL_GAP = 10 \* 60 \* 1000/.test(syncJs)
   && /addEventListener\('visibilitychange'/.test(syncJs)
-  && /Date\.now\(\) - lastSyncAt\(\) < AUTO_PULL_GAP/.test(syncJs));
+  && /Date\.now\(\) - lastPullAt\(\) < AUTO_PULL_GAP/.test(syncJs));
 ok('自动拉取有开关，默认开启（存 localStorage）',
   /localStorage\.getItem\('sj_auto_pull_v1'\) !== '0'/.test(syncJs)
   && /id="syncAuto"/.test(syncJs));
@@ -1143,8 +1143,20 @@ ok('自动推送不弹冲突窗，云端更新过的那篇跳过留给手动同�
   && /if \(silent\) \{[\s\S]{0,400}skipIds\.add\(id\)/.test(syncJs));
 ok('开机那次自动拉取不受 10 分钟间隔限制',
   /async function runAutoPull\(force\)/.test(syncJs)
-  && /if \(!force && Date\.now\(\) - lastSyncAt\(\) < AUTO_PULL_GAP\) return;/.test(syncJs)
+  && /if \(!force && Date\.now\(\) - lastPullAt\(\) < AUTO_PULL_GAP\) return;/.test(syncJs)
   && /setTimeout\(\(\) => runAutoPull\(true\), 2500\)/.test(syncJs));
+
+/* 10 分钟门槛只看上次拉取：上传不能再刷新它，否则点 ✅ 推一篇后
+   10 分钟内切回前台的自动拉取会被挡掉，别的设备改的笔记看不到。
+   手机端 mobilesync.js 早就把 sj_last_pull 与 sj_last_sync 分开了。 */
+ok('自动拉取门槛只看 sj_last_pull，上传不写它',
+  /const LS_LAST_PULL = 'sj_last_pull'/.test(syncJs)
+  && /function lastPullAt\(\) \{ return Number\(localStorage\.getItem\(LS_LAST_PULL\) \|\| 0\); \}/.test(syncJs)
+  && /Date\.now\(\) - lastPullAt\(\) < AUTO_PULL_GAP/.test(syncJs)
+  /* 拉取的两个成功出口（无改动 / 有改动）都要记，漏一个就会反复自动拉 */
+  && (syncJs.match(/localStorage\.setItem\(LS_LAST_PULL, String\(Date\.now\(\)\)\)/g) || []).length === 2
+  /* 上传成功那处只写 sj_last_sync，不碰 lastPullAt */
+  && /localStorage\.setItem\('sj_last_sync', String\(Date\.now\(\)\)\);\s*const gcNote/.test(syncJs));
 
 
 /* ---------- 接口契约：约定必须能被机器执行，不能只活在注释里 ---------- */
