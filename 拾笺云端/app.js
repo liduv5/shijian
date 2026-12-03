@@ -44,6 +44,18 @@
      冷启动回到类别/列表，别把人直接塞回某一条正文里继续写。 */
   const SJ_LAST_CAT = 'sj_last_cat';
 
+  /* 正文行距的默认值：按当前形态的默认字号算 1.7 倍。
+     桌面 --sj-fs-default = 16 → 28；手机 19 → 32。
+     原来写死 28：桌面 16px 刚好 1.75 倍，手机 19px 只剩 1.47，明显偏挤。 */
+  function defaultRichLh() {
+    let fs = 16;
+    try {
+      const d = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sj-fs-default'));
+      if (isFinite(d) && d > 0) fs = d;
+    } catch (_) { /* 读不到就按桌面 16 */ }
+    return Math.min(48, Math.max(14, Math.round(fs * 1.7 / 2) * 2));
+  }
+
   /* ---------------------------------------------------------- 状态 */
   const state = {
     categories: [],
@@ -57,9 +69,12 @@
     /* 正文行距，单位 px（原来存倍数 1.8/1.5/1.3，老值乘 16px 换算过来） */
     richLh: (function () {
       const v = parseFloat(localStorage.getItem('sj_rich_lh'));
-      if (!isFinite(v)) return 28;
-      if (v < 3) return Math.min(64, Math.max(14, Math.round(v * 16 / 2) * 2));
-      return Math.min(64, Math.max(14, Math.round(v / 2) * 2));
+      if (isFinite(v)) {
+        if (v < 3) return Math.min(64, Math.max(14, Math.round(v * 16 / 2) * 2));
+        return Math.min(64, Math.max(14, Math.round(v / 2) * 2));
+      }
+      /* 没存过：按当前形态的默认字号算，见 defaultRichLh()。 */
+      return defaultRichLh();
     })(),
     /* 正文基准字号，单位 px。没存过就是 0，表示「跟随形态默认」
        （宽屏 16、手机 19，见 CSS 里的 var(--sj-rich-fs, …) 兜底）。
@@ -2997,7 +3012,7 @@
 
   /* 发布版本标记：与 index.html 的 SWV 等六处同步，供维护核对，
      不参与界面，也不影响运行。 */
-  const APP_BUILD = '2026-12-03-009';
+  const APP_BUILD = '2026-12-03-010';
   /* 暴露给 index.html 的内联版本守卫：HTML 每次都是新的、脚本可能还是缓存里的旧版，
      内联脚本拿这个值一比就知道要不要弹「发现新版本」，不用等用户去点某个功能。 */
   window.__SJ_APP_BUILD__ = APP_BUILD;
@@ -5781,8 +5796,8 @@
       state.richFs = 0;
       try { localStorage.removeItem('sj_rich_fs'); } catch (_) {}
       applyRichFs();
-      state.richLh = 28;
-      try { localStorage.setItem('sj_rich_lh', '28'); } catch (_) {}
+      state.richLh = defaultRichLh();
+      try { localStorage.setItem('sj_rich_lh', String(defaultRichLh())); } catch (_) {}
       applyRichLh();
       aaSync();
       return;

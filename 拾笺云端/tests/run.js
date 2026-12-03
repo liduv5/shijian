@@ -15,7 +15,7 @@ const crypto = require('crypto');
 
 const CLOUD = path.join(__dirname, '..');
 const DESKTOP = path.join(CLOUD, '..', '拾笺');
-const BUILD = '2026-12-03-009';
+const BUILD = '2026-12-03-010';
 const SC = 'X4WPKTHLIN';
 const SHARED = ['export.js', 'sjplus.js', 'sjplus.css', 'backlinks.js', 'conflict.js', 'diffview.js', 'fts.js',
   /* 2026-11-26：富文本⇄Markdown 的内核也收成两端一份，
@@ -653,7 +653,9 @@ ok('编辑态：紧凑头部、隐藏四宫格底栏、露出编辑工具条',
   /body\.sj-note-edit \.sj-edit-bar:not\(\.hidden\) \{ display: flex; \}/.test(styleSrc) &&
   // 手机端不再借桌面那条窄工具条：A 按钮改成弹底部「样式」面板
   !/body\.sj-note-edit\.sj-note-fmt \.toolbar \{ display: flex; \}/.test(styleSrc) &&
-  /body\.sj-note-edit \.sj-note-head \.title-input \{[\s\S]{0,220}font-size: 17px; font-weight: 600/.test(styleSrc) &&
+  /* 编辑态标题必须比正文大：正文 19px，标题 21px。
+     原先是 17px——标题比正文还小，手机上打字时层级是反的。 */
+  /body\.sj-note-edit \.sj-note-head \.title-input \{[\s\S]{0,220}font-size: 21px; font-weight: 700/.test(styleSrc) &&
   appSrc.indexOf('function mountTitle()') >= 0 &&
   appSrc.indexOf('NOTE_HEAD.insertBefore(ti, NOTE_ACTIONS)') >= 0);
 
@@ -838,6 +840,18 @@ ok('空正文占位符改用 data-empty（<p><br></p> 不再命中 :empty）',
 ok('正文段距为 0，行距只由 --sj-rich-lh 决定',
   /\.markdown-body p \{ margin: 0; \}/.test(styleSrc)
   && !/\.markdown-body p \{[^}]*0 1em/.test(styleSrc));
+
+/* 排版基线（与桌面端同一套）：手机上小字更伤眼，字号下限同样是 11px。 */
+ok('手机端正文字号不小于 11px',
+  !/font-size:\s*(?:[0-9]|10)(?:\.\d+)?px/.test(styleSrc));
+ok('字重只用 400/500/700（550/600/650 会被凑成 700）',
+  !/font-weight:\s*(?:550|600|650)/.test(styleSrc));
+ok('手机编辑态标题 21px，高于正文 19px（原来 17px 比正文还小）',
+  /body\.sj-note-edit \.sj-note-head \.title-input \{[\s\S]{0,120}font-size: 21px/.test(styleSrc));
+ok('默认行距按字号算（手机 19px → 32px，不再写死 28）',
+  /function defaultRichLh\(\)/.test(appSrc)
+  && /return defaultRichLh\(\)/.test(appSrc)
+  && /state\.richLh = defaultRichLh\(\)/.test(appSrc));
 
 ok('代码框选中色独立于正文 --sel，浅/深主题都看得清',
   /\.markdown-body pre::selection,\s*\.markdown-body pre \*::selection \{[\s\S]{0,140}background: rgba\(120, 170, 255, \.42\);[\s\S]{0,60}color: #fff;/.test(styleSrc)

@@ -257,6 +257,20 @@ ok('代码框选中色独立于正文 --sel，浅/深主题都看得清',
   /\.markdown-body pre::selection,\s*\.markdown-body pre \*::selection \{[\s\S]{0,140}background: rgba\(120, 170, 255, \.42\);[\s\S]{0,60}color: #fff;/.test(css)
   && /\.markdown-body pre \{[\s\S]{0,120}background: var\(--code-bg\)/.test(css));
 
+/* 排版基线：字号下限、字重档位、标题层级、列表卡片间距。
+   2026-12-03 用户要求「全量评估并改掉」时定的，防止以后又冒出 9.5px / 600 字重。 */
+console.log('\n排版基线');
+ok('正文字号不小于 11px（中文 10px 在 100% 缩放下发虚）',
+  !/font-size:\s*(?:[0-9]|10)(?:\.\d+)?px/.test(css));
+ok('字重只用字体实际提供的 400/500/700（550/600/650 浏览器会凑成 700，代码与渲染脱节）',
+  !/font-weight:\s*(?:550|600|650)/.test(css));
+ok('编辑态标题 22px，明显高于正文 16px（原来 19px 只高 19%）',
+  /body\.sj-note-edit \.title-input \{ font-size: 22px; \}/.test(css));
+ok('列表卡片之间留 4px，圆角卡片不视觉粘连',
+  /\.note-card \{[\s\S]{0,420}margin-bottom: 4px/.test(css));
+ok('行距默认值按当前字号算，不写死 28',
+  /function defaultRichLh\(\)/.test(js) && /return defaultRichLh\(\);/.test(js));
+
 /* ---------- 5. 两种形态的 CSS ---------- */
 console.log('\n两种形态的样式');
 ok('阅读态隐藏常驻格式工具条', /body\.sj-note-read \.toolbar \{ display: none; \}/.test(css));
