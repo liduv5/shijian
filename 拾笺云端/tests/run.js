@@ -15,7 +15,7 @@ const crypto = require('crypto');
 
 const CLOUD = path.join(__dirname, '..');
 const DESKTOP = path.join(CLOUD, '..', '拾笺');
-const BUILD = '2026-12-03-001';
+const BUILD = '2026-12-03-002';
 const SC = 'X4WPKTHLIN';
 const SHARED = ['export.js', 'sjplus.js', 'sjplus.css', 'backlinks.js', 'conflict.js', 'diffview.js', 'fts.js',
   /* 2026-11-26：富文本⇄Markdown 的内核也收成两端一份，
@@ -1653,10 +1653,64 @@ ok('本机合并的数量会如实报给用户（不是静默改数据）',
   mobileSrc.indexOf('把本机 ${localDeduped} 个重复分类并掉') > 0);
 ok('笔记传完之后才清云端重复分类（顺序反了会因引用而删不掉）',
   (() => {
-    const notesUp = mobileSrc.indexOf('for (const n of local.notes) {');
+    const notesUp = mobileSrc.indexOf('for (const n of targets) {');
+    /* 2026-12-03：改成攒批上传后，真正的「写完了」是最后一笔 flushRows()，
+       不是循环结束 —— 循环里只是攒行。 */
+    const flushed = mobileSrc.indexOf('await flushRows();');
     const clean = mobileSrc.indexOf("cleanupDupCats(owner, local.categories)");
-    return notesUp > 0 && clean > notesUp;
+    return notesUp > 0 && flushed > notesUp && clean > flushed;
   })());
+/* ---------------- 2026-12-03：手机端增量同步（S1 索引差分 / S2 攒批 / S3 发件箱） */
+ok('拉取先取索引投影，不再为一张对照表搬全库正文',
+  /const IDX_COLS = 'id,updated_at,deleted_at,category_key,attachments'/.test(mobileSrc)
+  && /fetchNoteIndex\(owner\)/.test(mobileSrc)
+  && /select: IDX_COLS, order: 'id\.asc', limit: IDX_PAGE, offset: off/.test(mobileSrc));
+ok('索引只取差异篇的正文，按 id 分批 100',
+  /let needIds = \[\]/.test(mobileSrc)
+  && /fetchNotesByIds\(owner, needIds\)/.test(mobileSrc)
+  && /const chunk = ids\.slice\(i, i \+ B\)/.test(mobileSrc)
+  && /id=in\.\(/.test(mobileSrc));
+ok('直连失败才退回整库，且退回后索引补齐（不会只剩差异集）',
+  /const fetched = await fetchNotesByIds\(owner, needIds\)/.test(mobileSrc)
+  && /if \(fetched\.full\) \{/.test(mobileSrc));
+ok('没取正文的篇也要用索引补附件 path（丢了就再也补不回来）',
+  /const r = idxMap\.get\(n\.id\)/.test(mobileSrc)
+  && /return withAtts\(n, \{ attachments: r\.attachments \}\)/.test(mobileSrc));
+ok('分类合并拿索引补全云端视图，差异集不会把重复分类判漏',
+  /local\.notes\.concat\(idxNotes\)/.test(mobileSrc));
+ok('上传攒批写，不再一篇一次往返',
+  /if \(rows\.length >= PUSH_BATCH\) await flushRows\(\);/.test(mobileSrc)
+  && /await flushRows\(\);/.test(mobileSrc)
+  && !/upsert\(\[row\]\)/.test(mobileSrc));
+ok('上传报的是本轮推送数，不是库里有几篇',
+  /const pushedNotes = pushedSoFar;/.test(mobileSrc)
+  && /本轮推送 \$\{pushedCats\} 个类别 · \$\{pushedNotes\} 篇/.test(mobileSrc));
+ok('发件箱与主库同一个 storage key，一次 setItem 原子落盘',
+  (localSrc.match(/outbox: db\.outbox,/g) || []).length >= 3
+  && /localStorage\.setItem\(LS_KEY, JSON\.stringify\(\{/.test(localSrc));
+ok('记账在 save() 这个唯一出口里做，绕不过去',
+  /function save\(opts\) \{[\s\S]{0,160}trackChanges\(\)/.test(localSrc)
+  && /function trackChanges\(\) \{/.test(localSrc)
+  && /for \(const n of db\.notes\) \{/.test(localSrc));
+ok('指纹含 categoryId / starred：挪分类、加星标不刷 updatedAt 也能推上去',
+  /String\(n\.categoryId \|\| ''\)/.test(localSrc)
+  && /n\.starred \? '1' : '0'/.test(localSrc));
+ok('云端落地（external）不记账，拉完不会立刻整库推回去',
+  /if \(opts && opts\.external\) \{[\s\S]{0,200}trackingPaused = true/.test(localSrc)
+  && /\}, \{ external: true \}\);/.test(mobileSrc));
+ok('上传成功后 ack 发件箱，失败的那批留着下轮重推',
+  /function ackPush\(items, kind\)/.test(localSrc)
+  && /ackPush\(rowIds\.map\(\(id\) => \(\{ id, rev: revMap\.get\(id\) \|\| 0 \}\)\), 'notes'\)/.test(mobileSrc)
+  && mobileSrc.indexOf('ackPush(rowIds.map') > mobileSrc.indexOf('if (r.error) throw new Error(friendly(r.error));'));
+ok('ack 带 rev 保护：上传期间又改过的篇留着下轮推，不会永久漏推',
+  /rev && rev < \(Number\(e\.rev\) \|\| 0\)\) continue/.test(localSrc)
+  && /if \(e\.pushed < done\) \{ e\.pushed = done; n\+\+; \}/.test(localSrc));
+ok('云端一条都没有时回退整库推（否则首次同步静默什么都不做）',
+  /fullPush = true;/.test(mobileSrc)
+  && /const targets = \(box && !fullPush\)/.test(mobileSrc));
+ok('彻底删除只从队列划掉，不在云端硬删（避免其他设备又推回来）',
+  /不在云端硬删/.test(mobileSrc));
+
 ok('拉取后把合并结果回写云端，云端不会下次又长回来',
   /reconcileCloudCats\(owner, finalCats, catMerge\.remap\)/.test(mobileSrc)
   && /await restPatch\('sj_notes', q, \{ category_key: target \}\)/.test(mobileSrc));

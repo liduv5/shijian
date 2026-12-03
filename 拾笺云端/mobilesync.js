@@ -21,7 +21,7 @@
   const LS_LAST = 'sj_last_sync';
   const LS_LAST_PULL = 'sj_last_pull';
   /* 发布版本标记：与 index.html 的 SWV 等六处同步，供维护核对。 */
-  const BUILD = '2026-12-03-001';
+  const BUILD = '2026-12-03-002';
   let session = null;
   let pendingOtp = null;
   let cooldownTimer = null;
@@ -110,7 +110,10 @@
      走页面同源可省掉跨域预检，重新发布换域名也不用改代码。 */
   const REST_BASE = (typeof location !== 'undefined' && location.origin) ? location.origin : '';
   const REST_PK = 'wbpk_qLmDIIe5VEdhWTjpKrwEbn_w4E3BrZpFx2RJRpvOSSjns6irFvlsjxB';
-  async function restRead(table, owner) {
+  /* opts.select 只由代码给白名单字段，不拼用户输入；逗号是列投影的语法，
+     所以不做 encodeURIComponent（编码后 PostgREST 不认）。 */
+  async function restRead(table, owner, opts) {
+    const o = opts || {};
     const token = await withTimeout(() => gcToken(), 4000, '');
     let signal, kill = null;
     if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
@@ -121,8 +124,13 @@
       kill = setTimeout(() => ctrl.abort(), 8000);
     }
     try {
-      const url = REST_BASE + '/.cloud/database/rest/' + table
-        + '?select=*&owner_id=eq.' + encodeURIComponent(owner);
+      let qs = '?select=' + (o.select || '*')
+        + '&owner_id=eq.' + encodeURIComponent(owner);
+      if (o.order) qs += '&order=' + o.order;
+      if (o.limit) qs += '&limit=' + Number(o.limit);
+      if (o.offset) qs += '&offset=' + Number(o.offset);
+      if (o.extra) qs += o.extra;
+      const url = REST_BASE + '/.cloud/database/rest/' + table + qs;
       const res = await fetch(url, {
         method: 'GET',
         headers: {
@@ -139,6 +147,50 @@
     } finally {
       if (kill) clearTimeout(kill);
     }
+  }
+
+  /* 云端笔记索引：只取「判断谁变了」需要的列，不带正文。
+     正文往往占整行的 99%，以前每次拉取都为了一张 id→时间 的对照表
+     把全库正文搬一遍，笔记一多就是几十兆。 */
+  const IDX_COLS = 'id,updated_at,deleted_at,category_key,attachments';
+  const IDX_PAGE = 500;
+  async function fetchNoteIndex(owner) {
+    const rows = [];
+    for (let off = 0; off < 100000; off += IDX_PAGE) {
+      const r = await restRead('sj_notes', owner, {
+        select: IDX_COLS, order: 'id.asc', limit: IDX_PAGE, offset: off,
+      });
+      const got = (r && r.data) || [];
+      for (const x of got) rows.push(x);
+      if (got.length < IDX_PAGE) return { data: rows, error: null, index: true };
+    }
+    return { data: rows, error: null, index: true };
+  }
+
+  /* 按 id 取正文，分批 100（URL 长度上限，SDK 源码里也写了这条）。
+     直连失败就退回整库一次拿回来 —— 慢，但结果一定正确，
+     比「少取几篇、静默漏掉」安全。 */
+  async function fetchNotesByIds(owner, ids) {
+    const rows = [];
+    const B = 100;
+    for (let i = 0; i < ids.length; i += B) {
+      const chunk = ids.slice(i, i + B);
+      let r = null;
+      try {
+        r = await restRead('sj_notes', owner, {
+          extra: '&id=in.(' + chunk.map((x) => encodeURIComponent(x)).join(',') + ')',
+        });
+      } catch (_) { r = null; }
+      if (r && !r.error && Array.isArray(r.data)) {
+        for (const x of r.data) rows.push(x);
+        continue;
+      }
+      const full = await withTimeout(
+        () => cloud.database.from('sj_notes').select('*').eq('owner_id', owner), 8000, null);
+      if (!full || full.error) throw new Error('云端读取笔记失败，请检查网络后重试');
+      return { data: full.data || [], error: null, full: true };
+    }
+    return { data: rows, error: null };
   }
 
   /* 直连删除（与 restRead 同一套鉴权，绕开 SDK 的 CORS 限制）。
@@ -973,21 +1025,68 @@
         }
       } catch (_) {}
 
+      /* 发件箱：只推本机真正改过的条目。没有它就只能整库 upsert ——
+         五千篇时一次自动上传就是五千次往返，弱网下必然超时。
+         去重可能刚改过分类，所以这里必须在 dedupe 之后读。 */
+      let fullPush = false;
+      const box = window.SJLocal.pendingChanges ? window.SJLocal.pendingChanges() : null;
+      let pendNotes = [];
+      let pendCats = [];
+      if (box) {
+        const noteById = new Map(local.notes.map((n) => [n.id, n]));
+        pendNotes = box.notes
+          .map((e) => ({ id: e.id, op: e.op, rev: e.rev, value: noteById.get(e.id) }))
+          .filter((e) => e.value);
+        /* 分类只留 id：内容从 local.categories 现取（对齐/去重会换 id）。 */
+        pendCats = box.cats.map((e) => e.id);
+        /* 彻底删掉的：本地数组里已经没有了，没有内容可推。
+           只在 ack 时从队列里划掉（不在云端硬删 —— 硬删要让其他设备
+           也删掉，否则下次拉取又推回来，那是另一套删除传播机制）。 */
+        if (!pendNotes.length && !pendCats.length) {
+          const onlyDel = box.notes.length + box.cats.length > 0;
+          if (onlyDel) {
+            window.SJLocal.ackPush(box.notes.map((e) => e.id), 'notes');
+            window.SJLocal.ackPush(box.cats.map((e) => e.id), 'cats');
+          }
+          if (auto) { autoNote = '自动上传完成：本机没有新改动'; return; }
+          /* 手动点的：可能是新账号 / 云端被清空过，得把本地整库推上去。 */
+          const probe = await withTimeout(
+            () => restRead('sj_notes', owner, { select: 'id', limit: 1 }), 6000, null);
+          if (probe && !probe.error && (probe.data || []).length) {
+            syncMsg('云端已是最新，本机没有待上传的改动', 'ok');
+            scheduleClose(2000);
+            return;
+          }
+          /* 云端一条都没有 ≠ 本机是最新：这是「从来没推过」（新账号、
+             云端被清空、清过浏览器数据）。不整库推的话，这次会静默什么都不做。 */
+          fullPush = true;
+        }
+      }
+
+      /* 发件箱模式下要推的篇；退化到旧版 local.js、或云端本来就是空的，
+         仍然整库推 —— 增量只在「云端已有基线」时才成立。 */
+      const targets = (box && !fullPush)
+        ? pendNotes.filter((e) => e.op !== 'del').map((e) => e.value)
+        : local.notes;
+      /* id → 读发件箱时的 rev，ack 时带上它做版本保护。 */
+      const revMap = new Map(pendNotes.map((e) => [e.id, e.rev]));
+
       /* -72 推送方向冲突预检：以前只有拉取方向检测冲突，上传是逐篇 upsert
          直接 LWW，云端较新的内容会被无声覆盖。读不到云端现状就整轮停下，
          宁可不传也不写坏云端那份数据。 */
       const skipIds = new Set();
-      if (window.SJConflict && lastSyncAt()) {
+      if (window.SJConflict && lastSyncAt() && targets.length) {
         let rows = null;
         try {
-          rows = await withTimeout(() => restRead('sj_notes', owner), 8000, null);
+          rows = await withTimeout(() => fetchNotesByIds(owner, targets.map((n) => n.id)), 8000, null);
           if (!rows && cloud) rows = await withTimeout(
             () => cloud.database.from('sj_notes').select('*').eq('owner_id', owner), 6000, null);
         } catch (_) {}
         if (!rows || rows.error) {
           throw new Error('读取云端现有笔记失败，为避免覆盖已停止上传，请检查网络后重试');
         }
-        const conflicts = pushConflicts(local.notes, (rows.data || []).map(rowToNote));
+        /* 只比这次要推的那几篇：以前为了一次 LWW 校验把全库正文拉一遍。 */
+        const conflicts = pushConflicts(targets, (rows.data || []).map(rowToNote));
         /* 自动流程不弹窗、也不替用户做取舍：整轮停下，留给手动同步处理。
            静默地「挑一边」才是真正会丢数据的做法。 */
         if (conflicts.length && auto) {
@@ -1018,11 +1117,32 @@
         aligned = a.changed || 0;
       } catch (_) {}
 
-      const catRows = local.categories.map((c) => catToRow(c, owner));
+      /* 对齐 / 去重会换分类 id、改笔记的 categoryId，这两件事都不刷 updatedAt，
+         发件箱已因此多出条目。这里补进待推清单，否则「挪了分类」推不上去。 */
+      if (box && !fullPush) {
+        const box2 = window.SJLocal.pendingChanges ? window.SJLocal.pendingChanges() : box;
+        pendCats = box2.cats.map((e) => e.id);
+        const have = new Set(targets.map((n) => n.id));
+        const byId = new Map(local.notes.map((n) => [n.id, n]));
+        for (const e of box2.notes) {
+          if (e.op === 'del' || have.has(e.id)) continue;
+          const v = byId.get(e.id);
+          if (v) { targets.push(v); have.add(e.id); }
+        }
+        /* 对齐换 id 后新冒出来的待推篇，把 rev 补进映射，ack 时才能带版本。 */
+        for (const e of box2.notes) revMap.set(e.id, e.rev);
+      }
+
+      const catSet = (box && !fullPush) ? new Set(pendCats) : null;
+      const catRows = local.categories
+        .filter((c) => !catSet || catSet.has(c.id))
+        .map((c) => catToRow(c, owner));
       if (catRows.length) {
         const r = await withTimeout(() => cloud.database.from('sj_categories').upsert(catRows), 20000, null);
         if (!r) throw new Error('上传类别超时，请检查网络后重试');
         if (r.error) throw new Error(friendly(r.error));
+        /* 整库推（云端本来是空的）没有发件箱条目可 ack，跳过。 */
+        if (box && !fullPush && window.SJLocal.ackPush) window.SJLocal.ackPush(catRows.map((x) => x.id), 'cats');
       }
 
       let missing = 0;
@@ -1030,10 +1150,29 @@
          没有 path 的残缺元信息（不可逆的附件丢失）。读不到就整轮停下——宁可不
          传，也不能写坏云端那份唯一正确的 path。 */
       const known = await cloudAttPaths(owner);
-      if (!known.ok && local.notes.some((n) => (n.attachments || []).some((a) => a && a.id && !a.path))) {
+      if (!known.ok && targets.some((n) => (n.attachments || []).some((a) => a && a.id && !a.path))) {
         throw new Error('读不到云端已有的附件记录，为避免覆盖附件路径已停止上传，请检查网络后重试');
       }
-      for (const n of local.notes) {
+      /* 附件必须逐篇处理（要读本机二进制），行本身可以攒批写：
+         以前一篇一次 upsert，二十篇就是二十次往返，弱网下光握手就耗光超时。 */
+      const PUSH_BATCH = 20;
+      let pushedSoFar = 0;
+      const rows = [];
+      const rowIds = [];
+      const flushRows = async () => {
+        if (!rows.length) return;
+        const r = await withTimeout(
+          () => cloud.database.from('sj_notes').upsert(rows.slice()), 30000, null);
+        if (!r) throw new Error('上传笔记超时，请检查网络后重试');
+        if (r.error) throw new Error(friendly(r.error));
+        pushedSoFar += rows.length;
+        /* 只有写成功的那批才 ack；失败的那批留在发件箱里，下一轮重推。 */
+        if (box && !fullPush && window.SJLocal.ackPush) {
+          window.SJLocal.ackPush(rowIds.map((id) => ({ id, rev: revMap.get(id) || 0 })), 'notes');
+        }
+        rows.length = 0; rowIds.length = 0;
+      };
+      for (const n of targets) {
         if (skipIds.has(n.id)) continue;
         // 回收站里的笔记只同步墓碑和已有路径，不再重传文件本体
         const atts = n.deletedAt
@@ -1047,10 +1186,10 @@
         missing += atts.missing;
         const row = noteToRow(n, owner);
         row.attachments = atts.list;
-        const r = await withTimeout(() => cloud.database.from('sj_notes').upsert([row]), 20000, null);
-        if (!r) throw new Error('上传笔记超时，请检查网络后重试');
-        if (r.error) throw new Error(friendly(r.error));
+        rows.push(row); rowIds.push(n.id);
+        if (rows.length >= PUSH_BATCH) await flushRows();
       }
+      await flushRows();
 
       /* 清云端同父同名的多余副本 —— 必须放在笔记上传之后：
          之前放在笔记之前，云端笔记还指着旧 id，被引用的脏行不敢删，
@@ -1067,6 +1206,10 @@
 
       localStorage.setItem(LS_LAST, String(Date.now()));
       /* 对齐 / 清理过的量单独说一句：用户报「重复分类」时，这两句就是凭证。 */
+      /* 报的是这次真的推了多少，不是库里有几篇 —— 以前整库上传，
+         这个数字永远等于「全部」，看不出增量有没有生效。 */
+      const pushedCats = catRows.length;
+      const pushedNotes = pushedSoFar;
       const catNote = (localDeduped ? `，把本机 ${localDeduped} 个重复分类并掉` : '')
         + (aligned ? `，对齐 ${aligned} 个分类的 id` : '')
         + (dupRemoved ? `，清掉云端 ${dupRemoved} 个重复分类` : '')
@@ -1074,14 +1217,14 @@
       if (auto) {
         /* 自动同步不弹 toast、不自动关面板：用户可能正在写东西。
            结果留在面板顶部（autoNote），需要时打开同步面板能看到。 */
-        autoNote = `自动上传完成（${local.categories.length} 个类别 · ${local.notes.length} 篇）`
+        autoNote = `自动上传完成（本轮推送 ${pushedCats} 个类别 · ${pushedNotes} 篇，本机共 ${local.notes.length} 篇）`
           + (dupRemoved || aligned || gcDone ? '，顺手清理了冗余' : '');
       } else if (missing) {
-        syncMsg(`已上传 ${local.categories.length} 个类别 + ${local.notes.length} 篇笔记${catNote}；有 ${missing} 个附件没能上传（本机找不到原文件），请重新插入后再传`, '');
+        syncMsg(`已上传 ${pushedCats} 个类别 + ${pushedNotes} 篇笔记${catNote}；有 ${missing} 个附件没能上传（本机找不到原文件），请重新插入后再传`, '');
         toast('笔记已上传，但有附件没传上去');
         scheduleClose(3500);
       } else {
-        syncMsg(`已上传 ${local.categories.length} 个类别 + ${local.notes.length} 篇笔记${catNote}`, 'ok');
+        syncMsg(`已上传 ${pushedCats} 个类别 + ${pushedNotes} 篇笔记${catNote}`, 'ok');
         toast(dupRemoved || aligned || localDeduped || gcDone ? '已同步到云端，顺手理掉了冗余数据' : '已同步到云端，电脑端登录同一账号即可查看');
         scheduleClose(2000);
       }
@@ -1285,35 +1428,91 @@
       if (window.SJSaveNow) { try { window.SJSaveNow(); } catch (_) {} }
       paintLocalNow();
 
-      /* 两段读取并行，走浏览器原生超时；SDK 只在直连失败时兜底。
-         直连失败时才用同步组件兜底。 */
+      /* 分类小表照旧整表读；笔记先只取索引（id / 时间 / 墓碑 / 分类 / 附件），
+         再按需取正文。以前是一次把全库正文搬回来，笔记一多就是几十兆。
+         直连失败才退回整库一次读 —— 慢，但结果一定正确。 */
+      const local = window.SJLocal.getState();
       const pair = await Promise.all([
         restRead('sj_categories', owner).catch(() => null),
-        restRead('sj_notes', owner).catch(() => null),
+        fetchNoteIndex(owner).catch(() => null),
       ]);
-      let catsRes = pair[0], notesRes = pair[1];
-      if (!catsRes || !notesRes) {
-        catsRes = catsRes || await withTimeout(
+      let catsRes = pair[0], idxRes = pair[1];
+      let notesRes = null;
+      if (!catsRes) {
+        catsRes = await withTimeout(
           () => cloud.database.from('sj_categories').select('*').eq('owner_id', owner), 6000, null);
-        notesRes = notesRes || await withTimeout(
-          () => cloud.database.from('sj_notes').select('*').eq('owner_id', owner), 6000, null);
+      }
+      if (!idxRes) {
+        notesRes = await withTimeout(
+          () => cloud.database.from('sj_notes').select('*').eq('owner_id', owner), 8000, null);
       }
       if (seq !== pullSeq) return;
-      if (!catsRes || !notesRes) throw new Error('云端读取超时，请检查网络后重试');
+      if (!catsRes || (!idxRes && !notesRes)) throw new Error('云端读取超时，请检查网络后重试');
       if (catsRes.error) { console.error('[同步] 读取云端类别失败', catsRes.error); throw new Error(friendly(catsRes.error)); }
-      if (notesRes.error) { console.error('[同步] 读取云端笔记失败', notesRes.error); throw new Error(friendly(notesRes.error)); }
+
+      const cloudCats = (catsRes.data || []).map(rowToCat);
+      let cloudNotes = [];
+      /* id → { updatedAt, deletedAt, attachments }：即使某篇没取正文，
+         也能用它把云端那份附件 path 补回本地（见下面的 path 修补）。 */
+      let idxMap = new Map();
+      let needIds = [];
+
+      if (idxRes) {
+        const localById = new Map(local.notes.map((n) => [n.id, n]));
+        const last = lastSyncAt();
+        for (const r of (idxRes.data || [])) {
+          const cu = r.updated_at ? Date.parse(r.updated_at) : 0;
+          const cd = r.deleted_at ? Date.parse(r.deleted_at) : 0;
+          idxMap.set(r.id, {
+            id: r.id, updatedAt: cu, deletedAt: cd || 0,
+            categoryId: r.category_key || null, attachments: parseAtts(r.attachments),
+          });
+          const ex = localById.get(r.id);
+          if (!ex) { needIds.push(r.id); continue; }
+          const lu = Number(ex.updatedAt) || 0;
+          const ld = Number(ex.deletedAt) || 0;
+          if (cu > lu) { needIds.push(r.id); continue; }
+          /* 云端墓碑比本地新：本地要知道这篇被删了（软删也要落成墓碑） */
+          if (cd > 0 && cd !== ld) { needIds.push(r.id); continue; }
+          /* 两端都在上次同步之后动过：正文签名可能不同，要取回来才能判冲突。
+             只比映射不看时钟能不能当游标 —— 这里的时钟只用于「谁更新」，
+             那是 LWW 的既有语义。 */
+          if (last && cu > last + 1000 && lu > last + 1000) needIds.push(r.id);
+        }
+        if (needIds.length) {
+          const fetched = await fetchNotesByIds(owner, needIds);
+          if (seq !== pullSeq) return;
+          cloudNotes = (fetched.data || []).map(rowToNote);
+          if (fetched.full) {
+            /* 退回整库拿回来了：diff 白做，但结果一致，索引也补齐。 */
+            idxMap = new Map(cloudNotes.map((n) => [n.id, {
+              id: n.id, updatedAt: n.updatedAt, deletedAt: n.deletedAt || 0,
+              categoryId: n.categoryId || null, attachments: n.attachments || [],
+            }]));
+          }
+        }
+      } else {
+        if (notesRes.error) { console.error('[同步] 读取云端笔记失败', notesRes.error); throw new Error(friendly(notesRes.error)); }
+        cloudNotes = (notesRes.data || []).map(rowToNote);
+        idxMap = new Map(cloudNotes.map((n) => [n.id, {
+          id: n.id, updatedAt: n.updatedAt, deletedAt: n.deletedAt || 0,
+          categoryId: n.categoryId || null, attachments: n.attachments || [],
+        }]));
+      }
 
       /* 只做行转换，不碰任何图片请求 —— 主流程到交付为止最多两次网络等待。 */
-      const cloudCats = (catsRes.data || []).map(rowToCat);
-      const cloudNotes = (notesRes.data || []).map(rowToNote);
       let attCount = 0, noPath = 0;
-      cloudNotes.forEach((n) => (n.attachments || []).forEach((a) => {
-        if (!a || !a.id) return;
-        if (a.path) attCount++;
-        else if (!a.data) noPath++;
-      }));
-
-      const local = window.SJLocal.getState();
+      /* 差异集的规模会随「这次变了多少」浮动，提示语里的数字也用差异集，
+         比原来报整库更准。 */
+      const seenIdx = new Set(cloudNotes.map((n) => n.id));
+      idxMap.forEach((r) => {
+        if (!seenIdx.has(r.id)) return;
+        (r.attachments || []).forEach((a) => {
+          if (!a || !a.id) return;
+          if (a.path) attCount++;
+          else if (!a.data) noPath++;
+        });
+      });
 
       /* 笔记正文按时间取胜，但附件要单独补：老版本同步过的笔记本机只有
          附件元信息、没有二进制，正文里的图就会一直空着。这里是「谁有图用谁的」。
@@ -1361,10 +1560,25 @@
       /* 分类不能像笔记那样只按 id 合并：同名同父的两条在两端可能是两个 id
          （各自 uid() 建的），只认 id 就会把两份都留下 —— 这就是「同步后
          分类重复」的来源。判定在 cat-core.js（与桌面端同一份），
-         笔记的 categoryId 跟着重映射到保留下来的那条。 */
-      const catMerge = C.mergeCats(local.categories, cloudCats, local.notes.concat(cloudNotes));
+         笔记的 categoryId 跟着重映射到保留下来的那条。
+         差异集只含这次变过的篇，所以要拿索引补回「云端全量」的视图，
+         否则分类合并会看不到云端笔记的指向，重复分类就判不出来。 */
+      const idxNotes = [];
+      idxMap.forEach((r) => idxNotes.push({
+        id: r.id, categoryId: r.categoryId, updatedAt: r.updatedAt,
+        deletedAt: r.deletedAt, title: '', content: '',
+      }));
+      const catMerge = C.mergeCats(local.categories, cloudCats, local.notes.concat(idxNotes));
       const finalCats = catMerge.list;
-      const finalNotes = merge(local.notes, cloudNotes);
+      let finalNotes = merge(local.notes, cloudNotes);
+      /* 没取正文的那几篇（本地更新 / 云端没变）不会进 withAtts，
+         但云端可能有本地丢掉的附件 path。补一次：path 一丢，下次 push
+         会把云端正确的那份覆盖成空，附件从此谁都下不动。 */
+      finalNotes = finalNotes.map((n) => {
+        const r = idxMap.get(n.id);
+        if (!r || !r.attachments || !r.attachments.length) return n;
+        return withAtts(n, { attachments: r.attachments });
+      });
       if (catMerge.remap.size) {
         finalNotes.forEach((n) => {
           if (!n.categoryId) return;
@@ -1389,7 +1603,7 @@
         categories: finalCats,
         notes: finalNotes,
         versions: local.versions,
-      });
+      }, { external: true });
       localStorage.setItem(LS_LAST, String(Date.now()));
 
       /* 关键：立刻把结果灌进界面数据源，不等后台 boot。

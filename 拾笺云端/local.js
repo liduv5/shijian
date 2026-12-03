@@ -16,10 +16,156 @@
   const SNAPSHOT_GAP = 120000;
 
   /* ---------------------------------------------------------- 内存库 */
-  let db = { categories: [], notes: [], versions: {} };
+  let db = { categories: [], notes: [], versions: {}, outbox: { notes: {}, cats: {} } };
 
   /* 最近一次体检结果，只用于「刚合并了重复笔记」的一次性提示。 */
   let lastHeal = { notesMerged: 0, mergedPairs: [] };
+
+  /* ---------------------------------------------------------- 变更发件箱
+     只记「本机改了什么」，上传时按它推送，不再整库 upsert。
+     桌面端那份住在 db.json 里，靠 server.js 的 persistNow 一次原子落盘；
+     手机端没有文件，就跟着主库一起住进 sj_mobile_v1 —— 仍然是**一次**
+     setItem，不会出现「数据写进去了、发件箱没写进去」导致某次改动永远
+     推不上云端。用整数 rev 而不是时间戳：几台设备的时钟并不可信。
+
+     判定方式：save() 里跟上一轮指纹比，而不是在二十多个写 API 里各记一笔
+     （漏一个就是「改完推不上去」，而 save() 是唯一出口，绕不过去）。
+     指纹以 updatedAt 为主，标题/正文长度与附件 id 列表是碰撞保险。 */
+  let lastSeenNotes = new Map();
+  let lastSeenCats = new Map();
+  /* setState（云端落地 / 恢复快照）会整库替换本机内容，那不是「本机改动」，
+     这一轮不记账，否则拉完立刻又整库推回去，两端来回打乒乓。 */
+  let trackingPaused = false;
+
+  function normOutbox(o) {
+    const box = { notes: {}, cats: {} };
+    if (!o || typeof o !== 'object') return box;
+    for (const kind of ['notes', 'cats']) {
+      const src = o[kind];
+      if (!src || typeof src !== 'object') continue;
+      for (const id of Object.keys(src)) {
+        const e = src[id];
+        if (!e || typeof e !== 'object') continue;
+        const rev = Number(e.rev) || 0;
+        if (rev <= 0) continue;
+        box[kind][id] = {
+          rev,
+          pushed: Math.min(Number(e.pushed) || 0, rev),
+          op: e.op === 'del' ? 'del' : 'put',
+        };
+      }
+    }
+    return box;
+  }
+
+  function noteFp(n) {
+    if (!n || !n.id) return '';
+    const ids = (n.attachments || []).map((a) => (a && a.id ? a.id + (a.path ? '1' : '0') : '')).join(',');
+    /* categoryId / starred 一定要进指纹：分类对齐、重复分类合并这类
+       程序性改动不会刷新 updatedAt，只比时间就会漏推「挪了分类」。 */
+    return [Number(n.updatedAt) || 0, Number(n.deletedAt) || 0,
+      String(n.title || ''), String(n.categoryId || ''), n.starred ? '1' : '0',
+      String(n.content || '').length, ids].join('|');
+  }
+  /* 分类只认「会同步的字段」：切展开/收起不算改动，否则点一下箭头就推一次。 */
+  function catFp(c) {
+    if (!c || !c.id) return '';
+    return [String(c.name || ''), String(c.parentId || ''), typeof c.order === 'number' ? c.order : 0].join('|');
+  }
+
+  /* 把当前库当成「已知状态」，不产生任何待推条目。
+     启动、外部落地之后调用：那些内容不是本机改的。 */
+  function seedSeen() {
+    lastSeenNotes = new Map();
+    lastSeenCats = new Map();
+    for (const n of db.notes) if (n && n.id) lastSeenNotes.set(n.id, noteFp(n));
+    for (const c of db.categories) if (c && c.id) lastSeenCats.set(c.id, catFp(c));
+  }
+
+  function bump(kind, id, op) {
+    const box = db.outbox[kind];
+    const old = box[id];
+    box[id] = {
+      rev: ((old && old.rev) || 0) + 1,
+      pushed: (old && old.pushed) || 0,
+      op: op || 'put',
+    };
+  }
+
+  function trackChanges() {
+    if (trackingPaused || !db.outbox) return;
+    db.outbox = normOutbox(db.outbox);
+
+    const seenNotes = new Set();
+    for (const n of db.notes) {
+      if (!n || !n.id) continue;
+      seenNotes.add(n.id);
+      const fp = noteFp(n);
+      if (lastSeenNotes.get(n.id) === fp) continue;
+      lastSeenNotes.set(n.id, fp);
+      bump('notes', n.id, 'put');
+    }
+    /* 从数组里消失 = 本机彻底删了。只标记「别再推这篇」，不在云端硬删：
+       硬删要让其他设备也删掉，否则下次拉取又被推回来，那是另一套删除
+       传播机制，不混在这次里做。 */
+    for (const id of Array.from(lastSeenNotes.keys())) {
+      if (seenNotes.has(id)) continue;
+      lastSeenNotes.delete(id);
+      bump('notes', id, 'del');
+    }
+
+    const seenCats = new Set();
+    for (const c of db.categories) {
+      if (!c || !c.id) continue;
+      seenCats.add(c.id);
+      const fp = catFp(c);
+      if (lastSeenCats.get(c.id) === fp) continue;
+      lastSeenCats.set(c.id, fp);
+      bump('cats', c.id, 'put');
+    }
+    for (const id of Array.from(lastSeenCats.keys())) {
+      if (seenCats.has(id)) continue;
+      lastSeenCats.delete(id);
+      bump('cats', id, 'del');
+    }
+  }
+
+  /* 上传成功回执。传 {id, rev} 时只确认当时那一版：一批 20 篇上传期间用户
+     又改了同一篇，rev 已涨，这条必须留下，否则新改动会被永久吞掉。
+     与桌面端 journalAck 同一套保护；每个 id 只留一条，队列长度被笔记数封顶。 */
+  function ackPush(items, kind) {
+    const box = db.outbox && db.outbox[kind || 'notes'];
+    if (!box || !Array.isArray(items)) return 0;
+    let n = 0;
+    for (const item of items) {
+      const id = item && typeof item === 'object' ? item.id : item;
+      const rev = item && typeof item === 'object' ? (Number(item.rev) || 0) : 0;
+      const e = box[id];
+      if (!e) continue;
+      if (rev && rev < (Number(e.rev) || 0)) continue; // 上传期间有新改动，留着下轮推
+      const done = rev || (Number(e.rev) || 0);
+      if (e.pushed < done) { e.pushed = done; n++; }
+      if (e.op === 'del' && e.pushed >= (Number(e.rev) || 0)) delete box[id];
+    }
+    if (n) save({ noTrack: true });
+    return n;
+  }
+
+  /* 给同步层读的待推清单（只在内存里，不往外暴露完整 db）。 */
+  function pendingChanges() {
+    const out = { notes: [], cats: [] };
+    const box = db.outbox || { notes: {}, cats: {} };
+    for (const kind of ['notes', 'cats']) {
+      const src = box[kind] || {};
+      for (const id of Object.keys(src)) {
+        const e = src[id];
+        if (!e) continue;
+        if (e.op !== 'del' && e.pushed >= e.rev) continue;
+        out[kind].push({ id, rev: e.rev, pushed: e.pushed, op: e.op });
+      }
+    }
+    return out;
+  }
 
   /* 分类自愈：同父同名只留一份，笔记与子分类跟着改指向。
      与桌面 server.js 的 healCategories 是同一套判定（SJCats 内核）。
@@ -52,6 +198,7 @@
           categories: Array.isArray(d.categories) ? d.categories : [],
           notes: Array.isArray(d.notes) ? d.notes : [],
           versions: (d.versions && typeof d.versions === 'object') ? d.versions : {},
+          outbox: normOutbox(d.outbox),
         };
       }
     } catch (e) {
@@ -68,6 +215,9 @@
     });
     /* 旧版同步留下的重复分类，在进界面之前就理干净。 */
     const dupCat = healCategories();
+    /* 先立基线再允许 save()：否则启动自愈/格式迁移那一笔会被记成
+       「本机改了全库」，一开机就整库推一遍。 */
+    seedSeen();
     if (healed || dupCat) save();
     purgeExpiredTrash();
     /* 标记「本分区跑过主程序」。quick.html 靠它区分「sj_mobile_v1 就是
@@ -120,12 +270,15 @@
      但那时还没有「用户改了什么」，广播出去会让自动同步刚开机就推一次全量。 */
   let saveReady = false;
 
-  function save() {
+  function save(opts) {
+    /* 记账必须发生在写盘之前，而且在同一个出口里 —— 这是「不漏推」的唯一保证。 */
+    if (!(opts && opts.noTrack)) trackChanges();
     try {
       localStorage.setItem(LS_KEY, JSON.stringify({
         categories: db.categories,
         notes: db.notes.map(stripAtt),
         versions: db.versions,
+        outbox: db.outbox,
       }));
     } catch (e) {
       console.error('保存本地数据失败', e);
@@ -138,6 +291,7 @@
         });
         localStorage.setItem(LS_KEY, JSON.stringify({
           categories: db.categories, notes: db.notes.map(stripAtt), versions: freed ? db.versions : {},
+          outbox: db.outbox,
         }));
         if (typeof toast === 'function') toast('本地空间紧张，已清理较早的历史版本');
         else if (window.toast) window.toast('本地空间紧张，已清理较早的历史版本');
@@ -153,6 +307,7 @@
           if (freedTrash) db.notes = kept;
           localStorage.setItem(LS_KEY, JSON.stringify({
             categories: db.categories, notes: db.notes.map(stripAtt), versions: {},
+            outbox: db.outbox,
           }));
           const tip = freedTrash ? '本地空间不足，已清理回收站过期笔记与历史版本' : '本地空间紧张，已清理历史版本';
           if (typeof toast === 'function') toast(tip);
@@ -816,10 +971,14 @@
   function getState() {
     return { categories: clone(db.categories), notes: clone(db.notes), versions: clone(db.versions) };
   }
-  function setState(data) {
+  /* opts.external：这批内容来自云端（同步落地 / 恢复快照），不是本机编辑。
+     整库替换时如果照常记账，等于把云端刚给我的东西全标成「我改的」，
+     下一次自动上传又整库推回去 —— 两端就会一直打乒乓。 */
+  function setState(data, opts) {
     db.categories = Array.isArray(data.categories) ? clone(data.categories) : [];
     db.notes = Array.isArray(data.notes) ? clone(data.notes) : [];
     db.versions = (data.versions && typeof data.versions === 'object') ? clone(data.versions) : {};
+    /* 导入备份不走 external：那是本机新内容，本来就该推上去。 */
     /* 整库写入是外部数据进本机的唯一大门（同步落地、恢复快照、导入），
        在这里再去一次重，等于给所有入口上了同一道保险。 */
     healCategories();
@@ -830,10 +989,17 @@
     if (window.SJAttStore) {
       db.notes.forEach((n) => (n.attachments || []).forEach((a) => { if (a && a.data) delete a.data; }));
     }
+    if (opts && opts.external) {
+      /* 外部数据落地：这轮不记账，并把落完的结果立成本机基线。 */
+      trackingPaused = true;
+      try { seedSeen(); save(); } finally { trackingPaused = false; }
+      return;
+    }
     save();
   }
   function reset() {
-    db = { categories: [], notes: [], versions: {} };
+    db = { categories: [], notes: [], versions: {}, outbox: { notes: {}, cats: {} } };
+    seedSeen();
     filePath.clear();
     remotePath.clear();
     stored.clear();
@@ -848,5 +1014,5 @@
     return api('/api/import', { method: 'POST', body: backup });
   }
 
-  window.SJLocal = { api, fileUrl, attachmentUrl, watchFiles, indexNote, exportBackup, importBackup, getState, setState, reset, uid, ready, flushAtt };
+  window.SJLocal = { api, fileUrl, attachmentUrl, watchFiles, indexNote, exportBackup, importBackup, getState, setState, reset, uid, ready, flushAtt, ackPush, pendingChanges, seedSeen };
 })();
