@@ -1185,6 +1185,13 @@ html[data-theme="dark"] .tb-select {
   tab-size: 2;
 }
 .markdown-body pre code.hljs { background: transparent; padding: 0; }
+/* 代码框底在浅/深主题下都是深色，正文那套 --sel 叠上去几乎看不见。
+   这里单独给代码选中上浅蓝半透明 + 白字，两种主题都一眼看得出选了哪几行。 */
+.markdown-body pre::selection,
+.markdown-body pre *::selection {
+  background: rgba(120, 170, 255, .42);
+  color: #fff;
+}
 
 .copy-code {
   position: absolute;

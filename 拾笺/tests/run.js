@@ -225,6 +225,12 @@ ok('顶层裸文本会被包成 <p>（首两行与后续段落行距一致）',
   && /run\.forEach\(\(n\) => p\.appendChild\(n\)\)/.test(js)
   && /box\.insertBefore\(p, run\[run\.length - 1\]\.nextSibling\)/.test(js));
 
+/* 代码框底是深色，正文那套 --sel 叠上去看不出选中。 */
+console.log('\n代码框选中高亮');
+ok('代码框选中色独立于正文 --sel，浅/深主题都看得清',
+  /\.markdown-body pre::selection,\s*\.markdown-body pre \*::selection \{[\s\S]{0,140}background: rgba\(120, 170, 255, \.42\);[\s\S]{0,60}color: #fff;/.test(css)
+  && /\.markdown-body pre \{[\s\S]{0,120}background: var\(--code-bg\)/.test(css));
+
 /* ---------- 5. 两种形态的 CSS ---------- */
 console.log('\n两种形态的样式');
 ok('阅读态隐藏常驻格式工具条', /body\.sj-note-read \.toolbar \{ display: none; \}/.test(css));

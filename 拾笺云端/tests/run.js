@@ -15,7 +15,7 @@ const crypto = require('crypto');
 
 const CLOUD = path.join(__dirname, '..');
 const DESKTOP = path.join(CLOUD, '..', '拾笺');
-const BUILD = '2026-12-03-005';
+const BUILD = '2026-12-03-006';
 const SC = 'X4WPKTHLIN';
 const SHARED = ['export.js', 'sjplus.js', 'sjplus.css', 'backlinks.js', 'conflict.js', 'diffview.js', 'fts.js',
   /* 2026-11-26：富文本⇄Markdown 的内核也收成两端一份，
@@ -817,6 +817,10 @@ ok('顶层裸文本会被包成 <p>（首两行与后续段落行距一致）',
   && /node\.nodeType === 3 \|\| \(node\.nodeType === 1 && !BLOCKS\.test\(node\.tagName\)\)/.test(appSrc)
   && /run\.forEach\(\(n\) => p\.appendChild\(n\)\)/.test(appSrc)
   && /box\.insertBefore\(p, run\[run\.length - 1\]\.nextSibling\)/.test(appSrc));
+
+ok('代码框选中色独立于正文 --sel，浅/深主题都看得清',
+  /\.markdown-body pre::selection,\s*\.markdown-body pre \*::selection \{[\s\S]{0,140}background: rgba\(120, 170, 255, \.42\);[\s\S]{0,60}color: #fff;/.test(styleSrc)
+  && /\.markdown-body pre \{[\s\S]{0,120}background: var\(--code-bg\)/.test(styleSrc));
 
 ok('点 A 打开面板不闪屏：等键盘收完再弹、面板不透明上滑、高度只量一次、光标行滑过去而不是跳过去',
   /* 面板要占 378px 底边：可视区只剩「键盘那么点高」时先别弹，
