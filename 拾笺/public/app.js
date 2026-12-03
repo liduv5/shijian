@@ -1944,20 +1944,24 @@
        块级节点照旧断开；只含空白的文本不动，避免凭空造空段。 */
     const BLOCKS = /^(P|DIV|H[1-6]|UL|OL|LI|PRE|BLOCKQUOTE|TABLE|HR|SECTION|ARTICLE|ASIDE|HEADER|FOOTER|MAIN|DL|DT|DD|FORM|FIELDSET|FIGURE|FIGCAPTION|ADDRESS|DETAILS|SUMMARY|VIDEO|IFRAME|CANVAS)$/;
     let run = [];
-    const flushRun = () => {
+    /* anchor 由调用方传入：遇到块级节点就拿该节点当锚点（它还在 box 里、没被搬走），
+       走到末尾传 null 等于追加。
+       不能写成 run[run.length - 1].nextSibling —— appendChild 已经把节点搬进 <p>，
+       那时 nextSibling 是 null，整段会被挪到正文末尾（2026-12-03 实测：首行跳到文末）。 */
+    const flushRun = (anchor) => {
       if (!run.length) return;
       if (run.some((n) => n.nodeType === 3 && n.textContent.replace(/[\s\u00a0\u200b]+/g, ''))) {
         const p = document.createElement('p');
         run.forEach((n) => p.appendChild(n));
-        box.insertBefore(p, run[run.length - 1].nextSibling);
+        box.insertBefore(p, anchor || null);
       }
       run = [];
     };
     Array.from(box.childNodes).forEach((node) => {
       if (node.nodeType === 3 || (node.nodeType === 1 && !BLOCKS.test(node.tagName))) run.push(node);
-      else flushRun();
+      else flushRun(node);
     });
-    flushRun();
+    flushRun(null);
     return box.innerHTML;
   }
 

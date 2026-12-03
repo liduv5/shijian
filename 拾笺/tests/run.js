@@ -222,8 +222,17 @@ ok('列表里混进来的段落会被清理', /querySelectorAll\('ol, ul'\)/.tes
 ok('顶层裸文本会被包成 <p>（首两行与后续段落行距一致）',
   /function normalizeRich[\s\S]{0,2600}顶层裸文本/.test(js)
   && /node\.nodeType === 3 \|\| \(node\.nodeType === 1 && !BLOCKS\.test\(node\.tagName\)\)/.test(js)
-  && /run\.forEach\(\(n\) => p\.appendChild\(n\)\)/.test(js)
-  && /box\.insertBefore\(p, run\[run\.length - 1\]\.nextSibling\)/.test(js));
+  && /run\.forEach\(\(n\) => p\.appendChild\(n\)\)/.test(js));
+/* 回归守住：包裹用的锚点必须由调用方在「搬运之前」传进去。
+   若写成 run[run.length - 1].nextSibling，appendChild 已经把节点搬进 <p>，
+   那时 nextSibling 是 null，整段会被追加到正文末尾 ——
+   表现就是「保存后重新进入，首行跑到最后一行」（2026-12-03 用户实测）。 */
+ok('包裹锚点在搬运前取，不会把首行挪到正文末尾',
+  /const flushRun = \(anchor\) =>/.test(js)
+  && /box\.insertBefore\(p, anchor \|\| null\)/.test(js)
+  && /else flushRun\(node\);/.test(js)
+  && /flushRun\(null\);\s*return box\.innerHTML;/.test(js)
+  && !/box\.insertBefore\(p, run\[/.test(js));
 
 /* 代码框底是深色，正文那套 --sel 叠上去看不出选中。 */
 console.log('\n代码框选中高亮');

@@ -15,7 +15,7 @@ const crypto = require('crypto');
 
 const CLOUD = path.join(__dirname, '..');
 const DESKTOP = path.join(CLOUD, '..', '拾笺');
-const BUILD = '2026-12-03-006';
+const BUILD = '2026-12-03-007';
 const SC = 'X4WPKTHLIN';
 const SHARED = ['export.js', 'sjplus.js', 'sjplus.css', 'backlinks.js', 'conflict.js', 'diffview.js', 'fts.js',
   /* 2026-11-26：富文本⇄Markdown 的内核也收成两端一份，
@@ -815,8 +815,15 @@ ok('载入体检仍抹掉历史内容里的内联 caret-color（防止旧数据�
 ok('顶层裸文本会被包成 <p>（首两行与后续段落行距一致）',
   /function normalizeRich[\s\S]{0,2600}顶层裸文本/.test(appSrc)
   && /node\.nodeType === 3 \|\| \(node\.nodeType === 1 && !BLOCKS\.test\(node\.tagName\)\)/.test(appSrc)
-  && /run\.forEach\(\(n\) => p\.appendChild\(n\)\)/.test(appSrc)
-  && /box\.insertBefore\(p, run\[run\.length - 1\]\.nextSibling\)/.test(appSrc));
+  && /run\.forEach\(\(n\) => p\.appendChild\(n\)\)/.test(appSrc));
+/* 同桌面端：锚点必须在搬运之前由调用方传入，
+   否则首行会被追加到正文末尾（手机端有裸首行的笔记同样受影响）。 */
+ok('包裹锚点在搬运前取，不会把首行挪到正文末尾',
+  /const flushRun = \(anchor\) =>/.test(appSrc)
+  && /box\.insertBefore\(p, anchor \|\| null\)/.test(appSrc)
+  && /else flushRun\(node\);/.test(appSrc)
+  && /flushRun\(null\);\s*return box\.innerHTML;/.test(appSrc)
+  && !/box\.insertBefore\(p, run\[/.test(appSrc));
 
 ok('代码框选中色独立于正文 --sel，浅/深主题都看得清',
   /\.markdown-body pre::selection,\s*\.markdown-body pre \*::selection \{[\s\S]{0,140}background: rgba\(120, 170, 255, \.42\);[\s\S]{0,60}color: #fff;/.test(styleSrc)
