@@ -68,7 +68,7 @@ ok('点正文不再进编辑态（enterEditAt / downPoint / enterTimer 全拆）
   !/function enterEditAt\(/.test(js) && !/downPoint/.test(js)
   && !/enterTimer/.test(js) && !/hasRealSelection\(\)/.test(js)
   && !/cancelEnterEdit/.test(js));
-ok('完成按钮回阅读态', /sjDoneBtn[\s\S]{0,200}setNoteMode\(false\)/.test(js));
+ok('完成按钮回阅读态', /sjDoneBtn[\s\S]{0,400}setNoteMode\(false\)/.test(js));
 /* 2026-11-29：点「编辑」进已有笔记，光标落正文末尾而非顶格。
    浏览器 focus() 无选区默认落开头，与「接着写」相反；用折叠选区到末尾修。
    草稿 focus:false 不受影响，仍由 openNote 聚焦标题栏。 */
@@ -1087,6 +1087,65 @@ ok('拉取时先取本地 id 集合，再补附件',
 ok('附件全已存在时说「无需补回」，不再谎报已补回',
   /att\.already\) msg \+= `，另 \$\{att\.already\} 个已存在`/.test(syncJs)
   && /附件已是最新（\$\{att\.already\} 个无需补回）/.test(syncJs));
+
+/* ---------- 变更日志 / 增量同步（2026-12-03） ----------
+   上传只推「本机改过、云端还没有」的；拉取只按索引差异取正文。
+   两端都不再整库搬运。 */
+console.log('\n增量同步');
+const srvJs = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+ok('发件箱跟笔记同住一份文件（一次原子落盘，不会数据变了日志没变）',
+  /journal: normalizeJournal\(parsed\.journal\)/.test(srvJs)
+  && /db = seed\(\);\s*db\.journal = emptyJournal\(\);/.test(srvJs)
+  && /try \{ syncJournal\(\); \} catch/.test(srvJs)
+  && /JSON\.stringify\(db, null, 2\)/.test(srvJs));
+ok('发件箱用整数 rev 记账，不用时间戳当游标',
+  /rev: \+\+j\.seq/.test(srvJs) && /pushed: 0, seen: sig/.test(srvJs)
+  && !/lastPushAt/.test(syncJs));
+ok('导出备份不带 journal（不属于用户数据）',
+  /const \{ journal, \.\.\.rest \} = db;/.test(srvJs)
+  && /JSON\.stringify\(\{ exportedAt: new Date\(\)\.toISOString\(\), \.\.\.rest \}/.test(srvJs));
+ok('只切展开/收起不算分类改动',
+  /return \[c\.name \|\| '', c\.parentId \|\| '', Number\(c\.order\) \|\| 0\]\.join/.test(srvJs));
+ok('ack 只认本轮真的推上去的 rev，不吞掉期间的新改动',
+  /if \(rev && rev > e\.rev\) continue;/.test(srvJs)
+  && /if \(e\.pushed < rev\) \{ e\.pushed = rev; n\+\+; \}/.test(srvJs));
+ok('从云端落地的导入只 ack 本次写入的 id（本地未推的不能被一起吞）',
+  /function journalAckIds\(noteIds, catIds\)/.test(srvJs)
+  && /if \(lww\) \{\s*const touchedCats = cats\.map/.test(srvJs)
+  && /journalAckIds\(touchedNotes, touchedCats\)/.test(srvJs));
+ok('拉取索引只取 id/时间戳，不拉正文',
+  /select\('id,updated_at,deleted_at'\)/.test(syncJs)
+  && /\.order\('id'\)\.range\(from, from \+ PAGE - 1\)/.test(syncJs));
+ok('拉取按「索引差异」取正文，不再整库 select(\'*\')',
+  /if \(Math\.abs\(\(Number\(l\.updatedAt\) \|\| 0\) - ts\) > 1\)/.test(syncJs)
+  && /\.select\('\*'\)\.eq\('owner_id', owner\)\.in\('id', changed\.slice/.test(syncJs));
+ok('本地刚彻底删、还没推上去的笔记不会被拉回来',
+  /const pendingDel = new Set\(\(localIdx\.pendingDel \|\| \[\]\)\.map\(String\)\)/.test(syncJs)
+  && /if \(pendingDel\.has\(id\)\) continue;/.test(syncJs));
+ok('上传只取发件箱里的待推条目',
+  /fetch\('\/api\/journal\?full=1'\)/.test(syncJs)
+  && /for \(const entry of pendNotes\)/.test(syncJs)
+  /* 整库导出只在「云端一条都没有」的兜底分支里出现，主路径不碰它 */
+  && (syncJs.match(/fetch\('\/api\/export'\)/g) || []).length === 1
+  && /云端一条都没有[\s\S]{0,900}fetch\('\/api\/export'\)/.test(syncJs));
+ok('冲突预检只查这次要推的 id，不再全量 select',
+  /\.select\('\*'\)\.eq\('owner_id', owner\)\.in\('id', ids\.slice\(i, i \+ 100\)\)/.test(syncJs));
+ok('彻底删除会把云端行也删掉（否则另一端会把它拉回来复活）',
+  /\.delete\(\)\.eq\('owner_id', owner\)\.in\('id', delIds\.slice/.test(syncJs)
+  && /\.delete\(\)\.eq\('owner_id', owner\)\.in\('id', delCats\.slice/.test(syncJs));
+ok('附件命中缓存不再算「新上传」',
+  /if \(known\) attReused\+\+; else attOk\+\+;/.test(syncJs));
+ok('编辑态 ✅：先等本地落盘，再静默推这一篇',
+  /await saveNow\(\);[\s\S]{0,220}window\.SJSync\.pushOne\(saveId\)/.test(js)
+  && /saveNow\(\) \{ return typeof saveNow === 'function' \? saveNow\(\) : Promise\.resolve\(\); \}/.test(js));
+ok('自动推送不弹冲突窗，云端更新过的那篇跳过留给手动同步',
+  /if \(ct > \(localTs\.get\(id\) \|\| 0\) \+ 1000\) skipIds\.add\(id\);/.test(syncJs)
+  && /if \(silent\) \{[\s\S]{0,400}skipIds\.add\(id\)/.test(syncJs));
+ok('开机那次自动拉取不受 10 分钟间隔限制',
+  /async function runAutoPull\(force\)/.test(syncJs)
+  && /if \(!force && Date\.now\(\) - lastSyncAt\(\) < AUTO_PULL_GAP\) return;/.test(syncJs)
+  && /setTimeout\(\(\) => runAutoPull\(true\), 2500\)/.test(syncJs));
+
 
 /* ---------- 接口契约：约定必须能被机器执行，不能只活在注释里 ---------- */
 console.log('\n接口契约');

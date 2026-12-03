@@ -565,46 +565,117 @@
     return path;
   }
 
-  async function doPush() {
-    if (!session || !session.user) return;
-    cancelAutoClose(); lastMsg = ''; lastKind = '';
-    const btn = $('#syncPush'); btn.disabled = true; btn.textContent = '上传中…';
+  /* 上传：只推发件箱里还没传的。
+     以前是「/api/export 整库导出 → 逐篇 upsert」，23 篇时无感，上千篇时
+     每次同步都要序列化全库、再全量重写一遍。现在先问服务端要待推条目
+     （full=1 连正文一起给），只处理这些；改了几篇就推几篇。
+     opts.silent：编辑态点 ✅ 触发的后台推送，不弹窗、不占面板、失败静默排队。
+     opts.only：只推这一篇（同 silent 时用），避免一次点击触发整批。 */
+  async function doPush(opts) {
+    const silent = !!(opts && opts.silent);
+    const only = opts && opts.only ? String(opts.only) : '';
+    if (!session || !session.user) return false;
+    if (!silent) { cancelAutoClose(); lastMsg = ''; lastKind = ''; }
+    const btn = $('#syncPush');
+    if (!silent && btn) { btn.disabled = true; btn.textContent = '上传中…'; }
     try {
-      if (window.SJLocal && window.SJLocal.saveNow) window.SJLocal.saveNow();
-      const data = await (await fetch('/api/export')).json();
+      /* 先把还在输入框里、没落下磁盘的内容存掉。以前这里没 await，
+         推上去的可能是上一次的正文 —— 同一个根因，一并修掉。 */
+      if (window.SJLocal && window.SJLocal.saveNow) {
+        try { await window.SJLocal.saveNow(); } catch (_) {}
+      }
       const owner = session.user.id;
-      /* -72 推送方向冲突预检：以前只有拉取方向 computeConflicts，上传是整库
-         upsert 直接 LWW。首次同步（无 lastSyncAt）不拦截，保持现行为。 */
-      const skipIds = new Set();
-      if (window.SJConflict) {
-        const cloudRes = await cloud.database.from('sj_notes').select('*').eq('owner_id', owner);
-        if (cloudRes.error) {
-          throw new Error('读取云端现有笔记失败，为避免覆盖已停止上传：' + friendly(cloudRes.error));
-        }
-        const conflicts = computeConflicts((cloudRes.data || []).map(rowToNote));
-        if (conflicts.length) {
-          await new Promise((resolve) => {
-            window.SJConflict.show(conflicts, (res) => {
-              res = res || {};
-              /* push 方向「保留云端 / 两者都留」都先跳过这篇，不覆盖云端；
-                 副本请在拉取方向生成。 */
-              conflicts.forEach((c) => {
-                if ((res[c.id] || 'mine') !== 'mine') skipIds.add(c.id);
-              });
-              resolve();
-            });
-          });
-          if (skipIds.size) toast(`已跳过 ${skipIds.size} 篇冲突笔记，未覆盖云端`);
+
+      /* 1) 取发件箱。服务端已经按 rev/pushed 过滤过，拿到的就是「本机改过、
+            云端还没有」的那几篇。 */
+      const jrRes = await fetch('/api/journal?full=1');
+      if (!jrRes.ok) throw new Error('本机服务还是旧版本，请重启拾笺后再同步');
+      const jr = await jrRes.json();
+      let pendNotes = (jr.notes || []).filter((x) => x.op === 'put' && x.value);
+      let delIds = (jr.notes || []).filter((x) => x.op === 'del').map((x) => x.id);
+      let pendCats = (jr.cats || []).filter((x) => x.op === 'put' && x.value);
+      let delCats = (jr.cats || []).filter((x) => x.op === 'del').map((x) => x.id);
+      if (only) {
+        pendNotes = pendNotes.filter((x) => String(x.id) === only);
+        delIds = []; pendCats = []; delCats = [];
+      }
+      const ackNotes = (jr.notes || [])
+        .filter((x) => !only || String(x.id) === only)
+        .map((x) => ({ id: x.id, rev: x.rev }));
+      const ackCats = only ? [] : (jr.cats || []).map((x) => ({ id: x.id, rev: x.rev }));
+
+      /* 兜底：发件箱空、但云端一条都没有 —— 说明是新账号 / 云端被清空过，
+         这时候「没有待上传」是假象，得把本地整库推上去。
+         手动点上传才走这条，自动推送不做这种整库动作。
+         这些条目 rev=0，ack 时是空操作，不写坏发件箱。 */
+      if (!pendNotes.length && !delIds.length && !pendCats.length && !delCats.length && !silent && !only) {
+        const probe = await cloud.database.from('sj_notes').select('id').eq('owner_id', owner).limit(1);
+        if (!probe.error && !(probe.data || []).length) {
+          const all = await (await fetch('/api/export')).json();
+          pendNotes = (all.notes || []).map((n) => ({ id: n.id, rev: 0, value: n }));
+          pendCats = (all.categories || []).map((c) => ({ id: c.id, rev: 0, value: c }));
         }
       }
-      const cats = (data.categories || []).map((c) => Object.assign(catToRow(c), { owner_id: owner }));
+
+      if (!pendNotes.length && !delIds.length && !pendCats.length && !delCats.length) {
+        if (!silent) { syncMsg('云端已是最新，没有待上传的改动', 'ok'); scheduleClose(2000); }
+        return true;
+      }
+
+      /* 2) 拿云端那几行的现状，判断会不会盖掉别处的新改动。
+            只查这次要推的 id，不再 select('*') 拉整库。 */
+      const skipIds = new Set();
+      let conflicts = [];
+      if (pendNotes.length) {
+        const ids = pendNotes.map((x) => String(x.id));
+        const localTs = new Map(pendNotes.map((x) => [String(x.id), Number(x.value.updatedAt) || 0]));
+        const rows = [];
+        for (let i = 0; i < ids.length; i += 100) {
+          const cloudRes = await cloud.database.from('sj_notes')
+            .select('*').eq('owner_id', owner).in('id', ids.slice(i, i + 100));
+          if (cloudRes.error) {
+            throw new Error('读取云端现有笔记失败，为避免覆盖已停止上传：' + friendly(cloudRes.error));
+          }
+          (cloudRes.data || []).forEach((r) => rows.push(r));
+        }
+        if (silent) {
+          /* 自动推送不弹窗。判定也不能用 computeConflicts 的「上次同步之后」口径：
+             升级上来第一次整库都是脏的，那条口径会把全部笔记判成冲突、一篇都推不出去。
+             这里只看一件事：云端那行是不是比本地还新（= 另一台在之后改过）。
+             是就跳过、留在发件箱等手动同步；不是就 LWW 推上去。 */
+          rows.forEach((r) => {
+            const id = String(r.id);
+            const ct = r.updated_at ? Date.parse(r.updated_at) : 0;
+            if (ct > (localTs.get(id) || 0) + 1000) skipIds.add(id);
+          });
+        } else if (window.SJConflict) {
+          conflicts = computeConflicts(rows.map(rowToNote));
+        }
+      }
+      if (conflicts.length && window.SJConflict) {
+        await new Promise((resolve) => {
+          window.SJConflict.show(conflicts, (res) => {
+            res = res || {};
+            /* push 方向「保留云端 / 两者都留」都先跳过这篇，不覆盖云端；
+               副本请在拉取方向生成。 */
+            conflicts.forEach((c) => {
+              if ((res[c.id] || 'mine') !== 'mine') skipIds.add(c.id);
+            });
+            resolve();
+          });
+        });
+        if (skipIds.size) toast(`已跳过 ${skipIds.size} 篇冲突笔记，未覆盖云端`);
+      }
+      const cats = pendCats.map((x) => Object.assign(catToRow(x.value), { owner_id: owner }));
 
       const cache = attUpCache(owner);
       const notes = [];
       const attErrs = [];
-      let attOk = 0, attFail = 0;
-      for (const n of (data.notes || [])) {
-        if (skipIds.has(n.id)) continue;
+      let attOk = 0, attFail = 0, attReused = 0;
+      for (const entry of pendNotes) {
+        const n = entry.value;
+        if (!n || skipIds.has(n.id)) continue;
+
         const row = Object.assign(noteToRow(n), { owner_id: owner });
         const meta = [];
         for (const a of (Array.isArray(n.attachments) ? n.attachments : [])) {
@@ -616,22 +687,32 @@
             meta.push(item);
             continue;
           }
+          const known = cache[a.id];
           let p = '';
           try { p = await uploadOneAtt(a, owner, cache); } catch (e) {
             p = '';
             attErrs.push((a.name || a.id) + ' → ' + ((e && e.message) || '未知错误'));
           }
-          if (p) { item.path = p; attOk++; } else { attFail++; }
+          /* 命中缓存不是「新上传」：以前一律 +1，界面永远报「已上传 12 个」，
+             其实一个字节都没发。分开记，面板才说实话。 */
+          if (p) { item.path = p; if (known) attReused++; else attOk++; } else { attFail++; }
           meta.push(item);
         }
         row.attachments = meta;
         notes.push(row);
-        if (notes.length % 5 === 0) syncMsg(`正在上传附件…（已上传 ${attOk} 个）`);
+        if (!silent && notes.length % 5 === 0) syncMsg(`正在上传附件…（已上传 ${attOk} 个）`);
       }
       saveAttUpCache(cache, owner);
 
       if (cats.length) {
         const r = await cloud.database.from('sj_categories').upsert(cats);
+        if (r.error) throw new Error(friendly(r.error));
+      }
+      /* 分类删除也要真的落到云端：以前只 upsert，删掉的分类会在另一端
+         被拉回来，侧栏里「删了又出现」。 */
+      for (let i = 0; i < delCats.length; i += 100) {
+        const r = await cloud.database.from('sj_categories')
+          .delete().eq('owner_id', owner).in('id', delCats.slice(i, i + 100));
         if (r.error) throw new Error(friendly(r.error));
       }
       let pushed = 0;
@@ -641,29 +722,68 @@
         if (r.error) throw new Error(friendly(r.error));
         pushed += notes.slice(i, i + B).length;
       }
+      /* 彻底删掉的笔记，把云端行一并删掉。只 upsert 不 delete 的话那行会一直
+         躺在库里，另一台拉取时又把它拉回来 —— 「删了又活」。 */
+      let delDone = 0;
+      for (let i = 0; i < delIds.length; i += 100) {
+        const r = await cloud.database.from('sj_notes')
+          .delete().eq('owner_id', owner).in('id', delIds.slice(i, i + 100));
+        if (r.error) throw new Error(friendly(r.error));
+        delDone += delIds.slice(i, i + 100).length;
+      }
+      /* 回执：只 ack 本轮真的推上去的 rev。冲突跳过的不 ack，留在队列里
+         等手动同步处理，免得下次自动推送又把它静默盖掉。 */
+      const ackList = ackNotes.filter((x) => !skipIds.has(x.id));
+      try {
+        await fetch('/api/journal/ack', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ notes: ackList, cats: ackCats }),
+        });
+      } catch (_) { /* 回执失败只会多推一轮，不影响正确性 */ }
       /* 附件清理顺手做完：队列里是本地彻底删掉笔记时记下的云端路径，
          以前得让用户手动点「清理云端无用附件」。失败不影响本轮上传。 */
       let gcDone = 0;
       try { gcDone = await gcQueued(true); } catch (_) {}
       localStorage.setItem('sj_last_sync', String(Date.now()));
       const gcNote = gcDone ? `，顺手清掉 ${gcDone} 个云端附件` : '';
+      const delNote = delDone ? `、删除 ${delDone} 篇` : '';
+      const reNote = attReused ? `（另 ${attReused} 个已在云端）` : '';
+      if (silent) return true;
       if (attFail) {
         try { console.warn('[同步] 附件上传失败明细：', attErrs); } catch (_) {}
-        syncMsg(`已上传 ${cats.length} 个类别 + ${pushed} 篇笔记${gcNote}；${attFail} 个附件没传上去：${attErrs.slice(0, 2).join('；')}`);
+        syncMsg(`已上传 ${cats.length} 个类别 + ${pushed} 篇笔记${delNote}${gcNote}；${attFail} 个附件没传上去：${attErrs.slice(0, 2).join('；')}`);
       } else {
-        syncMsg(`已上传 ${cats.length} 个类别 + ${pushed} 篇笔记${attOk ? `、${attOk} 个附件` : ''}${gcNote}`, 'ok');
+        syncMsg(`已上传 ${cats.length} 个类别 + ${pushed} 篇笔记${delNote}${attOk ? `、${attOk} 个新附件${reNote}` : ''}${gcNote}`, 'ok');
       }
       toast(attFail ? `笔记已上传，${attFail} 个附件失败（原因见面板）` : '已上传到云端，手机端登录同一账号即可查看');
       // 结果留在面板里 2 秒（附件失败多给一点时间），然后自动收起
       scheduleClose(attFail ? 3500 : 2000);
+      return true;
     } catch (e) {
+      if (silent) { console.warn('[同步] 自动推送跳过：', e.message); return false; }
       syncMsg('上传失败：' + e.message);
       toast('上传失败：' + e.message);
       scheduleClose(3500);
+      return false;
     } finally {
-      const b = $('#syncPush'); if (b) { b.disabled = false; b.textContent = '上传本地笔记到云端'; }
-      renderPanel();
+      if (!silent) {
+        const b = $('#syncPush'); if (b) { b.disabled = false; b.textContent = '上传本地笔记到云端'; }
+        renderPanel();
+      }
     }
+  }
+
+  /* 编辑态点 ✅ 之后调这个：静默推这一篇，失败只留在发件箱等下次。
+     3 秒内同一篇的重复触发合并成一次，避免连续进出编辑连打网络。 */
+  const pushTimers = new Map();
+  function pushOne(id) {
+    if (!id || !session || !session.user) return;
+    const key = String(id);
+    if (pushTimers.has(key)) clearTimeout(pushTimers.get(key));
+    pushTimers.set(key, setTimeout(() => {
+      pushTimers.delete(key);
+      doPush({ silent: true, only: key }).catch(() => {});
+    }, 1200));
   }
 
   /* ---------------------------------------------------------- 同步冲突检测 */
@@ -746,12 +866,73 @@
     if (!auto && btn) { btn.disabled = true; btn.textContent = '拉取中…'; }
     try {
       const owner = session.user.id;
+
+      /* 1) 云端索引：只要 id / 时间戳 / 删除标记，原文一个字都不拉。
+            以前是 select('*') 整库下载再逐篇比 updatedAt —— 23 篇时无感，
+            上千篇时每次打开都要把整库过一遍网络。 */
+      const cloudIdx = [];
+      const PAGE = 1000;
+      for (let from = 0; from < 500000; from += PAGE) {
+        const r = await cloud.database.from('sj_notes')
+          .select('id,updated_at,deleted_at').eq('owner_id', owner)
+          .order('id').range(from, from + PAGE - 1);
+        if (r.error) throw new Error(friendly(r.error));
+        const rows = r.data || [];
+        for (const row of rows) cloudIdx.push(row);
+        if (rows.length < PAGE) break;
+      }
+
+      /* 2) 本地索引，两边比对出「云端和本机不一样的 id」。
+            比的是 id→updated_at 的映射，不是「某个时间点之后」的水位线：
+            水位线依赖时钟，两台电脑差一小时就会漏；映射比对完全不看时钟。 */
+      const idxRes = await fetch('/api/index');
+      if (!idxRes.ok) throw new Error('本机服务还是旧版本，请重启拾笺后再同步');
+      const localIdx = await idxRes.json();
+      const localMap = new Map((localIdx.notes || []).map((n) => [String(n.id), n]));
+      const pendingDel = new Set((localIdx.pendingDel || []).map(String));
+      const changed = [];
+      for (const row of cloudIdx) {
+        const id = String(row.id);
+        if (pendingDel.has(id)) continue;   /* 本地刚彻底删、还没推上去，别拉回来 */
+        const l = localMap.get(id);
+        const ts = row.updated_at ? Date.parse(row.updated_at) : 0;
+        const del = row.deleted_at ? 1 : 0;
+        if (!l) { changed.push(id); continue; }
+        /* ISO 只到毫秒，来回转换理论上相等；留 1ms 容差防来回抖动 */
+        if (Math.abs((Number(l.updatedAt) || 0) - ts) > 1) { changed.push(id); continue; }
+        if ((Number(l.deletedAt) ? 1 : 0) !== del) changed.push(id);
+      }
+
+      /* 3) 分类是个位数到几十条，整表取；没变化就不触发导入（导入会写备份文件） */
       const catsRes = await cloud.database.from('sj_categories').select('*').eq('owner_id', owner);
-      const notesRes = await cloud.database.from('sj_notes').select('*').eq('owner_id', owner);
       if (catsRes.error) throw new Error(friendly(catsRes.error));
-      if (notesRes.error) throw new Error(friendly(notesRes.error));
       const cats = (catsRes.data || []).map(rowToCat);
-      const notes = (notesRes.data || []).map(rowToNote);
+      const localCats = new Map((localIdx.categories || []).map((c) => [String(c.id), c]));
+      const catChanged = cats.some((c) => {
+        const l = localCats.get(String(c.id));
+        return !l || l.name !== c.name || (l.parentId || null) !== (c.parentId || null)
+          || (Number(l.order) || 0) !== (Number(c.order) || 0);
+      }) || (localIdx.categories || []).some((c) => !cats.some((x) => String(x.id) === String(c.id)));
+
+      if (!changed.length && !catChanged) {
+        localStorage.setItem('sj_last_sync', String(Date.now()));
+        if (auto) {
+          autoNote = '自动拉取完成：云端没有新改动';
+        } else {
+          syncMsg('云端没有新改动，本地已是最新', 'ok');
+          scheduleClose(2000);
+        }
+        return;
+      }
+
+      /* 4) 只把这些 id 的正文取回来，分批 100 —— URL 里塞太多 id 会超长 */
+      const notes = [];
+      for (let i = 0; i < changed.length; i += 100) {
+        const r = await cloud.database.from('sj_notes')
+          .select('*').eq('owner_id', owner).in('id', changed.slice(i, i + 100));
+        if (r.error) throw new Error(friendly(r.error));
+        (r.data || []).forEach((row) => notes.push(rowToNote(row)));
+      }
 
       /* 同步冲突预检：同一篇在「上次同步后两端都改过且内容不同」则不再静默覆盖，
          交给 window.SJConflict 让用户选择保留哪一侧。 */
@@ -859,9 +1040,12 @@
       return !!(el && el.isContentEditable);
     } catch (_) { return true; }
   }
-  async function runAutoPull() {
+  async function runAutoPull(force) {
     if (autoRunning || !autoOn() || !session || !session.user) return;
-    if (Date.now() - lastSyncAt() < AUTO_PULL_GAP) return;
+    /* force 只给「开机/刚登录」那一次用：上次拉取在 10 分钟内也照拉，
+       否则用户看到的就是「明明手机刚改过，打开电脑却没动静」。
+       切窗口回来仍受间隔限制，不会因为频繁切换而一直打网络。 */
+    if (!force && Date.now() - lastSyncAt() < AUTO_PULL_GAP) return;
     if (document.hidden || editingNow()) return;
     autoRunning = true;
     try { await doPull({ auto: true }); } catch (_) {}
@@ -878,10 +1062,18 @@
     try { session = normSession(await cloud.auth.getSession()); } catch (e) { session = null; }
     cloud.auth.onAuthStateChange((e) => {
       if (e === 'SIGNED_OUT') { session = null; localStorage.removeItem(LS_KEY); renderPanel(); return; }
-      if (session && session.user) setTimeout(runAutoPull, 3000);
+      if (session && session.user) setTimeout(() => runAutoPull(true), 3000);
     });
-    /* 给首屏渲染留时间，别一上来就整库重导入 */
-    if (session && session.user) setTimeout(runAutoPull, 8000);
+    /* 给首屏渲染留时间，别一上来就整库重导入。force=true：开机这次不受
+       10 分钟间隔限制，打开就是最新的。 */
+    if (session && session.user) setTimeout(() => runAutoPull(true), 2500);
+
+    /* 给 app.js 用：编辑态点 ✅ 保存完，静默把这一篇推上去。 */
+    window.SJSync = {
+      pushOne,
+      pushAll() { return doPush(); },
+      pull() { return doPull(); },
+    };
   }
   init();
 })();

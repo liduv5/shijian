@@ -5130,9 +5130,15 @@
     pane.focus();
     richRedo();
   });
-  $('#sjDoneBtn').addEventListener('click', () => {
+  $('#sjDoneBtn').addEventListener('click', async () => {
+    /* 切回阅读态要立刻响应，别等网络；本地落盘必须 await —— 不等的话
+       推上去的是上一次的正文（旧实现里 doPush 那次调用就没等，是个真 bug）。
+       落盘完成后再静默推这一篇：失败只留在发件箱，不打扰编辑。 */
+    const cur = currentNote();
+    const saveId = cur ? cur.id : null;
     setNoteMode(false);
-    void saveNow();
+    try { await saveNow(); } catch (_) { /* 本地存失败由 saveNow 自己提示 */ }
+    if (saveId && window.SJSync && window.SJSync.pushOne) window.SJSync.pushOne(saveId);
   });
 
   $('#historyBtn').addEventListener('click', openHistory);
@@ -5553,7 +5559,8 @@
   window.closeModal = closeModal;
   window.SJLocal = {
     refresh() { renderTree(); renderList(); },
-    saveNow() { if (typeof saveNow === 'function') saveNow(); },
+    /* 必须把 promise 返出去：同步层推云端之前要等它，否则推的是上一次的正文 */
+    saveNow() { return typeof saveNow === 'function' ? saveNow() : Promise.resolve(); },
     getState() { return state; },
     async importBackup(backup) {
       await api('/api/import', { method: 'POST', body: backup });

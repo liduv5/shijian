@@ -75,7 +75,10 @@ const APP_CSP = [
 ].join('; ');
 
 // ---------------------------------------------------------------- 数据层
-let db = { categories: [], notes: [] };
+/* journal 是「本机改了什么」的发件箱，跟笔记同住 db.json：
+   同一次 writeFileSync 落盘，才不会出现「数据变了日志没变」导致漏推。
+   形状 { seq, notes: {id:{op,rev,pushed,seen}}, cats: {...} }。 */
+let db = { categories: [], notes: [], journal: null };
 
 /* 最近一次数据体检的结果。只给前端做一次「刚合并了 N 篇重复笔记」的提示，
    不落盘、不参与同步 —— 提示完就该消失，不该变成库里的状态。 */
@@ -229,6 +232,148 @@ function healCategories() {
   return changed;
 }
 
+/* ---------------------------------------------------------------- 变更日志
+   上传只需要知道「本机改了什么」，这个集合只有本机写者掌握，云端不可能知道。
+   以前每次上传都整库 upsert，笔记一多就是全量重写。这里落一个发件箱：
+     · 每次写盘前对比 updatedAt（笔记）/ 名称父级顺序（分类），变了就 rev++
+     · push 只取 rev > pushed 的，传成功一批 ack 一批
+     · 条目在 ack 到位后删除，日志长度被笔记数封顶，不需要定期压缩
+   用整数 rev 而不是时间戳做游标：两台电脑时钟不同步，拿时间戳当水位必漏。
+
+   为什么挂在 persistNow 上而不是每个路由里手动打点：
+   写入点有十几个，靠人记着调 touch() 迟早漏一个，漏了就是「改了推不上去」。
+   对比式记账漏不掉，代价只是每次写盘多扫一遍数组。 */
+function emptyJournal() { return { seq: 0, notes: {}, cats: {} }; }
+
+function normalizeJournal(raw) {
+  const j = emptyJournal();
+  if (!raw || typeof raw !== 'object') return j;
+  j.seq = Number(raw.seq) || 0;
+  const pick = (src) => {
+    const out = {};
+    if (src && typeof src === 'object') {
+      for (const id of Object.keys(src)) {
+        const e = src[id];
+        if (!e || typeof e !== 'object') continue;
+        out[id] = {
+          op: e.op === 'del' ? 'del' : 'put',
+          rev: Number(e.rev) || 0,
+          pushed: Number(e.pushed) || 0,
+          seen: e.seen === undefined ? null : e.seen,
+        };
+        if (out[id].rev > j.seq) j.seq = out[id].rev;
+      }
+    }
+    return out;
+  };
+  j.notes = pick(raw.notes);
+  j.cats = pick(raw.cats);
+  return j;
+}
+
+/* 分类的变更签名：颜色没同步到云端（catToRow 不带 color），就不该因为调色
+   而 dirty；expanded 是折叠状态，属于本机显示偏好，同样排除。 */
+function catSig(c) {
+  return [c.name || '', c.parentId || '', Number(c.order) || 0].join('\u0001');
+}
+
+function syncJournal() {
+  if (!db.journal) db.journal = emptyJournal();
+  const j = db.journal;
+  const seenNotes = new Set();
+  for (const n of (db.notes || [])) {
+    if (!n || !n.id) continue;
+    seenNotes.add(n.id);
+    const sig = Number(n.updatedAt) || 0;
+    const e = j.notes[n.id];
+    if (!e) j.notes[n.id] = { op: 'put', rev: ++j.seq, pushed: 0, seen: sig };
+    else if (e.seen !== sig) { e.op = 'put'; e.rev = ++j.seq; e.seen = sig; }
+    else if (e.op !== 'put') { e.op = 'put'; e.rev = ++j.seq; }
+  }
+  /* 硬删除：条目还在、笔记没了，就是「本机彻底删了这篇」。
+     seen 置成 'gone' 做标记，避免每次写盘都重复 rev++。 */
+  for (const id of Object.keys(j.notes)) {
+    if (seenNotes.has(id)) continue;
+    const e = j.notes[id];
+    if (e.op === 'del' && e.seen === 'gone') continue;
+    e.op = 'del'; e.rev = ++j.seq; e.seen = 'gone';
+  }
+  const seenCats = new Set();
+  for (const c of (db.categories || [])) {
+    if (!c || !c.id) continue;
+    seenCats.add(c.id);
+    const sig = catSig(c);
+    const e = j.cats[c.id];
+    if (!e) j.cats[c.id] = { op: 'put', rev: ++j.seq, pushed: 0, seen: sig };
+    else if (e.seen !== sig) { e.op = 'put'; e.rev = ++j.seq; e.seen = sig; }
+    else if (e.op !== 'put') { e.op = 'put'; e.rev = ++j.seq; }
+  }
+  for (const id of Object.keys(j.cats)) {
+    if (seenCats.has(id)) continue;
+    const e = j.cats[id];
+    if (e.op === 'del' && e.seen === 'gone') continue;
+    e.op = 'del'; e.rev = ++j.seq; e.seen = 'gone';
+  }
+}
+
+/* 待上传的条目：rev 比 pushed 新。put 带完整对象，del 只带 id。 */
+function journalPending() {
+  const j = db.journal || emptyJournal();
+  const pend = (map, resolve) => {
+    const out = [];
+    for (const id of Object.keys(map)) {
+      const e = map[id];
+      if (e.rev <= e.pushed) continue;
+      if (e.op === 'del') { out.push({ id, op: 'del', rev: e.rev }); continue; }
+      const obj = resolve(id);
+      if (obj) out.push({ id, op: 'put', rev: e.rev, value: obj });
+    }
+    return out;
+  };
+  return {
+    seq: j.seq,
+    notes: pend(j.notes, findNote),
+    cats: pend(j.cats, findCategory),
+  };
+}
+
+/* 上传成功后回执：只 ack 到本次真的传上去的那个 rev，
+   期间又被改过的（rev 更大）留到下一轮。del 条目 ack 完即删除。 */
+function journalAck(notes, cats) {
+  const j = db.journal;
+  if (!j) return 0;
+  let n = 0;
+  const ack = (map, list) => {
+    for (const item of (Array.isArray(list) ? list : [])) {
+      const id = item && item.id;
+      if (!id || !map[id]) continue;
+      const e = map[id];
+      const rev = Number(item.rev) || 0;
+      if (rev && rev > e.rev) continue;
+      if (e.pushed < rev) { e.pushed = rev; n++; }
+      if (e.op === 'del' && e.pushed >= e.rev) delete map[id];
+    }
+  };
+  ack(j.notes, notes);
+  ack(j.cats, cats);
+  return n;
+}
+
+/* 从云端落地后，只把「这次真的写进本地的那些 id」ack 掉。
+   不能整个清空：本地可能还有没推上去的改动，一起 ack 就等于永久漏推。 */
+function journalAckIds(noteIds, catIds) {
+  const j = db.journal;
+  if (!j) return;
+  const one = (map, id) => {
+    const e = map[id];
+    if (!e) return;
+    if (e.op === 'del') delete map[id];
+    else e.pushed = e.rev;
+  };
+  for (const id of (noteIds || [])) one(j.notes, id);
+  for (const id of (catIds || [])) one(j.cats, id);
+}
+
 function loadDB() {
   try {
     const raw = fs.readFileSync(DB_PATH, 'utf8');
@@ -236,6 +381,7 @@ function loadDB() {
     db = {
       categories: Array.isArray(parsed.categories) ? parsed.categories : [],
       notes: Array.isArray(parsed.notes) ? parsed.notes : [],
+      journal: normalizeJournal(parsed.journal),
     };
     db.notes.forEach((n) => {
       if (!Array.isArray(n.tags)) n.tags = [];
@@ -265,6 +411,7 @@ function loadDB() {
       } catch (_) { /* 备份失败也不能拦住启动 */ }
     }
     db = seed();
+    db.journal = emptyJournal();
     persistNow();
   }
 }
@@ -362,6 +509,9 @@ function runMaintenance() {
 }
 
 function persistNow() {
+  /* 先记账再写盘：日志和数据在同一次写里落盘，中途断电也不会出现
+     「数据变了日志没变」——那种漏推是找不回来的。算错了也只是多推一轮。 */
+  try { syncJournal(); } catch (_) { /* 记账失败不能拦住保存 */ }
   const tmp = DB_PATH + '.tmp';
   fs.writeFileSync(tmp, JSON.stringify(db, null, 2));
   fs.renameSync(tmp, DB_PATH);
@@ -598,6 +748,53 @@ async function handleApi(req, res, pathname, query) {
       notes: live,
       meta: { version: 1, count: live.length, bootId: BOOT_ID, heal },
     });
+  }
+
+  /* GET /api/index —— 拉取方向做差分用的轻量索引。
+     只含 id / 时间戳 / 附件 id，不含正文：本机读文件，5000 篇也就几百 KB，
+     比每次都让前端 /api/export 整库序列化便宜两个数量级。
+     pendingDel 是「本地已彻底删除、但还没推上去」的 id，拉取时要跳过，
+     否则云端那份又会被拉回来，删了又活。 */
+  if (req.method === 'GET' && seg[0] === 'index') {
+    const j = db.journal || emptyJournal();
+    return sendJSON(res, 200, {
+      notes: db.notes.map((n) => ({
+        id: n.id,
+        updatedAt: Number(n.updatedAt) || 0,
+        deletedAt: Number(n.deletedAt) || 0,
+        attachments: (n.attachments || []).map((a) => ({
+          id: a.id, name: a.name, size: a.size, type: a.type,
+        })),
+      })),
+      categories: db.categories.map((c) => ({
+        id: c.id, name: c.name, parentId: c.parentId || null, order: Number(c.order) || 0,
+      })),
+      pendingDel: Object.keys(j.notes).filter((id) => {
+        const e = j.notes[id];
+        return e.op === 'del' && e.rev > e.pushed;
+      }),
+    });
+  }
+
+  /* GET /api/journal —— 本机发件箱里还没传上去的条目。
+     full=1 时带上完整对象，同步层就不用再拉一次整库导出。 */
+  if (req.method === 'GET' && seg[0] === 'journal' && !seg[1]) {
+    const p = journalPending();
+    if (query.get('full') === '1') return sendJSON(res, 200, p);
+    return sendJSON(res, 200, {
+      seq: p.seq,
+      notes: p.notes.map((x) => ({ id: x.id, op: x.op, rev: x.rev })),
+      cats: p.cats.map((x) => ({ id: x.id, op: x.op, rev: x.rev })),
+    });
+  }
+
+  /* POST /api/journal/ack —— 上传成功后回执。只 ack 到真的传上去的 rev，
+     期间又改过的会留下来等下一轮（同一篇连点两次 ✅ 不会吞掉第二次）。 */
+  if (req.method === 'POST' && seg[0] === 'journal' && seg[1] === 'ack') {
+    const body = await readBody(req);
+    const acked = journalAck(body.notes, body.cats);
+    scheduleSave();
+    return sendJSON(res, 200, { ok: true, acked });
   }
 
   /* 回收站：软删除的笔记仍在 db.json 里，deletedAt 是删除时刻。
@@ -931,7 +1128,10 @@ function serveFile(req, res, attId) {
 }
 
 function exportAll(res) {
-  const body = JSON.stringify({ exportedAt: new Date().toISOString(), ...db }, null, 2);
+  /* journal 是本机发件箱，不属于用户数据：备份文件里带上它会让导入端多出
+     一堆陌生字段，体积也翻倍。导出只给「看得见的内容」。 */
+  const { journal, ...rest } = db;
+  const body = JSON.stringify({ exportedAt: new Date().toISOString(), ...rest }, null, 2);
   const day = new Date().toISOString().slice(0, 10);
   /* 回退下载（没有 showSaveFilePicker 的浏览器）也要落到一个看得懂的文件名：
      filename* 按 RFC 5987 带中文，老浏览器读 filename 的 ASCII 版 */
@@ -1047,6 +1247,9 @@ async function importAll(req, res, query) {
   let updated = 0;
   let skipped = 0;
   let lostFiles = 0;
+  /* 这次真的写进本地的 id：只有它们能在收尾时 ack 掉。
+     本地没推上去的改动不能跟着一起 ack，否则等于永久漏推。 */
+  const touchedNotes = [];
 
   for (const n of notes) {
     if (!n || typeof n.id !== 'string' || !ID_RE.test(n.id)) continue;
@@ -1087,11 +1290,20 @@ async function importAll(req, res, query) {
       db.notes.push(Object.assign({ id: n.id }, fields));
       noteAdded++;
     }
+    touchedNotes.push(n.id);
   }
 
   /* 导入的备份里可能自带同父同名（旧版本留下的），落库后统一理一次。 */
   const catFixed = healCategories();
   persistNow();
+  /* 从云端落地（mode=lww）的内容，本地此刻就等于来源：把它们 ack 掉。
+     不 ack 的话下一轮上传会把它们当成「本机改动」再推回云端，来回打乒乓。
+     手动导入备份不走这条 —— 那是本机新内容，本来就该推上去。 */
+  if (lww) {
+    const touchedCats = cats.map((c) => alias.get(c.id) || c.id).filter(Boolean);
+    journalAckIds(touchedNotes, touchedCats);
+    persistNow();
+  }
   sendJSON(res, 200, { catAdded, noteAdded, updated, skipped, lostFiles, catFixed, backup: backupName });
 }
 
