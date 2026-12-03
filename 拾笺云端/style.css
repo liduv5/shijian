@@ -1078,9 +1078,11 @@ html[data-theme="dark"] .tb-select {
   font-size: var(--sj-rich-fs, 16px);
   line-height: max(var(--sj-rich-lh, 28px), 1.1em);
 }
-.rich-pane:empty::before {
+.rich-pane:empty::before,
+.rich-pane[data-empty] > p:first-child::before {
   content: "开始书写…";
   color: var(--text-3);
+  pointer-events: none;
 }
 
 /* ============================================================ Markdown 排版 */

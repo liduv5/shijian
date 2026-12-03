@@ -1552,7 +1552,8 @@
       starred: !!d.starred, tags: Array.isArray(d.tags) ? d.tags.slice() : [],
     });
     $('#titleInput').value = n.title || '';
-    $('#richPane').innerHTML = noteHtml(n);
+    $('#richPane').innerHTML = richHtml(n);
+    syncEmptyHint();
     applyFormat();
     renderNoteTags(); renderList(); wordCount();
     markDirty();
@@ -1771,9 +1772,10 @@
     $('#titleInput').value = note.title || '';
     $('#starBtn').classList.toggle('on', !!note.starred);
 
-    $('#richPane').innerHTML = noteHtml(note);
+    $('#richPane').innerHTML = richHtml(note);
     decorate($('#richPane'));
     $('#richPane').classList.remove('hidden');
+    syncEmptyHint();
     richHistReset($('#richPane').innerHTML);
 
     $('#metaInfo').innerHTML = metaInfoHTML(note);
@@ -1917,6 +1919,86 @@
        ② 列表里混进来的段落 —— <ol><li>…</li><p><br></p><li>…</li></ol>
           不是合法结构，列表项之间会多出一大段空档，点进去光标停在空段落里，
           上下两项的编号也会错乱。空的直接删，有内容的挪到列表后面。 */
+  /* 编辑器顶层只认 <p> 一种段落形态。
+     文字在 contenteditable 里可能是三种样子：裸文本（就是匿名块）、<p>、<div>（粘贴来的）。
+     CSS 的段距只认元素节点 —— 裸文本和 div 都拿不到 margin，
+     于是「第一行紧贴第二行、后面几行才有段距」（用户 2026-12-03 反复反馈的现象）。
+     fixTopLevel 把顶层不属于 <p> 的段落形态统一成 <p>：
+       ① 连续的裸文本 / 行内节点收进一个 <p>（节点是搬运不是重建，光标不会丢）
+       ② 只装行内内容的顶层 <div> 换成 <p>（装图片/表格/pre 的容器不动）
+     返回改了几处，0 表示本来就对，调用方可以据此跳过光标处理。 */
+  const RICH_BLOCKS = /^(P|DIV|H[1-6]|UL|OL|LI|PRE|BLOCKQUOTE|TABLE|HR|SECTION|ARTICLE|ASIDE|HEADER|FOOTER|MAIN|DL|DT|DD|FORM|FIELDSET|FIGURE|FIGCAPTION|ADDRESS|DETAILS|SUMMARY|VIDEO|IFRAME|CANVAS)$/;
+  function fixTopLevel(root) {
+    if (!root) return 0;
+    let changed = 0;
+    let run = [];
+    /* anchor 由调用方传入：遇到块级节点就拿该节点当锚点（它还在 root 里、没被搬走），
+       走到末尾传 null 等于追加。
+       不能写成 run[run.length - 1].nextSibling —— appendChild 已经把节点搬进 <p>，
+       那时 nextSibling 是 null，整段会被挪到正文末尾（2026-12-03 实测：首行跳到文末）。 */
+    const flushRun = (anchor) => {
+      if (!run.length) return;
+      if (run.some((n) => n.nodeType === 3 && n.textContent.replace(/[\s\u00a0\u200b]+/g, ''))) {
+        const p = document.createElement('p');
+        run.forEach((n) => p.appendChild(n));
+        root.insertBefore(p, anchor || null);
+        changed++;
+      }
+      run = [];
+    };
+    Array.from(root.childNodes).forEach((node) => {
+      if (node.nodeType === 3 || (node.nodeType === 1 && !RICH_BLOCKS.test(node.tagName))) run.push(node);
+      else flushRun(node);
+    });
+    flushRun(null);
+    Array.from(root.children).forEach((el) => {
+      if (el.tagName !== 'DIV') return;
+      if (el.querySelector('p,div,ul,ol,li,pre,blockquote,table,hr,h1,h2,h3,h4,h5,h6,figure,section,img,iframe,video')) return;
+      const p = document.createElement('p');
+      while (el.firstChild) p.appendChild(el.firstChild);
+      Array.from(el.attributes).forEach((a) => {
+        try { p.setAttribute(a.name, a.value); } catch (_) { /* 非法属性名，丢掉 */ }
+      });
+      el.replaceWith(p);
+      changed++;
+    });
+    return changed;
+  }
+
+  /* 输入过程中也要守住顶层结构：新建笔记从空开始、全选删除、外部粘贴，
+     都会重新制造裸文本或 div。节点是搬运不是重建，选区一般会跟着走；
+     万一被浏览器清掉，用原节点 + 原偏移量重建一次。 */
+  function ensureRichTopLevel() {
+    const rp = $('#richPane');
+    if (!rp || !rp.childNodes.length) return;
+    const sel = window.getSelection();
+    const anchor = sel && sel.rangeCount ? sel.anchorNode : null;
+    const offset = sel && sel.rangeCount ? sel.anchorOffset : 0;
+    if (!fixTopLevel(rp)) return;
+    if (!anchor || !rp.contains(anchor)) return;
+    const s = window.getSelection();
+    if (s.rangeCount && rp.contains(s.anchorNode)) return;
+    try {
+      const r = document.createRange();
+      const max = anchor.nodeType === 3 ? anchor.textContent.length : anchor.childNodes.length;
+      r.setStart(anchor, Math.min(offset, max));
+      r.collapse(true);
+      s.removeAllRanges();
+      s.addRange(r);
+    } catch (_) { /* 选区恢复失败也不影响正文正确性 */ }
+  }
+
+  /* 占位符跟着结构走：正文成为 <p><br></p> 后 :empty 不再成立，
+     改用 data-empty 标记（内容一变就刷新）。 */
+  function syncEmptyHint() {
+    const rp = $('#richPane');
+    if (!rp) return;
+    const empty = !rp.textContent.replace(/[\s\u00a0\u200b]+/g, '')
+      && !rp.querySelector('img,video,iframe,table,pre,hr');
+    if (empty) rp.setAttribute('data-empty', '');
+    else rp.removeAttribute('data-empty');
+  }
+
   function normalizeRich(html) {
     if (!html) return '';
     const box = document.createElement('div');
@@ -1937,37 +2019,22 @@
         anchor = ch;
       });
     });
-    /* ③ 顶层裸文本 —— 历史笔记第一行可能直接以文字开头（没 <p> 包），
-       浏览器把它当匿名块渲染，不吃 .markdown-body p 的 margin，
-       于是前两行和后面的 <p> 段看起来行距不一致。
-       把连续的顶层行内节点（裸文本 + span/strong 之类）一起收进 <p>，
-       块级节点照旧断开；只含空白的文本不动，避免凭空造空段。 */
-    const BLOCKS = /^(P|DIV|H[1-6]|UL|OL|LI|PRE|BLOCKQUOTE|TABLE|HR|SECTION|ARTICLE|ASIDE|HEADER|FOOTER|MAIN|DL|DT|DD|FORM|FIELDSET|FIGURE|FIGCAPTION|ADDRESS|DETAILS|SUMMARY|VIDEO|IFRAME|CANVAS)$/;
-    let run = [];
-    /* anchor 由调用方传入：遇到块级节点就拿该节点当锚点（它还在 box 里、没被搬走），
-       走到末尾传 null 等于追加。
-       不能写成 run[run.length - 1].nextSibling —— appendChild 已经把节点搬进 <p>，
-       那时 nextSibling 是 null，整段会被挪到正文末尾（2026-12-03 实测：首行跳到文末）。 */
-    const flushRun = (anchor) => {
-      if (!run.length) return;
-      if (run.some((n) => n.nodeType === 3 && n.textContent.replace(/[\s\u00a0\u200b]+/g, ''))) {
-        const p = document.createElement('p');
-        run.forEach((n) => p.appendChild(n));
-        box.insertBefore(p, anchor || null);
-      }
-      run = [];
-    };
-    Array.from(box.childNodes).forEach((node) => {
-      if (node.nodeType === 3 || (node.nodeType === 1 && !BLOCKS.test(node.tagName))) run.push(node);
-      else flushRun(node);
-    });
-    flushRun(null);
+    /* ③ 顶层结构统一 —— 见 fixTopLevel()。
+       历史笔记第一行可能直接以文字开头（没 <p> 包），浏览器把它当匿名块渲染，
+       不吃 .markdown-body p 的 margin；粘贴来的顶层 <div> 同理。 */
+    fixTopLevel(box);
     return box.innerHTML;
   }
 
   function noteHtml(note) {
     if (!note) return '';
     return normalizeRich(DOMPurify.sanitize(note.content ? String(note.content) : ''));
+  }
+
+  /* 编辑面用这个：空笔记给一个空段落，让第一行从 <p> 里开始。
+     给空串的话第一行必然是裸文本，吃不到段落 margin —— 段距不一致的源头。 */
+  function richHtml(note) {
+    return noteHtml(note) || '<p><br></p>';
   }
 
   /* 保存：编辑期间只标脏、不写盘；离开编辑页时统一落盘。
@@ -2036,6 +2103,9 @@
 
   /* 正文输入：内容写回笔记。存储层只有富文本一种格式。 */
   function onRichInput() {
+    /* 先守结构再取 HTML，否则裸文本会被原样写进存储，下次载入又得补一遍。 */
+    ensureRichTopLevel();
+    syncEmptyHint();
     const note = currentNote();
     if (!note) return;
     const html = $('#richPane').innerHTML;
