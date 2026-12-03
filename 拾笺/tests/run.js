@@ -217,6 +217,13 @@ ok('noteHtml 先净化再过体检', /return normalizeRich\(DOMPurify\.sanitize\
 ok('抹掉内联 caret-color（手机端上色留下的透明光标）',
   /function normalizeRich[\s\S]{0,700}caret-color/.test(js));
 ok('列表里混进来的段落会被清理', /querySelectorAll\('ol, ul'\)/.test(js));
+/* 历史笔记第一行直接以文字开头时是匿名块，不吃 p 的 margin。
+   载入时把顶层连续裸文本/行内节点收进 <p>，和后面的段落用同一套段距。 */
+ok('顶层裸文本会被包成 <p>（首两行与后续段落行距一致）',
+  /function normalizeRich[\s\S]{0,2600}顶层裸文本/.test(js)
+  && /node\.nodeType === 3 \|\| \(node\.nodeType === 1 && !BLOCKS\.test\(node\.tagName\)\)/.test(js)
+  && /run\.forEach\(\(n\) => p\.appendChild\(n\)\)/.test(js)
+  && /box\.insertBefore\(p, run\[run\.length - 1\]\.nextSibling\)/.test(js));
 
 /* ---------- 5. 两种形态的 CSS ---------- */
 console.log('\n两种形态的样式');

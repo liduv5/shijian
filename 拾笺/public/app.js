@@ -1937,6 +1937,27 @@
         anchor = ch;
       });
     });
+    /* ③ 顶层裸文本 —— 历史笔记第一行可能直接以文字开头（没 <p> 包），
+       浏览器把它当匿名块渲染，不吃 .markdown-body p 的 margin，
+       于是前两行和后面的 <p> 段看起来行距不一致。
+       把连续的顶层行内节点（裸文本 + span/strong 之类）一起收进 <p>，
+       块级节点照旧断开；只含空白的文本不动，避免凭空造空段。 */
+    const BLOCKS = /^(P|DIV|H[1-6]|UL|OL|LI|PRE|BLOCKQUOTE|TABLE|HR|SECTION|ARTICLE|ASIDE|HEADER|FOOTER|MAIN|DL|DT|DD|FORM|FIELDSET|FIGURE|FIGCAPTION|ADDRESS|DETAILS|SUMMARY|VIDEO|IFRAME|CANVAS)$/;
+    let run = [];
+    const flushRun = () => {
+      if (!run.length) return;
+      if (run.some((n) => n.nodeType === 3 && n.textContent.replace(/[\s\u00a0\u200b]+/g, ''))) {
+        const p = document.createElement('p');
+        run.forEach((n) => p.appendChild(n));
+        box.insertBefore(p, run[run.length - 1].nextSibling);
+      }
+      run = [];
+    };
+    Array.from(box.childNodes).forEach((node) => {
+      if (node.nodeType === 3 || (node.nodeType === 1 && !BLOCKS.test(node.tagName))) run.push(node);
+      else flushRun();
+    });
+    flushRun();
     return box.innerHTML;
   }
 

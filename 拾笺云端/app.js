@@ -1682,6 +1682,27 @@
         anchor = ch;
       });
     });
+    /* ③ 顶层裸文本 —— 历史笔记第一行可能直接以文字开头（没 <p> 包），
+       浏览器把它当匿名块渲染，不吃 .markdown-body p 的 margin，
+       于是前两行和后面的 <p> 段看起来行距不一致。
+       把连续的顶层行内节点（裸文本 + span/strong 之类）一起收进 <p>，
+       块级节点照旧断开；只含空白的文本不动，避免凭空造空段。 */
+    const BLOCKS = /^(P|DIV|H[1-6]|UL|OL|LI|PRE|BLOCKQUOTE|TABLE|HR|SECTION|ARTICLE|ASIDE|HEADER|FOOTER|MAIN|DL|DT|DD|FORM|FIELDSET|FIGURE|FIGCAPTION|ADDRESS|DETAILS|SUMMARY|VIDEO|IFRAME|CANVAS)$/;
+    let run = [];
+    const flushRun = () => {
+      if (!run.length) return;
+      if (run.some((n) => n.nodeType === 3 && n.textContent.replace(/[\s\u00a0\u200b]+/g, ''))) {
+        const p = document.createElement('p');
+        run.forEach((n) => p.appendChild(n));
+        box.insertBefore(p, run[run.length - 1].nextSibling);
+      }
+      run = [];
+    };
+    Array.from(box.childNodes).forEach((node) => {
+      if (node.nodeType === 3 || (node.nodeType === 1 && !BLOCKS.test(node.tagName))) run.push(node);
+      else flushRun();
+    });
+    flushRun();
     return box.innerHTML;
   }
 
@@ -2903,7 +2924,7 @@
 
   /* 发布版本标记：与 index.html 的 SWV 等六处同步，供维护核对，
      不参与界面，也不影响运行。 */
-  const APP_BUILD = '2026-12-03-003';
+  const APP_BUILD = '2026-12-03-004';
   /* 暴露给 index.html 的内联版本守卫：HTML 每次都是新的、脚本可能还是缓存里的旧版，
      内联脚本拿这个值一比就知道要不要弹「发现新版本」，不用等用户去点某个功能。 */
   window.__SJ_APP_BUILD__ = APP_BUILD;
