@@ -1989,17 +1989,19 @@
     setSaveState('dirty', '未保存 · 离开时保存');
   }
 
+  /* 返回本次真正落库的笔记 id（草稿落库后是真实 id，不是 __sj_draft__）。
+     ✅ 要用这个返回值静默推；用保存前抓的 id 会把新建笔记推个空。 */
   async function saveNow() {
     /* -70：空白新建草稿：全空就同步丢弃（一个请求都不发），有内容才落库。
        已有笔记的「输入只标脏、离开时 PATCH」链路保持原样。 */
     if (draftNote && state.selNote === DRAFT_ID) {
-      if (isBlankNote(draftNote)) { discardDraft(); return; }
+      if (isBlankNote(draftNote)) { discardDraft(); return null; }
       setSaveState('saving');
-      await settleDraft(false);
-      return;
+      return await settleDraft(false);
     }
     const note = currentNote();
-    if (!note || !state.dirty) return;
+    if (!note) return null;
+    if (!state.dirty) return note.id;
     const savingId = note.id;
     setDirty(false);
     setSaveState('saving');
@@ -2019,10 +2021,12 @@
       }
       clearEditDraft(savingId);
       renderList();
+      return note.id;
     } catch (e) {
       setDirty(true);
       setSaveState('error', '保存失败，请重试');
       toast(e.message);
+      return null;
     }
   }
 
@@ -5155,11 +5159,12 @@
     /* 切回阅读态要立刻响应，别等网络；本地落盘必须 await —— 不等的话
        推上去的是上一次的正文（旧实现里 doPush 那次调用就没等，是个真 bug）。
        落盘完成后再静默推这一篇：失败只留在发件箱，不打扰编辑。 */
-    const cur = currentNote();
-    const saveId = cur ? cur.id : null;
     setNoteMode(false);
-    try { await saveNow(); } catch (_) { /* 本地存失败由 saveNow 自己提示 */ }
-    if (saveId && window.SJSync && window.SJSync.pushOne) window.SJSync.pushOne(saveId);
+    /* 推的一定是 saveNow 落库后的真实 id：新建草稿保存前还是 __sj_draft__，
+       拿旧 id 去 pushOne 会被 doPush 的 only 过滤掉，一篇都推不上去。 */
+    let savedId = null;
+    try { savedId = await saveNow(); } catch (_) { /* 本地存失败由 saveNow 自己提示 */ }
+    if (savedId && window.SJSync && window.SJSync.pushOne) window.SJSync.pushOne(savedId);
   });
 
   $('#historyBtn').addEventListener('click', openHistory);

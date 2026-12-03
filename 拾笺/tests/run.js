@@ -1143,8 +1143,16 @@ ok('彻底删除会把云端行也删掉（否则另一端会把它拉回来复�
 ok('附件命中缓存不再算「新上传」',
   /if \(known\) attReused\+\+; else attOk\+\+;/.test(syncJs));
 ok('编辑态 ✅：先等本地落盘，再静默推这一篇',
-  /await saveNow\(\);[\s\S]{0,220}window\.SJSync\.pushOne\(saveId\)/.test(js)
+  /savedId = await saveNow\(\);[\s\S]{0,220}window\.SJSync\.pushOne\(savedId\)/.test(js)
   && /saveNow\(\) \{ return typeof saveNow === 'function' \? saveNow\(\) : Promise\.resolve\(\); \}/.test(js));
+/* 新建草稿保存前 id 是 __sj_draft__，落库后才有真实 id。
+   保存前抓 id 会让 pushOne 的 only 过滤掉整篇，别的设备永远看不到。 */
+ok('saveNow 返回真实落库 id，✅ 用返回值推（新建笔记不漏推）',
+  /return await settleDraft\(false\);/.test(js)
+  && /if \(!note\) return null;[\s\S]{0,80}if \(!state\.dirty\) return note\.id;/.test(js)
+  && /renderList\(\);[\s\S]{0,60}return note\.id;/.test(js)
+  && /catch \(e\) \{[\s\S]{0,200}return null;[\s\S]{0,20}\}\s*\}/.test(js)
+  && !/const saveId = cur \? cur\.id : null;/.test(js));
 ok('自动推送不弹冲突窗，云端更新过的那篇跳过留给手动同步',
   /if \(ct > \(localTs\.get\(id\) \|\| 0\) \+ 1000\) skipIds\.add\(id\);/.test(syncJs)
   && /if \(silent\) \{[\s\S]{0,400}skipIds\.add\(id\)/.test(syncJs));
