@@ -15,7 +15,7 @@ const crypto = require('crypto');
 
 const CLOUD = path.join(__dirname, '..');
 const DESKTOP = path.join(CLOUD, '..', '拾笺');
-const BUILD = '2026-12-03-008';
+const BUILD = '2026-12-03-009';
 const SC = 'X4WPKTHLIN';
 const SHARED = ['export.js', 'sjplus.js', 'sjplus.css', 'backlinks.js', 'conflict.js', 'diffview.js', 'fts.js',
   /* 2026-11-26：富文本⇄Markdown 的内核也收成两端一份，
@@ -834,6 +834,10 @@ ok('输入过程中也守顶层结构（新建第一行 / 粘贴 / 全选删除�
   && /function syncEmptyHint\(\)/.test(appSrc));
 ok('空正文占位符改用 data-empty（<p><br></p> 不再命中 :empty）',
   /\.rich-pane\[data-empty\] > p:first-child::before/.test(styleSrc));
+/* 同桌面端：段距 0，否则每行之间会多出 1em 空隙，手机上更明显。 */
+ok('正文段距为 0，行距只由 --sj-rich-lh 决定',
+  /\.markdown-body p \{ margin: 0; \}/.test(styleSrc)
+  && !/\.markdown-body p \{[^}]*0 1em/.test(styleSrc));
 
 ok('代码框选中色独立于正文 --sel，浅/深主题都看得清',
   /\.markdown-body pre::selection,\s*\.markdown-body pre \*::selection \{[\s\S]{0,140}background: rgba\(120, 170, 255, \.42\);[\s\S]{0,60}color: #fff;/.test(styleSrc)

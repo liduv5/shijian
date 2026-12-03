@@ -1545,7 +1545,12 @@ html[data-theme="dark"] .tb-select {
 .markdown-body h5 { font-size: .92em; color: var(--text-3); }
 .markdown-body h6 { font-size: .9em; color: var(--text-3); font-weight: 500; }
 
-.markdown-body p { margin: 0 0 1em; }
+/* 段距为 0：正文是「一行一行」读的，行与行之间只该有行距（--sj-rich-lh），
+   这里再叠 1em 会让相邻两行变成 28px 行高 + 16px 段距 ≈ 44px 的空隙，
+   看起来像排坏了（2026-12-03 用户实测截图）。
+   结构上顶层仍是 <p>（编辑器只允许 p 一种段落形态），但视觉上等同裸文本换行；
+   标题、列表、代码块、引用的外距各自保留，层次不受影响。 */
+.markdown-body p { margin: 0; }
 
 .markdown-body a {
   color: var(--accent);

@@ -245,6 +245,11 @@ ok('输入过程中也守顶层结构（新建第一行 / 粘贴 / 全选删除�
   && /function syncEmptyHint\(\)/.test(js));
 ok('空正文占位符改用 data-empty（<p><br></p> 不再命中 :empty）',
   /\.rich-pane\[data-empty\] > p:first-child::before/.test(css));
+/* 段距 0：顶层虽然统一成 <p>，但视觉上必须等同裸文本换行。
+   叠 1em 段距会让相邻两行出现 28px 行高 + 16px 空隙 ≈ 44px（2026-12-03 实测）。 */
+ok('正文段距为 0，行距只由 --sj-rich-lh 决定',
+  /\.markdown-body p \{ margin: 0; \}/.test(css)
+  && !/\.markdown-body p \{[^}]*0 1em/.test(css));
 
 /* 代码框底是深色，正文那套 --sel 叠上去看不出选中。 */
 console.log('\n代码框选中高亮');
