@@ -7,7 +7,6 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const zlib = require('zlib');
 
 const ROOT = path.join(__dirname, '..', 'public');
 const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
@@ -362,7 +361,7 @@ ok('常驻工具条样式在（横排、可换行、有最小高度）',
 /* ---------- 7b. 收藏星标：金色 ---------- */
 console.log('\n收藏星标用金色');
 ok('两个主题都定义了 --star-gold',
-  /--star-gold: #b98a3e;/.test(css) && /--star-gold: #d8b26a;/.test(css));
+  /--star-gold: #c8892a;/.test(css) && /--star-gold: #d8a44a;/.test(css));
 ok('收藏按钮 on 态用金色（填充 + 描边）',
   /#starBtn\.on \{ color: var\(--star-gold\); \}/.test(css)
   && /#starBtn\.on svg \{ fill: var\(--star-gold\); stroke: var\(--star-gold\); \}/.test(css));
@@ -461,12 +460,7 @@ ok('下拉宽度自己量（不依赖 field-sizing）',
   && /fitSel\(tbLhSel\)/.test(js));
 
 console.log('\n导出、标题与平台提示（2026-11-22）');
-/* 系统标题栏（2026-12-04）：用户要求去掉那行图标与「留白」二字。
-   图标来自 PWA 缓存，已经改透明；文字由 manifest name + 网页 title 拼成，
-   两处都要空 —— title 置空立即生效，name 用零宽字符（空串过不了 PWA 安装校验），
-   重装后才生效。普通浏览器里 <title> 空标签不会显示任何东西。 */
-ok('系统标题栏：网页 title 置空，不再给系统标题栏贡献文字',
-  /<title><\/title>/.test(html) && !/<title>留白<\/title>/.test(html));
+ok('窗口标题就是「拾笺」', /<title>拾笺<\/title>/.test(html));
 /* 图片在 Word 里丢掉的两个原因：data: 图 fetch 不出来、<div> 里单独一张图
    走了 paragraphFrom（只吐一行「［图片］」文字）。 */
 ok('导出 Word：data: 图片自己解 base64，不走 fetch',
@@ -476,7 +470,7 @@ ok('导出 Word：<div> 里单独一张图也插进正文',
   /const imgs = Array\.from\(child\.querySelectorAll\('img'\)\);[\s\S]{0,220}imgs\.forEach\(\(img\) => out\.push\(imageParagraph\(img\)\)\)/.test(exportJs));
 ok('导出备份先问保存位置，没有 showSaveFilePicker 才回退下载',
   /function pickSaveHandle\(/.test(exportJs) && /showSaveFilePicker/.test(exportJs)
-  && /pickSaveHandle\(name, \{ types: \[\{ description: '留白备份'/.test(js)
+  && /pickSaveHandle\(name, \{ types: \[\{ description: '拾笺备份'/.test(js)
   && /if \(!handle\) \{ window\.location\.href = '\/api\/export'; return; \}/.test(js));
 ok('加密备份也走同一套「先问位置」', /NoteExport\.saveBlob\(blob, name/.test(e2eeJs));
 ok('快捷键提示按平台显示（非 Mac 写 Ctrl K）',
@@ -642,7 +636,8 @@ ok('缩进改完主动走一遍 onRichInput，否则不标脏、自动保存不�
 
 console.log('首次启动的欢迎笔记（2026-11-25）');
 const serverSrc = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
-const welcomeSrc = (serverSrc.match(/const welcome = `([\s\S]*?)`;\n/) || [])[1] || '';
+/* Windows checkout 是 CRLF，`;` 和 `\n` 之间会多一个 `\r`，用 \r?\n 兼容两端。 */
+const welcomeSrc = (serverSrc.match(/const welcome = `([\s\S]*?)`;\r?\n/) || [])[1] || '';
 ok('欢迎笔记还在种子里，且没被拆成多段', welcomeSrc.length > 400);
 ok('不再写「三个区域 / 底部工具条」那套老布局',
   !/三个区域/.test(welcomeSrc) && !/底部工具条/.test(welcomeSrc));
@@ -651,7 +646,7 @@ ok('改成现在的两栏：左边导航 + 右边正文',
 ok('带上侧栏收起 / 展开导航', /收起侧栏/.test(welcomeSrc) && /展开导航/.test(welcomeSrc));
 ok('带上标题级别下拉与行内代码 Ctrl+E',
   /H1~H5/.test(welcomeSrc) && /Ctrl\+E/.test(welcomeSrc));
-ok('带上同步到云端与手机端', /同步到云端/.test(welcomeSrc) && /留白云端/.test(welcomeSrc));
+ok('带上同步到云端与手机端', /同步到云端/.test(welcomeSrc) && /拾笺云端/.test(welcomeSrc));
 
 console.log('两端共享内核（2026-11-26）');
 /* 真源在桌面 public/，同步脚本推到云端；这里用 md5 卡住漂移。
@@ -889,7 +884,6 @@ ok('app.js 里不再留自己的转义表与排序比较函数',
   !/'&': '&amp;'/.test(js) && !/return list\.slice\(\)\.sort\(/.test(js)
   && /function escapeHtml\(s\) \{\s*return SJNotesCore\.escapeHtml\(s\);/.test(js)
   && /return SJNotesCore\.sortNotes\(list, mode, new Set\(pinnedIds\(\)\)\)/.test(js));
-
 /* 目录树的折叠箭头不能只看子分类（2026-12-04 真机反馈「唐诗宋词展开后无法收回」）。
    分类里只放笔记、没有子分类时，leaf 判据若只看 kids.length 就不给箭头；
    而点一次分类行会 openOnly(id, true) 把 expanded 置真、笔记铺开 ——
@@ -1513,52 +1507,6 @@ ok('数据目录可被 SHIJIAN_DATA_DIR 覆盖',
     stopPs1.indexOf('api/shutdown') < stopPs1.indexOf('Stop-Process -Id'));
 })();
 
-/* 解 RGBA PNG 的 alpha 平面（只支持 color type 6、非隔行）。
-   为什么不用现成库：仓库零依赖，自己 inflate + 还原 filter 只要二十行。
-   为什么必须数像素：2026-12-04 图标从「整块玻璃砖」改成「只有一支笔」，
-   文件名、尺寸、color type 全都没变 —— 只有四边中点一直是透明、着墨面积掉到 8% 左右
-   才能证明砖真的没了。光看格式，砖和图能长得一模一样。 */
-function pngAlpha(buf) {
-  const w = buf.readUInt32BE(16), h = buf.readUInt32BE(20);
-  const bpp = 4, stride = w * bpp;
-  let off = 8;
-  const idat = [];
-  while (off < buf.length) {
-    const len = buf.readUInt32BE(off);
-    const type = buf.toString('ascii', off + 4, off + 8);
-    if (type === 'IDAT') idat.push(buf.subarray(off + 8, off + 8 + len));
-    if (type === 'IEND') break;
-    off += 12 + len;
-  }
-  const raw = zlib.inflateSync(Buffer.concat(idat));
-  const plane = Buffer.alloc(w * h);
-  let prev = Buffer.alloc(stride);
-  for (let y = 0; y < h; y++) {
-    const ft = raw[y * (stride + 1)];
-    const cur = Buffer.from(raw.subarray(y * (stride + 1) + 1, y * (stride + 1) + 1 + stride));
-    for (let x = 0; x < stride; x++) {
-      const a = x >= bpp ? cur[x - bpp] : 0;
-      const b = prev[x];
-      const c = x >= bpp ? prev[x - bpp] : 0;
-      if (ft === 1) cur[x] = (cur[x] + a) & 255;
-      else if (ft === 2) cur[x] = (cur[x] + b) & 255;
-      else if (ft === 3) cur[x] = (cur[x] + ((a + b) >> 1)) & 255;
-      else if (ft === 4) {
-        const p = a + b - c;
-        const pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c);
-        cur[x] = (cur[x] + (pa <= pb && pa <= pc ? a : pb <= pc ? b : c)) & 255;
-      }
-    }
-    for (let x = 0; x < w; x++) plane[y * w + x] = cur[x * bpp + 3];
-    prev = cur;
-  }
-  return {
-    w, h,
-    at: (x, y) => plane[y * w + x],
-    ink: () => { let n = 0; for (let i = 0; i < plane.length; i++) if (plane[i] > 8) n++; return n / (w * h); },
-  };
-}
-
 /* 图标：maskable 必须用满版不透明的那一套 ----------------
    曾经 manifest 把透明的 icon-192/512 同时声明成 any 和 maskable，
    Android 会先按 maskable 裁形再补底，透明图容易被裁出白边或糊掉。
@@ -1567,9 +1515,6 @@ function pngAlpha(buf) {
   const pub = path.join(__dirname, '..', 'public');
   let mf = null;
   try { mf = JSON.parse(fs.readFileSync(path.join(pub, 'manifest.webmanifest'), 'utf8')); } catch (_) {}
-  ok('manifest：应用名是零宽字符，系统标题栏不显示文字',
-    mf && mf.name === '\u200b' && mf.short_name === '\u200b');
-
   ok('manifest：能解析且声明了 any / maskable 两组图标',
     !!mf && Array.isArray(mf.icons) && mf.icons.length >= 4 &&
     mf.icons.some((i) => i.purpose === 'any') && mf.icons.some((i) => i.purpose === 'maskable'));
@@ -1581,142 +1526,11 @@ function pngAlpha(buf) {
     !mask.some((s) => any.includes(s)) &&
     [...any, ...mask].every((s) => fs.existsSync(path.join(pub, s.replace(/^\//, '')))));
 
-  /* 2026-12-04「留白」换标后，唯一真源从 brand.svg 改成 icon-512.png：
-     新图标是磨砂玻璃位图，SVG 复刻不出玻璃质感。母版必须在库里，
-     否则 512/192/180/64/32/16 这一整套再没人能重新生成。 */
-  /* 2026-12-04 图标改纯笔触后，母版搬到了 scripts/brush-source.png：
-     母版（玻璃砖原图）只用来提取笔触的形状与浓淡，不能再放 public ——
-     它和成品 icon-512.png 同路径时，第一次重跑就把母版覆盖成笔触图，
-     第二次再跑会从笔触里提取笔触，alpha 反解全顶到 1，笔尾渐隐直接丢失
-     （实测那版 mark.png 从 9380B 缩到 5514B，笔触粗了一圈）。 */
-  ok('图标：母版 brush-source.png 在库（笔触形状的唯一真源，不进 public）',
-    fs.existsSync(path.join(__dirname, '..', '..', 'scripts', 'brush-source.png')) &&
-    !fs.existsSync(path.join(pub, 'icons', 'brand.svg')) &&
-    (() => {
-      const b = fs.readFileSync(path.join(__dirname, '..', '..', 'scripts', 'brush-source.png'));
-      return b.toString('ascii', 1, 4) === 'PNG' && b.readUInt32BE(16) === 512 && b[25] === 6;
-    })());
-
-  ok('图标：公开的 icon-512.png 是笔触成品，不是母版玻璃砖',
-    fs.existsSync(path.join(pub, 'icons', 'icon-512.png')) &&
-    (() => {
-      const b = fs.readFileSync(path.join(pub, 'icons', 'icon-512.png'));
-      return b.toString('ascii', 1, 4) === 'PNG' && b.readUInt32BE(16) === 512 && b[25] === 6 &&
-        !b.equals(fs.readFileSync(path.join(__dirname, '..', '..', 'scripts', 'brush-source.png')));
-    })());
-
-  /* 2026-12-04 最终版：所有尺寸都只画那一支笔，不再铺玻璃砖。
-     any 版是透明底 —— 四角四边必须全透明，着墨只有 8% 左右（整块砖是 96% 以上）。
-     这条与下面 testShortcutIco 一起，任何一端把砖垫回来都会红。 */
-  ok('图标：any 版是透明底一支笔，没有整块砖垫底',
-    (() => {
-      const A = pngAlpha(fs.readFileSync(path.join(pub, 'icons', 'icon-512.png')));
-      return A.w === 512 &&
-        [A.at(0, 0), A.at(511, 0), A.at(0, 511), A.at(511, 511),
-          A.at(256, 0), A.at(0, 256), A.at(256, 511), A.at(511, 256)].every((v) => v === 0) &&
-        A.ink() > 0.04 && A.ink() < 0.30;
-    })());
-
-  /* 品牌区只显示「那一笔」：整块玻璃砖是应用图标，不该出现在侧栏里
-     （近白方砖贴在近白侧栏上，砖边/内阴影/反光全在和底色打架，看着像一块白斑）。
-     mark.png 是「白 + alpha」的蒙版图，靠 CSS mask 上色，所以必须：
-     ① 文件在、是 RGBA（有 alpha 才裁得出笔触），② 不许再出现 object-fit（说明又退回 <img>），
-     ③ 颜色来自 --accent（深色主题自动变浅，不用出第二份图）。 */
-  ok('品牌区是 mark.png 蒙版笔触：透明底、横长画布、颜色跟随 --accent',
-    fs.existsSync(path.join(pub, 'icons', 'mark.png')) &&
-    (() => {
-      const b = fs.readFileSync(path.join(pub, 'icons', 'mark.png'));
-      const w = b.readUInt32BE(16), h = b.readUInt32BE(20);
-      /* 画布必须是笔触自身的横长比例（约 2.06:1），不能补成正方形：
-         补方后 mask-size:contain 按正方形算，笔触永远只画到框高的 0.43 倍宽。 */
-      return b.toString('ascii', 1, 4) === 'PNG' && b[25] === 6 &&
-        w === 256 && h > 80 && h < 180 && w / h > 1.9 && w / h < 2.3;
-    })() &&
-    /\.logo::before \{[\s\S]{0,220}background: var\(--accent\)/.test(css) &&
-    /\.logo::before \{[\s\S]{0,420}mask-image: url\("\/icons\/mark\.png"\)/.test(css) &&
-    !/\.logo \{[^}]*object-fit/.test(css) &&
-    /<span class="logo" aria-hidden="true"><\/span>/.test(html));
-})();
-
-/* 桌面快捷方式的 留白.ico：透明底，只有那一笔（2026-12-04 第三次改口，最终版）。
-   中间绕了两轮：先是「只留一笔」→ 被否 → 「保留玻璃砖、圆角外透明」→ 又嫌砖和阴影碍事
-   → 干脆全部只留笔触。所以这里钉的是最终形态，别再把砖垫回去：
-   ① 四角 alpha = 0；② 四边中点 alpha = 0（笔在画布中央，四周留白，不贴边）；
-   ③ 着墨面积 4%~30%（整块砖是 96% 以上，一眼能分开）。 */
-(function testShortcutIco() {
-  const p = path.join(__dirname, '..', '留白.ico');
-  if (!fs.existsSync(p)) { ok('快捷方式图标：留白.ico 在库', false); return; }
-  const b = fs.readFileSync(p);
-
-  const count = b.readUInt16LE(4);
-  const frames = [];
-  for (let i = 0; i < count; i++) {
-    const o = 6 + i * 16;
-    frames.push({ w: b[o] || 256, h: b[o + 1] || 256, bytes: b.readUInt32LE(o + 8), off: b.readUInt32LE(o + 12) });
-  }
-  ok('快捷方式图标：留白.ico 有 7 个尺寸，且每帧都是 RGBA PNG',
-    count === 7 && [16, 24, 32, 48, 64, 128, 256].every((n) => frames.some((f) => f.w === n)) &&
-    frames.every((f) => b.toString('hex', f.off, f.off + 8) === '89504e470d0a1a0a' && b[f.off + 25] === 6));
-
-  // 解 256px 帧的 alpha（16px 太小，一个笔尖只占两三个像素，看不准形态）
-  const big = frames.find((f) => f.w === 256);
-  const A = pngAlpha(b.subarray(big.off, big.off + big.bytes));
-  ok('快捷方式图标：透明底 + 一笔（四角四边全透明、着墨 4%~30%）',
-    A.at(0, 0) === 0 && A.at(A.w - 1, 0) === 0 && A.at(0, A.h - 1) === 0 && A.at(A.w - 1, A.h - 1) === 0 &&
-    A.at(A.w >> 1, 0) === 0 && A.at(0, A.h >> 1) === 0 &&
-    A.at(A.w >> 1, A.h - 1) === 0 && A.at(A.w - 1, A.h >> 1) === 0 &&
-    A.ink() > 0.04 && A.ink() < 0.30);
-
-  // 安装脚本必须指向这个文件；上一轮就是脚本里写着已删的 拾笺.ico、且缺图静默跳过
-  const vbsPath = path.join(__dirname, '..', '安装快捷方式.vbs');
-  const vbs = fs.existsSync(vbsPath) ? fs.readFileSync(vbsPath).toString('utf16le') : '';
-  ok('快捷方式图标：安装脚本引用 留白.ico，不再提 拾笺.ico',
-    vbs.includes('留白.ico') && !vbs.includes('拾笺.ico'));
-})();
-
-/* 品牌字标（2026-12-04）：WCO 自绘标题栏会把内容顶错位、窗口按钮浮层压住按钮，
-   已撤销。改回正常文档流：笔触移到左侧图标栏最上方，「留白」PNG 蒙版字标
-   留在 brand 行并占回原来笔触的位置。系统标题栏那行字 CSS 管不到，不再尝试接管。 */
-(function testBrandWord() {
-  const mf = JSON.parse(read('manifest.webmanifest'));
-  ok('字标：manifest 回到 standalone，不再启用 window-controls-overlay',
-    mf.display === 'standalone' && !mf.display_override &&
-    !/titlebar/.test(JSON.stringify(mf)));
-
-  ok('字标：笔触在图标栏最上方、留白占回原位置，没有自绘标题栏容器',
-    /<div class="sb-rail">\s*<span class="logo" aria-hidden="true"><\/span>/.test(html) &&
-    /<header class="brand">\s*<span class="brand-word"/.test(html) &&
-    !/<header class="brand">\s*<span class="logo"/.test(html) &&
-    !/class="titlebar"/.test(html));
-
-  ok('字标：桌面竖栏显示笔触，窄屏抽屉底部不再重复显示',
-    /\.sb-rail > \.logo \{[^}]*width: 44px;[^}]*height: 34px;/.test(css) &&
-    /\.sb-rail > \.logo \{ display: none; \}/.test(css));
-
-  ok('字标：brand 行保留 44px 行高，字标落在原图标那一格而不是上移',
-    /\.brand \{[^}]*min-height: 44px;/.test(css));
-
-  ok('字标：CSS 走 PNG 蒙版上色、正常文档流（无 fixed / drag / env）',
-    /\.brand-word \{/.test(css) &&
-    /url\('\/icons\/brand-word\.png'\)/.test(css) &&
-    /background: var\(--text\)/.test(css) &&
-    !/@font-face/.test(css) && !/app-region: drag/.test(css) && !/titlebar-area/.test(css));
-
-  ok('字标：app.js 不再碰 windowControlsOverlay / .wco',
-    !/'windowControlsOverlay' in navigator/.test(js) &&
-    !/classList\.toggle\('wco'/.test(js));
-
-  const p = path.join(ROOT, 'icons', 'brand-word.png');
-  const b = fs.existsSync(p) ? fs.readFileSync(p) : Buffer.alloc(0);
-  const isPng = b.toString('ascii', 1, 4) === 'PNG';
-  const w = isPng ? b.readUInt32BE(16) : 0, h = isPng ? b.readUInt32BE(20) : 0;
-  ok('字标：汇文明朝体 brand-word.png 存在、是 RGBA 且横长',
-    isPng && b[25] === 6 && w >= 120 && w <= 320 && h >= 50 && h <= 160 && w > h);
-
-  const src = fs.existsSync(path.join(__dirname, '..', '..', 'scripts', 'make-wordmark.py'))
-    ? fs.readFileSync(path.join(__dirname, '..', '..', 'scripts', 'make-wordmark.py'), 'utf8') : '';
-  ok('字标：生成脚本用汇文明朝体，不用思源宋体 Black',
-    /huiwen-liu\.ttf/.test(src) && /huiwen-bai\.ttf/.test(src) && !/NotoSerifSC/.test(src));
+  /* 品牌区、favicon、apple-touch-icon 全部由同一张 brand-nobg 派生，
+     SVG 源文件必须在库里，否则以后没人能重新生成 512 */
+  ok('图标：brand.svg 源文件在库，brand-nobg.png 与它同尺寸可重生成',
+    fs.existsSync(path.join(pub, 'icons', 'brand.svg')) &&
+    fs.statSync(path.join(pub, 'icons', 'brand.svg')).size > 500);
 })();
 
 console.log(`\n结果：${pass} 通过，${fail} 失败`);

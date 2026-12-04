@@ -1,8 +1,8 @@
 {
   "id": "/quick.html?sharecode=X4WPKTHLIN&from=desk",
-  "name": "留白 · 随手记",
+  "name": "拾笺 · 随手记",
   "short_name": "随手记",
-  "description": "随手一记，快速存进留白笔记库。",
+  "description": "随手一记，快速存进拾笺笔记库。",
   "lang": "zh-CN",
   "dir": "ltr",
   "start_url": "/quick.html?sharecode=X4WPKTHLIN&from=desk",
@@ -10,8 +10,8 @@
   "display": "standalone",
   "display_override": ["standalone", "minimal-ui"],
   "orientation": "portrait",
-  "background_color": "#f5f7f3",
-  "theme_color": "#f5f7f3",
+  "background_color": "#f4f3ef",
+  "theme_color": "#f4f3ef",
   "categories": ["productivity", "utilities"],
   "prefer_related_applications": false,
   "icons": [

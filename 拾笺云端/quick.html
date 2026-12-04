@@ -3,12 +3,12 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#f5f7f3" id="metaTheme">
+<meta name="theme-color" content="#f4f3ef" id="metaTheme">
 <meta name="color-scheme" content="light dark">
 <title>随手记</title>
 <link rel="manifest" href="/quick.webmanifest?sharecode=X4WPKTHLIN">
-<!-- 速记专用图标：与主程序同一枚「一笔」，整块玻璃砖色相转到玫瑰色
-     （同一支笔、不同玻璃），和留白的薄荷砖一眼分得开。上一代的墨绿铅笔已下线。
+<!-- 速记专用图标：与主程序同一枚「淡蓝便签 + 淡粉笔」，只把底换成淡粉满版，
+     和拾笺（透明底 / 淡蓝底）区分开。上一代的墨绿铅笔图标已下线。
      这个站点裸静态路径一律 403，所有图标 / manifest 都必须自带访问码。 -->
 <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png?sharecode=X4WPKTHLIN">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?sharecode=X4WPKTHLIN">
@@ -19,7 +19,7 @@
 <meta name="application-name" content="随手记">
 <meta name="format-detection" content="telephone=no">
 <style>
-  /* 品牌改为图标（与主程序同一笔，见 /icons/mark.png），不再内嵌品牌字体子集；
+  /* 品牌改为图标（与主程序同一枚 brand-nobg.png），不再内嵌品牌字体子集；
      正文与主程序共用同一条系统字体栈，改一处必须同步另一处。 */
   :root {
     --font-ui: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei UI",
@@ -28,49 +28,42 @@
     --r-sm: 7px; --r-md: 10px; --r-lg: 14px;
     --ease: cubic-bezier(.22, .61, .36, 1);
   }
-  /* 与主程序逐字一致的明暗色卡（2026-12-04「留白」）。
-     色值从薄荷玻璃图标里直接取；上一代墨绿、上一轮的石墨灰 + 华为蓝分叉全部下线，
-     宽窄屏共用这一份 —— 页内不再有第二套色卡，手机端也不会再出现「蓝按钮 + 绿提示框」。 */
+  /* 与主程序逐字一致的明暗色卡。
+     2026-12-04：上一代墨绿强调色（#2f6f5e / #63b79d）全量下线，改成主程序
+     现行的两档品牌——电脑端中性石墨灰、手机端华为蓝，断点也照主程序（980/981）。
+     基础块就是电脑端那套，手机端由下面 ≤980px 覆盖；两段合起来覆盖全部宽度，
+     所以这里不再保留任何「降级用墨绿」，页面里一格绿都不留。 */
   html[data-theme="light"] {
-    --bg: #f5f7f3; --surface: #ffffff; --surface-2: #eef2ec; --surface-3: #e3e8e0;
-    --border: #dbe3d8; --border-strong: #c7d3c6;
-    --text: #2f3a30; --text-2: #5c6a5c; --text-3: #93a093;
-    --accent: #6a8a6d; --accent-hover: #557258;
-    --accent-soft: rgba(106, 138, 109, .12); --accent-line: rgba(106, 138, 109, .34);
-    --sel: rgba(106, 138, 109, .16);
-    --star: #b98a3e; --danger: #b5654f;
-    --danger-soft: #f3e2dd; --danger-line: #e2c3b9; --danger-text: #8a3c2c;
-    --shadow-sm: 0 1px 2px rgba(47, 58, 48, .05);
-    --shadow-md: 0 8px 28px -12px rgba(47, 58, 48, .18);
-    --shadow-lg: 0 24px 60px -20px rgba(47, 58, 48, .28);
-    --bg-gradient: linear-gradient(160deg, #eef2ee, #e6ece6);
-    /* 「装到桌面」引导条：同族淡薄荷底 + 深鼠尾草字。上一代是淡绿底配墨绿字
-       （窄屏没被覆盖到，手机上出现「蓝按钮 + 绿提示框」），这一版底色与页面同一族。 */
-    --desk-bg: #e9f0ea; --desk-line: #c7d3c6; --desk-text: #46564a;
-    --desk-url-bg: #fff; --desk-url-line: #c7d3c6; --desk-url-text: #46564a;
+    --bg: #f4f3ef; --surface: #fffefc; --surface-2: #eceae4; --surface-3: #e3e0d8;
+    --border: #e2dfd6; --border-strong: #d3cfc4;
+    --text: #22201c; --text-2: #6c675d; --text-3: #9c968a;
+    --accent: #43403a; --accent-hover: #2e2c28;
+    --accent-soft: rgba(67, 64, 58, .09); --accent-line: rgba(67, 64, 58, .26);
+    --star: #6d6860; --danger: #5f5a53; --danger-soft: #f1efeb; --danger-line: #dcd8d0; --danger-text: #5f5a53;
+    --shadow-sm: 0 1px 2px rgba(34, 32, 28, .05);
+    --shadow-md: 0 8px 28px -10px rgba(34, 32, 28, .18);
+    /* 「装到桌面」引导条跟着主色走中性灰：上一代是淡绿底 + 墨绿字，
+       窄屏没被覆盖到，手机上就出现「蓝按钮 + 绿提示框」两块色系打架。 */
+    --desk-bg: #f1efeb; --desk-line: #dcd8d0; --desk-text: #5f5a53;
+    --desk-url-bg: #fff; --desk-url-line: #cfcbc2; --desk-url-text: #43403a;
   }
   html[data-theme="dark"] {
-    --bg: #171b18; --surface: #1e231f; --surface-2: #262c27; --surface-3: #2f362f;
-    --border: #333b33; --border-strong: #454f45;
-    --text: #e6ece6; --text-2: #a7b3a7; --text-3: #74806f;
-    --accent: #90b092; --accent-hover: #a6c6a8;
-    --accent-soft: rgba(144, 176, 146, .16); --accent-line: rgba(144, 176, 146, .4);
-    --sel: rgba(144, 176, 146, .22);
-    --star: #d8b26a; --danger: #cf7a63;
-    --danger-soft: #2e211d; --danger-line: #4d3129; --danger-text: #e5a895;
-    --shadow-sm: 0 1px 2px rgba(0, 0, 0, .3);
-    --shadow-md: 0 8px 28px -12px rgba(0, 0, 0, .55);
-    --shadow-lg: 0 24px 60px -20px rgba(0, 0, 0, .7);
-    --bg-gradient: linear-gradient(160deg, #1b211c, #141814);
-    --desk-bg: #1f2a22; --desk-line: #35473a; --desk-text: #a9c0ac;
-    --desk-url-bg: #141814; --desk-url-line: #35473a; --desk-url-text: #c2d6c4;
+    --bg: #141618; --surface: #1b1e20; --surface-2: #23272a; --surface-3: #2c3134;
+    --border: #2c3134; --border-strong: #3a4044;
+    --text: #e9e6e0; --text-2: #a3a7a3; --text-3: #767c78;
+    --accent: #d5d0c7; --accent-hover: #ece8e1;
+    --accent-soft: rgba(213, 208, 199, .13); --accent-line: rgba(213, 208, 199, .32);
+    --star: #b0aba2; --danger: #b8b3aa; --danger-soft: #262420; --danger-line: #473f36; --danger-text: #b8b3aa;
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, .25);
+    --shadow-md: 0 8px 28px -10px rgba(0, 0, 0, .55);
+    --desk-bg: #262420; --desk-line: #473f36; --desk-text: #b8b3aa;
+    --desk-url-bg: #141618; --desk-url-line: #49443c; --desk-url-text: #d5d0c7;
   }
   * { box-sizing: border-box; }
   html, body { height: 100%; }
   body {
     margin: 0; min-height: 100dvh; padding: 24px 18px;
-    background: var(--bg); background-image: var(--bg-gradient);
-    color: var(--text);
+    background: var(--bg); color: var(--text);
     font-family: var(--font-ui);
     display: flex; flex-direction: column; align-items: center; justify-content: center;
     transition: background-color .2s var(--ease), color .2s var(--ease);
@@ -153,9 +146,41 @@
     }
     body { padding-bottom: calc(80px + env(safe-area-inset-bottom, 0px)); }
   }
-  /* 深色下 accent 提亮到 #90b092，实心按钮配白字会发灰，改深墨绿字。
-     这条原先是 ≥981px 才生效的补丁，现在两端同一套色卡，收进基础规则。 */
-  html[data-theme="dark"] .primary { color: #16201a; }
+  /* ============================================================
+     手机端（≤980px）配色：与主程序手机端一致——冷灰白底 + 华为蓝。
+     只换色卡，不动版面；桌面端（≥981px）走基础块那套中性石墨灰，互不干扰。
+     ============================================================ */
+  @media (max-width: 980px) {
+    html[data-theme="light"] {
+      --bg: #f5f5f7; --surface: #ffffff; --surface-2: #f1f1f4; --surface-3: #e8e8ec;
+      --border: #efeff2; --border-strong: #dedee4;
+      --text: #1c1c1e; --text-2: #6c6c72; --text-3: #9b9ba1;
+      --accent: #0a59f7; --accent-hover: #0846c4;
+      --accent-soft: rgba(10, 89, 247, .10); --accent-line: rgba(10, 89, 247, .28);
+      --star: #e8a317; --danger: #e5484d; --danger-soft: #fdecec;
+      --danger-line: #f4cdcd; --danger-text: #b02a2a; --sel: rgba(10, 89, 247, .14);
+      --shadow-sm: 0 1px 3px rgba(20, 20, 26, .05);
+      --shadow-md: 0 8px 26px -10px rgba(20, 20, 26, .20);
+      --shadow-lg: 0 20px 46px -16px rgba(20, 20, 26, .26);
+      /* 引导条同步成冷灰：底是 #f5f5f7，暖灰 #f1efeb 压上去显脏 */
+      --desk-bg: #f1f1f4; --desk-line: #dedee4; --desk-text: #55555c;
+      --desk-url-bg: #fff; --desk-url-line: #d6d6de; --desk-url-text: #1c1c1e;
+    }
+    html[data-theme="dark"] {
+      --accent: #4d8fff; --accent-hover: #6ba4ff;
+      --accent-soft: rgba(77, 143, 255, .16); --accent-line: rgba(77, 143, 255, .38);
+      --sel: rgba(77, 143, 255, .22);
+      --desk-bg: #23272a; --desk-line: #3a4044; --desk-text: #b8bcc4;
+      --desk-url-bg: #141618; --desk-url-line: #3a4044; --desk-url-text: #d7dae0;
+    }
+  }
+  /* ============================================================
+     电脑端（≥981px）：色卡已在基础块里（中性石墨灰），这里只剩一条——
+     深色下 accent 变浅灰，实心按钮要换深色字才看得清。手机端蓝底仍配白字。
+     ============================================================ */
+  @media (min-width: 981px) {
+    html[data-theme="dark"] .primary { color: #1c1a17; }
+  }
 </style>
 </head>
 <body>
@@ -164,7 +189,7 @@
   <div class="isolated" id="isolatedTip" hidden>这个图标被独立安装过，有自己的数据分区。请删掉它，改用主程序顶栏的「随手记」。</div>
   <div class="desk" id="deskTip" hidden>
     <div class="desk-h">想从桌面一步打开随手记？</div>
-    <div>先删掉旧的随手记图标，再复制下面的地址到浏览器打开，点菜单「<b>安装应用</b>」（没有就选「添加到主屏幕」）。新图标是<b>玫瑰玻璃一笔</b>，从桌面打开不带地址栏。</div>
+    <div>先删掉旧的随手记图标，再复制下面的地址到浏览器打开，点菜单「<b>安装应用</b>」（没有就选「添加到主屏幕」）。新图标是<b>淡粉便签笔</b>，从桌面打开不带地址栏。</div>
     <div class="desk-url" id="deskUrl"></div>
     <div class="desk-row">
       <button type="button" class="ghost" id="copyDesk">复制地址</button>
@@ -172,7 +197,7 @@
     </div>
     <div class="desk-state" id="copyState"></div>
   </div>
-  <div class="tip">速记先存在本页，点「打开留白」进笔记库。</div>
+  <div class="tip">速记先存在本页，点「打开拾笺」进笔记库。</div>
 </div>
 <nav class="q-tabbar" aria-label="主导航">
   <button type="button" class="q-tab" id="qTabNotes" aria-label="笔记">
@@ -185,14 +210,14 @@
 <script>
 (function () {
   'use strict';
-  /* 主题跟随主程序：读同一个 sj_theme，配色/字体/明暗整套和留白一致。
+  /* 主题跟随主程序：读同一个 sj_theme，配色/字体/明暗整套和拾笺一致。
      独立安装的随手记有隔离存储，读不到就跟随系统；同分区打开时若主程序
      在另一个标签切了主题，storage 事件也会实时同步过来。 */
   function applyTheme(t) {
     var theme = t === 'dark' ? 'dark' : 'light';
     document.documentElement.setAttribute('data-theme', theme);
     var mt = document.getElementById('metaTheme');
-    if (mt) mt.setAttribute('content', theme === 'dark' ? '#141618' : '#f5f7f3');
+    if (mt) mt.setAttribute('content', theme === 'dark' ? '#141618' : '#f4f3ef');
   }
   var initTheme;
   try { initTheme = localStorage.getItem('sj_theme'); } catch (_) {}
@@ -337,8 +362,8 @@
     const url = MAIN + (q ? '&q=' + q : '') + (FROM_DESK ? '&deskInstalled=1' : '');
     const left = Math.max(0, list.length - picked.length);
     /* 2026-11-20：华为桌面把两个图标当成同一任务，window.open 不会真正
-       新开独立窗口，反而让点留白图标时又切回随手记。改回同窗口跳转：
-       「打开留白」把当前窗口导航到主程序并随 q 参数导入速记；
+       新开独立窗口，反而让点拾笺图标时又切回随手记。改回同窗口跳转：
+       「打开拾笺」把当前窗口导航到主程序并随 q 参数导入速记；
        不再用 sj_quick_return 自动弹回，主程序窗口保持主程序页。 */
     location.assign(url);
     return left;
@@ -364,9 +389,9 @@
     view.innerHTML = '<div class="ok">✓ 已记下，还没进主程序</div>' +
       '<h1>' + esc(title) + '</h1>' +
       '<div class="box">' + esc(content.slice(0, 600)) + '</div>' +
-      '<p>点「打开留白」把速记带进主程序笔记库' +
+      '<p>点「打开拾笺」把速记带进主程序笔记库' +
         (left > 1 ? '；还有 ' + left + ' 条待带入，一次带不完就多点几次' : '') + '。</p>' +
-      '<div class="row"><a class="btn primary" href="#" id="goMain">打开留白</a>' +
+      '<div class="row"><a class="btn primary" href="#" id="goMain">打开拾笺</a>' +
       '<button class="ghost" id="again">再记一条</button></div>';
     const back = FROM_DESK ? '&from=desk' : (FROM_APP ? '&from=app' : '');
     const force = FORCE_GUIDE ? '&desk=1' : '';
@@ -375,10 +400,10 @@
     bindGo('goMain');
   }
   function editor() {
-    view.innerHTML = '<h1>随手记一笔</h1><p>写点什么，交给留白的笔记库。</p>' +
+    view.innerHTML = '<h1>随手记一笔</h1><p>写点什么，交给拾笺的笔记库。</p>' +
       '<textarea id="qText" placeholder="想到什么就写什么…"></textarea>' +
-      '<div class="row"><button class="primary" id="qSave">存进留白</button>' +
-      '<a class="btn ghost" href="#" id="goMain2">打开留白</a></div>';
+      '<div class="row"><button class="primary" id="qSave">存进拾笺</button>' +
+      '<a class="btn ghost" href="#" id="goMain2">打开拾笺</a></div>';
     const ta = document.getElementById('qText');
     ta.focus();
     document.getElementById('qSave').onclick = () => {
@@ -440,7 +465,7 @@
   })();
 
   /* 从主程序按返回键、或浏览器把本页从 bfcache 复原时，DOM 可能还停在
-     「已记下 / 打开留白」确认页。再次进随手记应看到干净的编辑页。
+     「已记下 / 打开拾笺」确认页。再次进随手记应看到干净的编辑页。
      只在确认页时重置，绝不覆盖用户正在输入但还没保存的那段文字。 */
   window.addEventListener('pageshow', (e) => {
     if (!e || !e.persisted) return;
@@ -475,7 +500,7 @@
    安装，每次打开主程序都触发 controllerchange → 整页自动刷新。 */
 (function () {
   if (!('serviceWorker' in navigator) || location.protocol !== 'https:') return;
-  var SWV = '2026-12-04-019';   /* 发布清单第五处，与 index.html 的 SWV 一致 */
+  var SWV = '2026-12-04-020';   /* 发布清单第五处，与 index.html 的 SWV 一致 */
   var sc = new URLSearchParams(location.search).get('sharecode') || 'X4WPKTHLIN';
   var url = '/sw.js?sharecode=' + encodeURIComponent(sc) + '&v=' + SWV;
   navigator.serviceWorker.getRegistration().then(function (reg) {

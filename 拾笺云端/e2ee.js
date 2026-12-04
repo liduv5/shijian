@@ -71,7 +71,7 @@
     };
     var blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
     var d = new Date();
-    var name = '留白加密备份-' + d.getFullYear() + ('' + (d.getMonth() + 1)).padStart(2, '0') + ('' + d.getDate()).padStart(2, '0') + '.vault';
+    var name = '拾笺加密备份-' + d.getFullYear() + ('' + (d.getMonth() + 1)).padStart(2, '0') + ('' + d.getDate()).padStart(2, '0') + '.vault';
     /* -72：手机上裸 <a download> 在 WebAPK 里会被内核静默丢弃（附件下载踩过 9 轮）。
        改走 app.js 暴露的 -67 三级通道；没有该钩子时保留原来的锚点下载。 */
     if (window.SJSaveBlobFile) {
@@ -122,7 +122,7 @@
       </div>`);
     m.classList.add('wide');
     m.querySelector('[data-act="close"]').addEventListener('click', window.closeModal);
-    var msg = function (t, ok) { var e = m.querySelector('#e2eeMsg'); e.textContent = t; e.style.color = ok ? '#6a8a6d' : '#c0392b'; };
+    var msg = function (t, ok) { var e = m.querySelector('#e2eeMsg'); e.textContent = t; e.style.color = ok ? '#43403a' : '#c0392b'; };
 
     m.querySelector('#e2eeExport').addEventListener('click', async function () {
       var p = m.querySelector('#e2eePass').value;

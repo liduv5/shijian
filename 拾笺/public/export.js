@@ -207,7 +207,7 @@
           ...(style.bold ? { bold: true } : {}),
         }));
       } else if (tag === 'A') {
-        runs.push(...inlineRuns(child, { ...style, color: '6A8A6D', underline: {} }));
+        runs.push(...inlineRuns(child, { ...style, color: '43403A', underline: {} }));
       } else if (tag === 'IMG') {
         runs.push(new D.TextRun({ text: `［图片：${child.getAttribute('alt') || '未命名'}］`, color: '888888', ...style }));
       } else {
@@ -333,7 +333,7 @@
         out.push(new D.Paragraph({
           spacing: { before: 120, after: 140, line: 320 },
           indent: { left: 400 },
-          border: { left: { style: D.BorderStyle.SINGLE, size: 12, color: '6A8A6D', space: 10 } },
+          border: { left: { style: D.BorderStyle.SINGLE, size: 12, color: '43403A', space: 10 } },
           children: inlineRuns(child, { italics: true, color: '4A4A4A' }),
         }));
       } else if (tag === 'PRE') {
@@ -455,7 +455,7 @@
         <div class="print-meta">${escapeHtml(metaLine(tags, updatedAt))}</div>
       </div>
       <div class="markdown-body">${stripLeadingTitle(html, title).innerHTML}</div>
-      <div class="print-foot">留白</div>`;
+      <div class="print-foot">拾笺</div>`;
     document.body.classList.add('printing');
     const cleanup = () => {
       document.body.classList.remove('printing');

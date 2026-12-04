@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
-<meta name="theme-color" content="#f5f7f3">
-<title></title>
+<meta name="theme-color" content="#f4f3ef">
+<title>拾笺</title>
 <link rel="stylesheet" href="/style.css">
 <link rel="stylesheet" href="/sjplus.css">
 <link rel="stylesheet" href="/vendor/github-dark.min.css">
@@ -20,7 +20,7 @@
   <button class="icon-btn" id="mTreeBtn" aria-label="打开目录" data-tip="目录">
     <svg viewBox="0 0 24 24" class="ico"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
   </button>
-  <div class="m-bar-title" id="mBarTitle">留白</div>
+  <div class="m-bar-title" id="mBarTitle">拾笺</div>
   <button class="icon-btn" id="mListBtn" aria-label="笔记列表" data-tip="笔记列表">
     <svg viewBox="0 0 24 24" class="ico"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></svg>
   </button>
@@ -37,12 +37,10 @@
 
   <!-- ============ 侧边栏 ============ -->
   <aside class="sidebar">
-    <!-- 图标栏：笔触字标 / 新建 / 导入 / 导出 / 同步 / 主题。原来这五个按钮占着侧栏底部
+    <!-- 图标栏：新建 / 导入 / 导出 / 同步 / 主题。原来这五个按钮占着侧栏底部
          两行（91px 高），竖排成一条 52px 的窄栏后，省下的高度全给了目录树。
-         窄屏（≤980px）会变成抽屉底部的一横条，笔触不跟过去，见 style.css 的媒体查询。 -->
+         窄屏（≤980px）会变成抽屉底部的一横条，见 style.css 的媒体查询。 -->
     <div class="sb-rail">
-      <span class="logo" aria-hidden="true"></span>
-      <div class="rail-sep" aria-hidden="true"></div>
       <button class="rail-btn rail-new" id="newNoteBtn" data-tip="新建笔记" aria-label="新建笔记">
         <svg viewBox="0 0 24 24" class="ico"><path d="M12 5v14M5 12h14"/></svg>
         <span class="rail-label">新建</span>
@@ -66,7 +64,7 @@
 
     <div class="sb-main">
     <header class="brand">
-      <span class="brand-word" aria-label="留白"></span>
+      <img class="logo" src="/icons/brand-nobg.png" alt="" aria-hidden="true">
       <div class="brand-text">
         <span id="statText">本地笔记库</span>
       </div>

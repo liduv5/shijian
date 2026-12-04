@@ -70,12 +70,12 @@
     };
     var blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
     var d = new Date();
-    var name = '留白加密备份-' + d.getFullYear() + ('' + (d.getMonth() + 1)).padStart(2, '0') + ('' + d.getDate()).padStart(2, '0') + '.vault';
+    var name = '拾笺加密备份-' + d.getFullYear() + ('' + (d.getMonth() + 1)).padStart(2, '0') + ('' + d.getDate()).padStart(2, '0') + '.vault';
     /* 和普通备份一个规矩：先问存哪儿。加密要算一会儿，用户手势可能已经过期，
        saveBlob 里的 showSaveFilePicker 会被拒并自动退回直接下载，不会丢东西。 */
     if (window.NoteExport && window.NoteExport.saveBlob) {
       var r = await window.NoteExport.saveBlob(blob, name, {
-        types: [{ description: '留白加密备份', accept: { 'application/octet-stream': ['.vault'] } }],
+        types: [{ description: '拾笺加密备份', accept: { 'application/octet-stream': ['.vault'] } }],
       });
       return r === 'canceled' ? -1 : notes.length;
     }
@@ -121,7 +121,7 @@
       </div>`);
     m.classList.add('wide');
     m.querySelector('[data-act="close"]').addEventListener('click', window.closeModal);
-    var msg = function (t, ok) { var e = m.querySelector('#e2eeMsg'); e.textContent = t; e.style.color = ok ? '#6a8a6d' : '#c0392b'; };
+    var msg = function (t, ok) { var e = m.querySelector('#e2eeMsg'); e.textContent = t; e.style.color = ok ? '#43403a' : '#c0392b'; };
 
     m.querySelector('#e2eeExport').addEventListener('click', async function () {
       var p = m.querySelector('#e2eePass').value;
@@ -198,7 +198,7 @@
        崩溃，也从根上免疫转义遗漏，不再新增第 13 份重复实现。 */
     m.querySelector('#ivFileName').textContent = file.name;
     m.querySelector('[data-act="close"]').addEventListener('click', window.closeModal);
-    var msg = function (t, ok) { var e = m.querySelector('#ivMsg'); e.textContent = t; e.style.color = ok ? '#6a8a6d' : '#c0392b'; };
+    var msg = function (t, ok) { var e = m.querySelector('#ivMsg'); e.textContent = t; e.style.color = ok ? '#43403a' : '#c0392b'; };
     m.querySelector('#ivGo').addEventListener('click', async function () {
       var p = m.querySelector('#ivPass').value;
       if (!p) return msg('请输入口令');

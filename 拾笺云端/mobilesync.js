@@ -21,7 +21,7 @@
   const LS_LAST = 'sj_last_sync';
   const LS_LAST_PULL = 'sj_last_pull';
   /* 发布版本标记：与 index.html 的 SWV 等六处同步，供维护核对。 */
-  const BUILD = '2026-12-04-019';
+  const BUILD = '2026-12-04-020';
   let session = null;
   let pendingOtp = null;
   let cooldownTimer = null;
@@ -909,7 +909,7 @@
     m.classList.add('pwd-box');
     const close = () => { window.closeModal(); openPanel(); };
     m.querySelector('[data-act="close"]').addEventListener('click', close);
-    const msg = (t, ok) => { const e = m.querySelector('#spMsg'); e.textContent = t; e.style.color = ok ? '#6a8a6d' : '#c0392b'; };
+    const msg = (t, ok) => { const e = m.querySelector('#spMsg'); e.textContent = t; e.style.color = ok ? '#43403a' : '#c0392b'; };
     m.querySelector('#spCode').addEventListener('click', async () => {
       const em = m.querySelector('#spEmail').value.trim();
       if (!em || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) return msg('请填写正确的邮箱');

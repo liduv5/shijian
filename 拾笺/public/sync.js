@@ -1,5 +1,5 @@
 /* ============================================================
-   留白 · 本地版 —— 同步到云端模块
+   拾笺 · 本地版 —— 同步到云端模块
    ------------------------------------------------------------
    本地优先：日常使用完全离线、不登录也能完整工作。
    只有点「同步到云端」才会登录，并把本地笔记上传 / 从云端下载。
@@ -611,7 +611,7 @@
       /* 1) 取发件箱。服务端已经按 rev/pushed 过滤过，拿到的就是「本机改过、
             云端还没有」的那几篇。 */
       const jrRes = await fetch('/api/journal?full=1');
-      if (!jrRes.ok) throw new Error('本机服务还是旧版本，请重启留白后再同步');
+      if (!jrRes.ok) throw new Error('本机服务还是旧版本，请重启拾笺后再同步');
       const jr = await jrRes.json();
       let pendNotes = (jr.notes || []).filter((x) => x.op === 'put' && x.value);
       let delIds = (jr.notes || []).filter((x) => x.op === 'del').map((x) => x.id);
@@ -909,7 +909,7 @@
             比的是 id→updated_at 的映射，不是「某个时间点之后」的水位线：
             水位线依赖时钟，两台电脑差一小时就会漏；映射比对完全不看时钟。 */
       const idxRes = await fetch('/api/index');
-      if (!idxRes.ok) throw new Error('本机服务还是旧版本，请重启留白后再同步');
+      if (!idxRes.ok) throw new Error('本机服务还是旧版本，请重启拾笺后再同步');
       const localIdx = await idxRes.json();
       const localMap = new Map((localIdx.notes || []).map((n) => [String(n.id), n]));
       const pendingDel = new Set((localIdx.pendingDel || []).map(String));

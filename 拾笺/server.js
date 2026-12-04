@@ -1,5 +1,5 @@
 /**
- * 留白 · 本地笔记库
+ * 拾笺 · 本地笔记库
  * 零依赖 Node 服务：静态资源 + JSON 持久化 + 附件存储
  * 启动：node server.js  然后访问 http://localhost:5173
  */
@@ -110,7 +110,7 @@ function seed() {
 
 两件值得先知道的事：
 
-- 鼠标移到左上角「留白」两个字上，会出现**收起侧栏**的按钮；收起后左缘留一条「展开导航」，点它就回来。键盘上按 Ctrl / Cmd 加反斜杠键也能开关
+- 鼠标移到左上角「拾笺」两个字上，会出现**收起侧栏**的按钮；收起后左缘留一条「展开导航」，点它就回来。键盘上按 Ctrl / Cmd 加反斜杠键也能开关
 - 侧栏收起后，正文那一列会自动放宽一档，不会孤零零挤在窗口中间
 
 ## 写字用得上的
@@ -139,7 +139,7 @@ function seed() {
 
 ## 手机端
 
-点图标栏的「同步到云端」，登录之后再在手机上打开留白云端，就能看到同一份笔记。不点同步，桌面上的内容不会自己跑出去。
+点图标栏的「同步到云端」，登录之后再在手机上打开拾笺云端，就能看到同一份笔记。不点同步，桌面上的内容不会自己跑出去。
 
 ---
 
@@ -185,7 +185,7 @@ const debounce = (fn, wait = 300) => {
 
   const notes = [
     {
-      id: uid(), categoryId: cStudy.id, title: '欢迎使用留白',
+      id: uid(), categoryId: cStudy.id, title: '欢迎使用拾笺',
       content: mdToRich(welcome), format: 'rich', starred: true,
       tags: ['入门', '使用说明'],
       attachments: [], createdAt: now() - 3600_000, updatedAt: now() - 60_000,
@@ -1139,7 +1139,7 @@ function exportAll(res) {
   const day = new Date().toISOString().slice(0, 10);
   /* 回退下载（没有 showSaveFilePicker 的浏览器）也要落到一个看得懂的文件名：
      filename* 按 RFC 5987 带中文，老浏览器读 filename 的 ASCII 版 */
-  const cn = encodeURIComponent(`留白备份-${day}.json`);
+  const cn = encodeURIComponent(`拾笺备份-${day}.json`);
   res.writeHead(200, {
     'Content-Type': 'application/json; charset=utf-8',
     'Content-Disposition': `attachment; filename="shijian-backup-${day}.json"; filename*=UTF-8''${cn}`,
@@ -1425,49 +1425,38 @@ function guardAccess(req, res, pathname) {
 }
 
 /** 手机登录页：单文件内联，不依赖 public 下的资源 */
-/* 登录页品牌笔触：mark.png 的 data URI（12KB）。
-   未登录时 guardAccess 会把任何路径都拦成登录页，所以 /icons/* 在这里不可用——
-   外链会被截成 HTML，mask 拿不到图会让元素整体消失（不是「不遮罩」），必须内联。 */
-const MARK_PNG = 'data:image/png;base64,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';
 function loginPage(msg = '') {
   return `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>留白 · 输入访问码</title><style>
+<title>拾笺 · 输入访问码</title><style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 body{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;
 font:16px/1.6 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
 background:#f6f5f2;color:#2c2c2c}
 .card{width:100%;max-width:340px;background:#fff;border-radius:18px;padding:32px 24px;
 box-shadow:0 8px 32px rgba(0,0,0,.08);text-align:center}
-/* 品牌区：与主程序/云端共用同一笔（mark.png 当 alpha 蒙版上色），
-   不再用「圆角方块 + 衬线拾字」那一代画法。父元素描影、::before 承担 mask ——
-   CSS 里 filter 先于 mask 生效，写在同一元素上会被自己的 mask 剪掉。 */
-.logo{width:70px;height:34px;margin:0 auto 18px;position:relative;
-filter:drop-shadow(0 1px 1px rgba(47,58,48,.26)) drop-shadow(0 2px 4px rgba(47,58,48,.18))}
-.logo::before{content:"";position:absolute;inset:0;background:#6a8a6d;
--webkit-mask:url("${MARK_PNG}") center/contain no-repeat;
-mask:url("${MARK_PNG}") center/contain no-repeat}
+.logo{width:56px;height:56px;margin:0 auto 18px;border-radius:16px;background:#43403a;color:#fff;
+font:600 28px/56px Georgia,serif}
 h1{font-size:19px;font-weight:600;margin-bottom:6px}
 p{font-size:13.5px;color:#8a8a86;margin-bottom:22px;line-height:1.55}
 input{width:100%;padding:14px 16px;font-size:24px;letter-spacing:10px;text-align:center;
 border:1.5px solid #e2e0db;border-radius:12px;outline:none;background:#fbfaf8;
 font-variant-numeric:tabular-nums;font-weight:600;color:#2c2c2c}
-input:focus{border-color:#6a8a6d;background:#fff}
+input:focus{border-color:#43403a;background:#fff}
 input::placeholder{font-size:15px;letter-spacing:1px;color:#b9b5ac;font-weight:400}
 button{width:100%;margin-top:14px;padding:14px;font-size:16px;font-weight:600;color:#fff;
-background:#6a8a6d;border:0;border-radius:12px;cursor:pointer}
-button:active{background:#557258}
+background:#43403a;border:0;border-radius:12px;cursor:pointer}
+button:active{background:#2e2c28}
 button:disabled{opacity:.55}
 .err{min-height:20px;margin-top:12px;font-size:13px;color:#c0392b}
 @media (prefers-color-scheme:dark){
 body{background:#1c1c1a;color:#e8e6e1}.card{background:#262624;box-shadow:0 8px 32px rgba(0,0,0,.4)}
 h1{color:#e8e6e1}input{background:#1f1f1d;border-color:#3a3a37;color:#e8e6e1}
-.logo::before{background:#90b092}
 }
 </style></head><body>
 <form class="card" onsubmit="return false">
-  <div class="logo" aria-hidden="true"></div>
-  <h1>留白 · 私有笔记库</h1>
+  <div class="logo">拾</div>
+  <h1>拾笺 · 私有笔记库</h1>
   <p>请输入电脑上黑窗口里显示的 6 位访问码</p>
   <input id="pin" type="tel" inputmode="numeric" maxlength="6" autocomplete="one-time-code"
     placeholder="6 位数字" autofocus>
@@ -1661,7 +1650,7 @@ function waitPortFree(port, timeoutMs = 20000) {
 }
 
 /**
- * 端口上的服务是不是另一个「留白」实例？
+ * 端口上的服务是不是另一个「拾笺」实例？
  * 用来防止双击两次启动.bat 起两个进程 —— 两个进程各持一份内存数据，
  * 保存时整份写盘，后写的那个会把前一个的改动整片覆盖掉（实测会丢笔记）。
  * 只认「200 + application/json」两个特征，不读响应体，避免大库时被 1MB+ 的 state 拖住。
@@ -1696,7 +1685,7 @@ function start(port = PORT, host = BIND_HOST, tries = 12) {
         if (e.code !== 'EADDRINUSE') return reject(e);
         probeShijian(p).then((isOurs) => {
           if (isOurs) {
-            const err = new Error('留白已经在运行');
+            const err = new Error('拾笺已经在运行');
             err.code = 'ALREADY_RUNNING';
             err.port = p;
             return reject(err);
@@ -1710,7 +1699,7 @@ function start(port = PORT, host = BIND_HOST, tries = 12) {
         server.removeListener('error', onError);
         const realPort = server.address().port;
         console.log('');
-        console.log('  留白已启动');
+        console.log('  拾笺已启动');
         console.log('  http://localhost:' + realPort);
         console.log('  数据目录：' + DATA_DIR);
         if (LAN) {
@@ -1744,7 +1733,7 @@ if (require.main === module) {
   const wantOpen = process.argv.includes('--open') || process.env.SHIJIAN_OPEN === '1';
   const isRestart = process.argv.includes('--restarted');
   /* 重启拉起的新进程：先等旧进程释放端口再监听。否则 start() 探测到端口上
-     还是旧的留白自己，会判成 ALREADY_RUNNING 直接退出，造成「重启后服务没了」。 */
+     还是旧的拾笺自己，会判成 ALREADY_RUNNING 直接退出，造成「重启后服务没了」。 */
   const boot = isRestart ? waitPortFree(PORT).then(() => start(PORT)) : start(PORT);
   boot
     .then((srv) => {
@@ -1755,7 +1744,7 @@ if (require.main === module) {
       if (e.code === 'ALREADY_RUNNING') {
         const url = `http://localhost:${e.port}`;
         console.log('');
-        console.log('  留白已经在运行了：' + url);
+        console.log('  拾笺已经在运行了：' + url);
         console.log('  为避免两个窗口同时改同一份数据造成覆盖，这次不重复启动。');
         if (wantOpen) {
           console.log('  正在为你打开已经运行的那个窗口…');

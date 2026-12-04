@@ -1,5 +1,5 @@
 /* ============================================================
-   留白 · 本地笔记库  —  前端逻辑
+   拾笺 · 本地笔记库  —  前端逻辑
    ============================================================ */
 (() => {
   'use strict';
@@ -732,7 +732,7 @@
       return `# ${n.title || '无标题笔记'}\n\n${body}\n`;
     });
     const text = parts.join('\n---\n\n');
-    const name = `留白批量导出-${new Date().toISOString().slice(0, 10)}.md`;
+    const name = `拾笺批量导出-${new Date().toISOString().slice(0, 10)}.md`;
     const blob = new Blob([text], { type: 'text/markdown;charset=utf-8' });
     /* 云端走 -67 已验证的页内下载通道；桌面用标准锚点下载。 */
     if (window.SJSaveBlobFile) { window.SJSaveBlobFile(blob, name); }
@@ -3018,7 +3018,7 @@
 
   /* 发布版本标记：与 index.html 的 SWV 等六处同步，供维护核对，
      不参与界面，也不影响运行。 */
-  const APP_BUILD = '2026-12-04-019';
+  const APP_BUILD = '2026-12-04-020';
   /* 暴露给 index.html 的内联版本守卫：HTML 每次都是新的、脚本可能还是缓存里的旧版，
      内联脚本拿这个值一比就知道要不要弹「发现新版本」，不用等用户去点某个功能。 */
   window.__SJ_APP_BUILD__ = APP_BUILD;
@@ -3637,7 +3637,7 @@
        只会觉得「又没反应」。这种情况必须明说，而不是继续演一遍旧行为。 */
     const pageBuild = window.__SJ_SWV__ || '';
     if (pageBuild && pageBuild !== APP_BUILD) {
-      toast('脚本还是旧版（' + APP_BUILD + '，页面已是 ' + pageBuild + '）：请完全关闭留白再重新打开');
+      toast('脚本还是旧版（' + APP_BUILD + '，页面已是 ' + pageBuild + '）：请完全关闭拾笺再重新打开');
       return;
     }
     /* 手机 Android 的下载顺序（-59 定稿，-66 收敛）。历史：-54/-55 的「系统另存为」会
@@ -5182,7 +5182,7 @@
     }
     openDrawer('list');
   }
-  /** 顶栏固定展示品牌区（朱砂方块 + 书法体留白 + 朱点），与电脑版一致。
+  /** 顶栏固定展示品牌区（朱砂方块 + 书法体拾笺 + 朱点），与电脑版一致。
       原本这里写的是「当前笔记名 / 列表名」，改成品牌后不再覆盖可见文字；
       位置信息仍由列表页头部 #listTitle 与编辑器标题框呈现，
       这里只把它写进 aria-label 供读屏使用，避免导航信息彻底丢失。 */
@@ -5190,7 +5190,7 @@
     const el = $('#mBarTitle');
     if (!el) return;
     const note = currentNote();
-    el.textContent = note ? (note.title || '无标题笔记') : ($('#listTitle').textContent || '留白');
+    el.textContent = note ? (note.title || '无标题笔记') : ($('#listTitle').textContent || '拾笺');
   }
 
   /* 返回菜单 / 打开列表 = 离开编辑页，脏数据在这里落盘。 */
@@ -5228,8 +5228,8 @@
     location.href = quickUrl('app');
   }
   /* 2026-11-20：移除原来的 armQuickReturn()「切回前台自动弹回随手记」逻辑。
-     Chrome 同时安装「留白」和「随手记」两个 PWA 时，那段逻辑会把刚从随手记
-     跳进主程序的窗口一直记着，用户再打开「留白」应用（或把窗口切回前台）
+     Chrome 同时安装「拾笺」和「随手记」两个 PWA 时，那段逻辑会把刚从随手记
+     跳进主程序的窗口一直记着，用户再打开「拾笺」应用（或把窗口切回前台）
      就被 location.replace 弹回随手记页面。速记数据本来就随 q 参数导入，
      不需要靠跳转 hack；回随手记请用主程序里的「随手记」按钮。 */
   ['#mQuickBtn', '#quickNoteBtn'].forEach((sel) => {
@@ -5531,12 +5531,12 @@
   $('#exportBtn').addEventListener('click', async () => {
     const d = new Date();
     const p = (n) => String(n).padStart(2, '0');
-    const name = `留白备份-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.json`;
+    const name = `拾笺备份-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.json`;
     const NE = window.NoteExport;
     let handle = null;
     try {
       handle = NE && NE.pickSaveHandle
-        ? await NE.pickSaveHandle(name, { types: [{ description: '留白备份', accept: { 'application/json': ['.json'] } }] })
+        ? await NE.pickSaveHandle(name, { types: [{ description: '拾笺备份', accept: { 'application/json': ['.json'] } }] })
         : null;
     } catch (_) { handle = null; }
     if (handle === 'canceled') return;
@@ -5901,7 +5901,7 @@
      本地优先：脚本加载完直接启动，不需要登录；只有点「同步」时才走 mobilesync.js。 */
   /* 随手记（quick.html）不持有本地库：速记存在共享队列 sj_quick_pending，
      也允许随链接 q 带过来。只有在主程序这边真正落盘成功，才写
-     sj_quick_imported 并把该条从队列移除 —— 点过「打开留白」但另一个
+     sj_quick_imported 并把该条从队列移除 —— 点过「打开拾笺」但另一个
      窗口没收到时，速记还能再补发一次，不会因为提前标记已发送而丢掉。 */
   const Q_PENDING = 'sj_quick_pending';
   const Q_IMPORTED = 'sj_quick_imported';

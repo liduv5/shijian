@@ -15,7 +15,7 @@ const crypto = require('crypto');
 
 const CLOUD = path.join(__dirname, '..');
 const DESKTOP = path.join(CLOUD, '..', '拾笺');
-const BUILD = '2026-12-04-019';
+const BUILD = '2026-12-04-020';
 const SC = 'X4WPKTHLIN';
 const SHARED = ['export.js', 'sjplus.js', 'sjplus.css', 'backlinks.js', 'conflict.js', 'diffview.js', 'fts.js',
   /* 2026-11-26：富文本⇄Markdown 的内核也收成两端一份，
@@ -205,7 +205,7 @@ ok('底部双 tab 已移除（随手记并入加号菜单）',
   indexSrc.indexOf('id="sjTabQuick"') < 0);
 ok('随手记页有底部「笔记」tab 且绑定 goMain（q 参数不丢）',
   quickSrc.indexOf('id="qTabNotes"') >= 0 && quickSrc.indexOf("bindGo('qTabNotes')") >= 0);
-ok('随手记页配色/字体/主题与留白主程序统一',
+ok('随手记页配色/字体/主题与拾笺主程序统一',
   /* 品牌改图标后 quick 页**一个 @font-face 都没有**了，正文与主程序同一条系统栈。
      两条 --font-ui 必须逐字相同，改一处忘了另一处会红。 */
   !/@font-face/.test(quickSrc) &&
@@ -213,13 +213,13 @@ ok('随手记页配色/字体/主题与留白主程序统一',
   /--font-ui: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei UI"/.test(quickSrc) &&
   quickSrc.match(/--font-ui:([^;]+);/)[1].replace(/\s+/g, ' ') ===
     styleSrc.match(/--font-ui:([^;]+);/)[1].replace(/\s+/g, ' ') &&
-  /* 明暗两套色卡与主程序同色值（留白：薄荷底 + 鼠尾草强调色） */
-  /html\[data-theme="light"\] \{[\s\S]{0,900}--bg: #f5f7f3;[\s\S]{0,700}--accent: #6a8a6d;/.test(quickSrc) &&
-  /html\[data-theme="dark"\] \{[\s\S]{0,900}--bg: #171b18;[\s\S]{0,700}--accent: #90b092;/.test(quickSrc) &&
+  /* 明暗两套色卡与主程序同色值（电脑端基础块 = 中性石墨灰） */
+  /html\[data-theme="light"\] \{[\s\S]{0,240}--bg: #f4f3ef;[\s\S]{0,360}--accent: #43403a;/.test(quickSrc) &&
+  /html\[data-theme="dark"\] \{[\s\S]{0,240}--bg: #141618;[\s\S]{0,360}--accent: #d5d0c7;/.test(quickSrc) &&
   /* 组件全部走变量，不再硬编码主色 */
   /background: var\(--accent\); color: #fff;/.test(quickSrc) &&
-  /background: var\(--bg\);[\s\S]{0,80}color: var\(--text\);/.test(quickSrc) &&
-  /* 品牌行已整体移除（图标+留白+朱点+随手记标签都不显示） */
+  /background: var\(--bg\); color: var\(--text\);/.test(quickSrc) &&
+  /* 品牌行已整体移除（图标+拾笺+朱点+随手记标签都不显示） */
   quickSrc.indexOf('class="brand"') < 0 &&
   quickSrc.indexOf('brand-logo') < 0 &&
   /* 主题跟随：读 sj_theme + storage 同步 + 系统偏好兜底 */
@@ -240,33 +240,33 @@ const GREEN_HEXES = ['#2f6f5e', '#255a4c', '#63b79d', '#7cc9b0',
   '#1b2a26', '#2f4a42', '#a9cabd', '#141a18', '#3c5a50', '#bcd8cd'];
 /* 注释里允许写「上一代墨绿 #2f6f5e 已下线」这类说明，守卫只看真正的代码 */
 const quickCode = quickSrc.replace(/\/\*[\s\S]*?\*\//g, '').replace(/<!--[\s\S]*?-->/g, '');
-ok('随手记不再有上一代墨绿，也不再有按宽度分叉的第二套色卡',
-  /* 全页只有一份 light、一份 dark：宽窄屏共用 */
-  (quickSrc.match(/html\[data-theme="light"\] \{/g) || []).length === 1 &&
-  (quickSrc.match(/html\[data-theme="dark"\] \{/g) || []).length === 1 &&
-  /html\[data-theme="light"\] \{[\s\S]{0,900}--accent: #6a8a6d;/.test(quickSrc) &&
-  /html\[data-theme="dark"\] \{[\s\S]{0,900}--accent: #90b092;/.test(quickSrc) &&
-  /* 引导条是同族淡薄荷，不再是暖灰 #f1efeb，也不是上一代的淡绿 #eef5f1 */
-  /--desk-bg: #e9f0ea;/.test(quickSrc) &&
+ok('随手记不再有上一代墨绿：色卡改主程序石墨灰，页面/manifest 全量统一',
+  /* 基础块就是电脑端那套：石墨灰 + 中性灰引导条 */
+  /html\[data-theme="light"\] \{[\s\S]{0,240}--accent: #43403a;/.test(quickSrc) &&
+  /html\[data-theme="dark"\] \{[\s\S]{0,240}--accent: #d5d0c7;/.test(quickSrc) &&
+  /--desk-bg: #f1efeb;/.test(quickSrc) &&
   /* 代码里一格旧绿都没有（注释除外） */
   GREEN_HEXES.every((h) => quickCode.toLowerCase().indexOf(h) < 0) &&
   /* manifest 状态栏色与主程序两份 manifest 一致 */
-  /"theme_color": "#f5f7f3"/.test(quickMfSrc) &&
-  /"background_color": "#f5f7f3"/.test(quickMfSrc) &&
+  /"theme_color": "#f4f3ef"/.test(quickMfSrc) &&
+  /"background_color": "#f4f3ef"/.test(quickMfSrc) &&
   /* 图标说明文案同步：不再是「绿色铅笔」 */
   quickSrc.indexOf('绿色铅笔') < 0 &&
-  quickSrc.indexOf('玫瑰玻璃一笔') >= 0 &&
-  /* 深色下实心按钮换深色字（原先是 ≥981 才生效的补丁，现已收进基础规则） */
-  /html\[data-theme="dark"\] \.primary \{ color: #16201a; \}/.test(quickSrc));
-ok('随手记按宽窄屏分叉的第二套色卡已删除：只剩一份色卡 + 版面断点',
-  /* 全页只有一份 light、一份 dark（数 `] {` 而不是选择器，避免误伤 .primary 这类） */
-  (quickSrc.match(/html\[data-theme="light"\] \{/g) || []).length === 1 &&
-  (quickSrc.match(/html\[data-theme="dark"\] \{/g) || []).length === 1 &&
-  /* 版面断点仍在（卡片顶部对齐、底栏贴底） */
-  /@media \(max-width: 980px\) \{[\s\S]{0,120}body \{ justify-content: flex-start;/.test(quickSrc) &&
+  quickSrc.indexOf('淡粉便签笔') >= 0 &&
+  /* ≥981 块只留「深色实心按钮换深色字」，手机端蓝底仍配白字 */
+  /@media \(min-width: 981px\) \{[\s\S]{0,200}html\[data-theme="dark"\] \.primary \{ color: #1c1a17; \}/.test(quickSrc));
+ok('随手记手机端（≤980px）配色与主程序手机端一致：冷灰白+华为蓝，桌面不受影响',
+  /* 整块限定 max-width:980px */
+  /@media \(max-width: 980px\) \{[\s\S]{0,900}html\[data-theme="light"\] \{[\s\S]{0,300}--bg: #f5f5f7;[\s\S]{0,300}--accent: #0a59f7;/.test(quickSrc) &&
+  /@media \(max-width: 980px\) \{[\s\S]{0,900}html\[data-theme="dark"\] \{[\s\S]{0,300}--accent: #4d8fff;/.test(quickSrc) &&
   /* 品牌行（含朱砂印章）已整体移除，页面从标题直接开始 */
   quickSrc.indexOf('class="brand"') < 0 &&
-  quickSrc.indexOf('<div id="view"></div>') < quickSrc.indexOf('<div class="card">') + 60);
+  quickSrc.indexOf('<div id="view"></div>') < quickSrc.indexOf('<div class="card">') + 60 &&
+  /* 引导条在手机端也要换成冷灰，别留暖灰/绿底 */
+  /@media \(max-width: 980px\) \{[\s\S]{0,1200}--desk-bg: #f1f1f4;/.test(quickSrc) &&
+  /--desk-bg: #23272a;/.test(quickSrc) &&
+  /* 桌面端石墨灰基础块仍在，未被手机端块覆盖 */
+  /html\[data-theme="light"\] \{[\s\S]{0,240}--accent: #43403a;/.test(quickSrc));
 ok('随手记手机端卡片默认固定在偏上位置（一进入即在键盘上方，不依赖键盘事件）',
   /* 手机端 body 从居中改为顶部对齐 + 固定上边距 */
   /@media \(max-width: 980px\) \{[\s\S]{0,80}body \{ justify-content: flex-start; padding-top: clamp\(20px, 9vh, 84px\); \}/.test(quickSrc) &&
@@ -385,28 +385,28 @@ ok('两步菜单样式按截图：白卡圆角、两行、点按反馈',
   styleSrc.indexOf('min-height: 48px') >= 0 &&
   styleSrc.indexOf('.sj-manage-menu button + button') >= 0);
 
-/* 2026-12-04「留白」：手机端曾是独立的「华为蓝」一套，宽窄屏各一份色卡。
-   规范要求「图标取色 = 界面主色」，两套就必然会在某处对不上，所以整段拆掉：
-   现在全站只有基础块那一份鼠尾草色卡，媒体查询只负责版面。 */
-ok('云端不再有按宽度分叉的第二套色卡（手机端华为蓝已下线）',
-  /* 全站只有基础块那一份 light / 一份 dark */
-  (styleSrc.match(/html\[data-theme="light"\] \{/g) || []).length === 1 &&
-  (styleSrc.match(/html\[data-theme="dark"\] \{/g) || []).length === 1 &&
-  /* 基础块仍是留白那套 */
-  /html\[data-theme="light"\] \{[\s\S]{0,900}--bg: #f5f7f3;[\s\S]{0,700}--accent: #6a8a6d;/.test(styleSrc) &&
-  /html\[data-theme="dark"\] \{[\s\S]{0,900}--bg: #171b18;[\s\S]{0,700}--accent: #90b092;/.test(styleSrc) &&
-  styleSrc.indexOf('#0a59f7') < 0 &&
-  styleSrc.indexOf('#4d8fff') < 0);
-ok('电脑端（≥981px）只剩与配色无关的覆盖：去绿底加号、深色按钮换深字',
-  /* 品牌区改图标：不再有行楷 h1 与朱点，≥981 也不再靠 display:none 藏 logo */
+/* 华为备忘录配色：只在窄屏媒体查询里覆盖变量，桌面端米色+墨绿主题不动 */
+ok('华为配色仅在 ≤980px 覆盖，桌面端主题不受影响',
+  /@media \(max-width: 980px\)[\s\S]{0,300}html\[data-theme="light"\] \{[\s\S]{0,400}--accent: #0a59f7;/.test(styleSrc) &&
+  styleSrc.indexOf('--bg: #f5f5f7') >= 0 &&
+  styleSrc.indexOf('--surface: #ffffff') >= 0);
+ok('深色主题手机端主色同步为亮蓝',
+  /html\[data-theme="dark"\] \{\s*--accent: #4d8fff;/.test(styleSrc));
+ok('电脑端（≥981px）中性简约风：去印章朱点/行楷/绿底，强调色改石墨灰，不污染手机端',
+  /* 整块限定在 min-width:981px，手机端用独立的蓝色变量作用域 */
+  /@media \(min-width: 981px\) \{[\s\S]{0,900}html\[data-theme="light"\] \{[\s\S]{0,200}--accent: #43403a;/.test(styleSrc) &&
+  /@media \(min-width: 981px\) \{[\s\S]{0,900}html\[data-theme="dark"\] \{[\s\S]{0,200}--accent: #d5d0c7;/.test(styleSrc) &&
+  /* 品牌区改蓝粉图标：不再有行楷 h1 与朱点，≥981 也不再靠 display:none 藏 logo */
   !/\.brand-text h1/.test(styleSrc) &&
   !/\.seal\b/.test(styleSrc) &&
-  /\.logo \{\s*width: 50px; height: 40px;/.test(styleSrc) &&
-  /<span class="logo" aria-hidden="true"><\/span>/.test(indexSrc) &&
+  /\.logo \{\s*width: 40px; height: 40px;\s*object-fit: contain;/.test(styleSrc) &&
+  /<img class="logo" src="\/icons\/brand-nobg\.png/.test(indexSrc) &&
   /* 绿底加号改透明线性 */
   /@media \(min-width: 981px\) \{[\s\S]{0,1700}\.rail-new \{[\s\S]{0,120}background: transparent;/.test(styleSrc) &&
   /* 深色实心按钮换深色字，保证对比度 */
-  /html\[data-theme="dark"\] \.btn\.primary,/.test(styleSrc));
+  /html\[data-theme="dark"\] \.btn\.primary,/.test(styleSrc) &&
+  /* 手机端蓝色仍旧健在（没被误覆盖） */
+  styleSrc.indexOf('--accent: #0a59f7') >= 0);
 ok('标题小三角随正文色、选中分类篇数变蓝',
   /\.sj-home-title \.sj-caret \{[\s\S]{0,120}color: var\(--text\);/.test(styleSrc) &&
   styleSrc.indexOf('.sj-cat-row.on .sj-cat-n { color: var(--accent); }') >= 0);
@@ -1041,7 +1041,7 @@ const ICON_SET = [
   ['icon-maskable-512.png', 512, 2], ['icon-maskable-192.png', 192, 2],
   ['icon-quick-512.png', 512, 6], ['icon-quick-192.png', 192, 6],
   ['icon-quick-maskable-512.png', 512, 2], ['icon-quick-maskable-192.png', 192, 2],
-  /* apple-touch-icon / favicon 是母版玻璃砖派生物；侧栏品牌区只取那一笔（mark.png）。
+  /* apple-touch-icon / favicon 与侧栏品牌区同一枚「淡蓝便签 + 淡粉笔」。
      apple-touch-icon 必须满版不透明（iOS 透明会填黑），favicon 保留透明底。 */
   ['apple-touch-icon.png', 180, 2],
   ['favicon-16.png', 16, 6], ['favicon-32.png', 32, 6],
@@ -1244,16 +1244,15 @@ ok('触屏上不再留 :hover 底色（表头两颗按钮）',
   /@media \(hover: none\) \{[\s\S]{0,160}\.attach-head \.icon-btn:hover,[\s\S]{0,80}\.attach-head \.icon-btn:focus \{ background: transparent; \}/.test(styleSrc));
 
 console.log('\n收藏星标用金色');
-ok('--star-gold 在明暗两套主题里各一条',
-  (styleSrc.match(/--star-gold: #(?:b98a3e|d8b26a);/g) || []).length === 2);
+ok('--star-gold 在手机端与电脑端四套主题里都有',
+  (styleSrc.match(/--star-gold: #(?:c8892a|d8a44a|e8a317);/g) || []).length >= 4);
 ok('收藏按钮 / 列表卡 / 侧栏树三处星标都用金色',
   /#starBtn\.on \{ color: var\(--star-gold\); \}/.test(styleSrc)
   && /#starBtn\.on svg \{ fill: var\(--star-gold\); stroke: var\(--star-gold\); \}/.test(styleSrc)
   && /\.note-card-title svg \{[\s\S]{0,160}var\(--star-gold\)/.test(styleSrc)
   && /\.tree-note-title svg \{[\s\S]{0,160}var\(--star-gold\)/.test(styleSrc));
-ok('星标金色不随宽度分叉：手机与电脑同一个值',
-  /--star-gold: #b98a3e;/.test(styleSrc) && /--star-gold: #d8b26a;/.test(styleSrc) &&
-  !/@media \(min-width: 981px\)[\s\S]{0,600}--star-gold/.test(styleSrc));
+ok('电脑端（≥981px）中性风里星标仍然是金（功能色不跟着变灰）',
+  /@media \(min-width: 981px\)[\s\S]*--star-gold: #c8892a;[\s\S]*--star-gold: #d8a44a;/.test(styleSrc));
 
 console.log('\n编辑面收敛（Markdown / 富文本双模式已下线）');ok('顶栏不再有格式分段开关', !/id="formatSwitch"/.test(indexSrc) && !/data-format="md"/.test(indexSrc));
 ok('Markdown 源码框已从 DOM 移除', !/id="mdPane"/.test(indexSrc) && !/id="mdInput"/.test(indexSrc));
@@ -1372,9 +1371,9 @@ ok('大图层点任意处关闭，Esc 也能关',
   && /if \(LB && !LB\.classList\.contains\('hidden'\)\) \{ lightboxClose\(\); return; \}/.test(appSrc));
 
 console.log('\n标题 / 分类三角 / 导出 Word 图片（2026-11-22）');
-ok('页面标题就是「留白」', /<title>留白<\/title>/.test(indexSrc));
+ok('页面标题就是「拾笺」', /<title>拾笺<\/title>/.test(indexSrc));
 ok('PWA 名称就是「拾笺」', (() => {
-  try { return JSON.parse(fs.readFileSync(path.join(CLOUD, 'manifest.webmanifest'), 'utf8')).name === '留白'; }
+  try { return JSON.parse(fs.readFileSync(path.join(CLOUD, 'manifest.webmanifest'), 'utf8')).name === '拾笺'; }
   catch (_) { return false; }
 })());
 ok('分类名旁的小三角改成 12px SVG 箭头（原来是 9px 的 ▾ 字符）',
@@ -1414,10 +1413,10 @@ ok('裁剪逻辑与样式两端逐字节一致', (() => {
   // 这个断言会一直红、却掩盖真正的代码漂移。
   const lf = (s) => s.replace(/\r\n/g, '\n');
   const cut = (s, from, to) => { const a = s.indexOf(from), b = s.indexOf(to, a); return a >= 0 && b > a ? s.slice(a, b) : ''; };
-  const a1 = lf(cut(uiSrc, '  /* ---------------------------------------------------------- 图片裁剪', '  function bindImgResize(container, mode) {'));
-  const a2 = lf(cut(localApp, '  /* ---------------------------------------------------------- 图片裁剪', '  function bindImgResize(container, mode) {'));
-  const c1 = lf(cut(styleSrc, '/* ============================================================ 图片裁剪 */', '/* ============================================================ 标签管理 */'));
-  const c2 = lf(cut(localCss, '/* ============================================================ 图片裁剪 */', '/* ============================================================ 标签管理 */'));
+  const a1 = cut(lf(uiSrc), '  /* ---------------------------------------------------------- 图片裁剪', '  function bindImgResize(container, mode) {');
+  const a2 = cut(lf(localApp), '  /* ---------------------------------------------------------- 图片裁剪', '  function bindImgResize(container, mode) {');
+  const c1 = cut(lf(styleSrc), '/* ============================================================ 图片裁剪 */', '/* ============================================================ 标签管理 */');
+  const c2 = cut(lf(localCss), '/* ============================================================ 图片裁剪 */', '/* ============================================================ 标签管理 */');
   return !!a1 && a1 === a2 && !!c1 && c1 === c2;
 })());
 
@@ -1573,8 +1572,8 @@ const stripCmt = (s) => s
 const noOldGreen = (s) => stripCmt(s).indexOf('#2f6f5e') < 0 && stripCmt(s).indexOf('#63b79d') < 0;
 ok('旧墨绿 #2f6f5e 已全量下线：内联兜底 / 样式表 / SW / 下载页 / 共享脚本一格不留',
   noOldGreen(indexSrc)
-  && /id="sjBootRetry"[^>]*background:var\(--accent-soft/.test(indexSrc)
-  && /border-radius:14px;background:#6a8a6d/.test(indexSrc)
+  && /id="sjBootRetry"[^>]*background:#e3eeff/.test(indexSrc)
+  && /border-radius:14px;background:#43403a/.test(indexSrc)
   && noOldGreen(styleSrc) && noOldGreen(swSrc)
   && noOldGreen(fs.readFileSync(path.join(CLOUD, 'dl.html'), 'utf8'))
   && noOldGreen(fs.readFileSync(path.join(CLOUD, 'e2ee.js'), 'utf8'))
@@ -1619,10 +1618,9 @@ ok('抽屉与笔记详情各算一层，关层后回收多余的 history 记录'
   && /if \(window\.SJBackSync\) window\.SJBackSync\(\);\s*\}\s*$/m.test(appSrc.slice(appSrc.indexOf('    try { localStorage.removeItem(\'sj_opening_note\')'), appSrc.indexOf('    try { localStorage.removeItem(\'sj_opening_note\')') + 400)));
 ok('样式面板暴露 window 桥，供返回手势先收面板',
   /window\.SJCloseStyleSheet = closeStyleSheet;/.test(appSrc));
-ok('口令提示条跟随强调色：柔和底 + 实色按钮，不再是一条压在内容上的绿杠',
-  /\.pwd-tip \{[^}]*background: var\(--accent-soft\)/.test(styleSrc)
-  && /\.pwd-tip button \{[^}]*background: var\(--accent\)/.test(styleSrc)
-  && /html\[data-theme="dark"\] \.pwd-tip button \{ color: #16201a; \}/.test(styleSrc));
+ok('口令提示条跟随强调色，不再硬编码旧墨绿',
+  /\.pwd-tip \{[^}]*background: var\(--accent\)/.test(styleSrc)
+  && /html\[data-theme="dark"\] \.pwd-tip,[\s\S]{0,180}color: #1c1a17/.test(styleSrc));
 
 console.log('\n换块摘内联字号 / 标题层级（2026-11-25）');
 ok('换标题会清掉块内的内联 font-size，级别才看得出变化',
@@ -2326,7 +2324,7 @@ ok('正文太短、gap 降不到 4 时，滚到底标题也要走满（收尾兜
    1) 页面源码不许出现 SJText / fonts.css / sj-brand / SJBrand
    2) 云端目录里一个 .woff2 都不许有，也不许有 fonts.css
    3) SW 预缓存清单里没有任何字体，但要有品牌图标
-   4) 品牌区必须是 span.logo + mark.png 蒙版（不再有行楷字样，也不再是整块玻璃砖）
+   4) 品牌区必须是 img.logo 指向 brand-nobg.png（不再有行楷字样）
    5) 桌面端与云端共用同一条 --font-ui（本文件前面那条直接比对字符串） */
 (function testFontRetired() {
   /* 先剥注释：本文件里多处注释会解释「为什么弃用字体」，
@@ -2344,52 +2342,12 @@ ok('正文太短、gap 降不到 4 时，滚到底标题也要走满（收尾兜
 
   ok('字体全零：SW 预缓存里没有任何字体，但品牌图标在',
     ![...sw.ASSET_PATHS].some((p) => /\.woff2$/.test(p)) &&
-    sw.ASSET_PATHS.has('/icons/mark.png'));
+    sw.ASSET_PATHS.has('/icons/brand-nobg.png'));
 
-  ok('品牌区是单色笔触蒙版，不是行楷字样也不是整块位图',
-    fs.existsSync(path.join(CLOUD, 'icons', 'mark.png')) &&
-    /<span class="logo" aria-hidden="true"><\/span>/.test(indexSrc) &&
-    !/brand-text h1/.test(styleSrc) &&
-    !/src="\/icons\/brand-nobg/.test(indexSrc));
-
-  /* 云端这份 mark.png 和电脑端必须逐字节相同：两端 logo 用同一枚笔触，
-     一旦某边重新生成漏了另一边，两台设备看到的品牌区就长得不一样。 */
-  ok('品牌笔触蒙版：云端是「白 + alpha」的横长 256 图，且 mask 上色而不是 <img>',
-    (() => {
-      const p = path.join(CLOUD, 'icons', 'mark.png');
-      if (!fs.existsSync(p)) return false;
-      const b = fs.readFileSync(p);
-      const w = b.readUInt32BE(16), h = b.readUInt32BE(20);
-      /* 画布必须跟笔触同比例（约 2.06:1）。补成正方形后 contain 会按正方形算，
-         笔触只画到框高的 0.43 倍宽 —— 提示条和访问码页当初就是被这个坑坑到的。 */
-      return b.toString('ascii', 1, 4) === 'PNG' && b[25] === 6 &&
-        w === 256 && h > 80 && h < 180 && w / h > 1.9 && w / h < 2.3;
-    })() &&
-    /\.logo::before \{[\s\S]{0,220}background: var\(--accent\)/.test(styleSrc) &&
-    /\.logo::before \{[\s\S]{0,460}mask-image: url\("\/icons\/mark\.png\?sharecode=X4WPKTHLIN"\)/.test(styleSrc) &&
-    !/\.logo \{[^}]*object-fit/.test(styleSrc));
-})();
-
-/* ---------------------------------------------------------------
-   品牌笔触的三个落点（2026-12-04）
-   上一代是「accent 实心圆角块 + 白字」画法，散在侧栏、安装提示条、手机访问码页三处。
-   侧栏已改成单色蒙版，另外两处必须跟上 —— 否则同一个 App 里并存三种图标。
-   访问码页那份只能 base64 内联：未登录时 guardAccess 会把 /icons/* 也拦成登录页
-   HTML，mask 拿到的不是图 → 元素整体消失（不是「不遮罩」），这是踩过的坑。
-   --------------------------------------------------------------- */
-(function testBrandMarkEverywhere() {
-  ok('安装提示条图标是同一枚笔触蒙版，不再是 accent 方块 + 白字「留」',
-    /<div class="pwa-ico" aria-hidden="true"><\/div>/.test(pwaSrc) &&
-    /\.pwa-ico::before \{[\s\S]{0,260}background: var\(--accent\)/.test(styleSrc) &&
-    /\.pwa-ico::before \{[\s\S]{0,520}mask-image: url\("\/icons\/mark\.png\?sharecode=X4WPKTHLIN"\)/.test(styleSrc) &&
-    !/\.pwa-ico \{[^}]*border-radius/.test(styleSrc) &&
-    !/>留<\/div>/.test(pwaSrc));
-
-  ok('手机访问码页的品牌区也是笔触，且 base64 内联（未登录时 /icons/* 取不到图）',
-    /const MARK_PNG = 'data:image\/png;base64,[A-Za-z0-9+/=]{4000,}';/.test(serverSrc) &&
-    /\.logo::before\{content:"";position:absolute;inset:0;background:#6a8a6d;[\s\S]{0,320}url\("\$\{MARK_PNG\}"\) center\/contain no-repeat/.test(serverSrc) &&
-    /<div class="logo" aria-hidden="true"><\/div>/.test(serverSrc) &&
-    !/<div class="logo">拾<\/div>/.test(serverSrc));
+  ok('品牌区是图标而不是行楷字样',
+    fs.existsSync(path.join(CLOUD, 'icons', 'brand-nobg.png')) &&
+    /<img class="logo" src="\/icons\/brand-nobg\.png/.test(indexSrc) &&
+    !/brand-text h1/.test(styleSrc));
 })();
 
 console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败');

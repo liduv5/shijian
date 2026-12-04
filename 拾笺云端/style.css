@@ -1,7 +1,7 @@
 /* ============================================================
    拾笺 · 本地笔记库
    ============================================================ */
-/* 品牌改为图标（/icons/mark.png 蒙版笔触），不再需要只含「拾」「笺」的品牌字体子集。
+/* 品牌改为图标（/icons/brand-nobg.png），不再需要只含「拾」「笺」的品牌字体子集。
    2026-12-04 删除 sj-brand.woff2 后，全站 woff2 归零，首装预缓存不再含任何字体。 */
 /* 正文字体走系统栈（2026-12-04 起弃用 SJText 分片字体）：
    Windows → 微软雅黑 UI；iOS/macOS → 苹方；Android → HarmonyOS Sans / Noto Sans CJK。
@@ -18,11 +18,9 @@
   --font-mono: "JetBrains Mono", "SF Mono", "Cascadia Code", Consolas,
     "Liberation Mono", Menlo, monospace;
 
-  /* 圆角按「留白」规范统一到 8/12/16：控件 12、面板 16、
-     比改前的 7/10/14 更柔，贴近图标那块圆润玻璃。 */
-  --r-sm: 8px;
-  --r-md: 12px;
-  --r-lg: 16px;
+  --r-sm: 7px;
+  --r-md: 10px;
+  --r-lg: 14px;
   /* 320 = 原来 268 的内容区 + 52 的图标栏，内容区宽度与加栏前一致 */
   --sidebar-w: 320px;
   --list-w: 312px;
@@ -36,95 +34,81 @@
 }
 
 html[data-theme="light"] {
-  /* 2026-12-04「留白」改版：色卡不再从界面手感倒推，而是从这枚薄荷玻璃图标里
-     直接取色（玻璃顶 #f5f7f3 / 中段 #e3e8e0 / 笔触 #738d73 → 强调色略提饱和到 #6a8a6d）。
-     一条基调：冷调近白 + 清透薄荷 + 一抹鼠尾草绿，安静、通透、留白足。
-     四档明度（页面渐变 / 玻璃 chrome / 列表 --surface-2 / 编辑纯白）见文件下方骨架段，
-     这套色卡几乎全是近白，不靠明度分层会糊成一片。 */
-  --bg: #f5f7f3;
-  --surface: #ffffff;
-  --surface-2: #eef2ec;
-  --surface-3: #e3e8e0;
-  --border: #dbe3d8;
-  --border-strong: #c7d3c6;
-  --text: #2f3a30;
-  --text-2: #5c6a5c;
-  --text-3: #93a093;
-  /* 分类层级色卡：跟着主色走，深鼠尾草两档；层级仍靠缩进，颜色只做轻提示 */
-  --lv-0: #2a352c;
-  --lv-1: #3d4a3e;
-  --accent: #6a8a6d;
-  --accent-hover: #557258;
-  --accent-soft: rgba(106, 138, 109, .12);
-  --accent-line: rgba(106, 138, 109, .34);
-  /* 收藏星标：全站唯一的暖色点缀（琥珀），克制使用。
-     --star 留给保存状态的小圆点，不与收藏星共用。 */
-  --star: #b98a3e;
-  --star-gold: #b98a3e;
-  --danger: #b5654f;
-  --shadow-sm: 0 1px 2px rgba(47, 58, 48, .05);
-  --shadow-md: 0 8px 28px -12px rgba(47, 58, 48, .18);
-  --shadow-lg: 0 24px 60px -20px rgba(47, 58, 48, .28);
-  --code-bg: #223028;
-  --sel: rgba(106, 138, 109, .16);
-  /* 玻璃拟态：半透明白叠在页面渐变上，只有顶栏/侧栏/弹层/菜单/同步面板用它，
-     正文与编辑面绝不上模糊（会糊字）。--glass-line 是面板上缘那道 1px 亮边。 */
-  --glass: rgba(255, 255, 255, .5);
-  --glass-line: rgba(255, 255, 255, .8);
-  /* 页面底那条极淡竖向渐变，呼应玻璃顶到底的过渡（见 body 的 background-image） */
-  --bg-gradient: linear-gradient(160deg, #e8eee8, #dde6de);
+  --bg: #f4f3ef;
+  --surface: #fffefc;
+  --surface-2: #eceae4;
+  --surface-3: #e3e0d8;
+  --border: #e2dfd6;
+  --border-strong: #d3cfc4;
+  --text: #22201c;
+  --text-2: #6c675d;
+  --text-3: #9c968a;
+  /* 分类层级色卡：中性灰阶（不换色相，色弱与深色模式都成立）。只两档：
+     一级略深，二级及更深统一——层级主要靠缩进，颜色只做轻提示 */
+  --lv-0: #3a352d;   /* 10.9:1 一级 */
+  --lv-1: #4d483f;   /*  8.2:1 二级及更深 */
+  /* 2026-12-04：上一代墨绿强调色（#2f6f5e / #63b79d）全量下线。
+     基础块直接就是电脑端那套中性石墨灰，手机端由 ≤980px 覆盖成华为蓝——
+     两段合起来覆盖全部宽度，所以这里不再留「降级用墨绿」。 */
+  --accent: #43403a;
+  --accent-hover: #2e2c28;
+  --accent-soft: rgba(67, 64, 58, .09);
+  --accent-line: rgba(67, 64, 58, .26);
+  --star: #c8892a;
+  /* 收藏星标单独一个金色；--star 只留给保存状态的小圆点 */
+  --star-gold: #c8892a;
+  --danger: #c0442f;
+  --shadow-sm: 0 1px 2px rgba(34, 32, 28, .05);
+  --shadow-md: 0 8px 28px -10px rgba(34, 32, 28, .18);
+  --shadow-lg: 0 24px 60px -18px rgba(34, 32, 28, .28);
+  --code-bg: #23282b;
+  --sel: rgba(67, 64, 58, .13);
   /* 分类淡色：--ctN 对应 cat-core 调色板索引 0-7，卡片背景共用。
-     2026-12-04 起收敛到与薄荷同族的低饱和冷调，不再用原偏粉彩那套。 */
-  --ct0: #e9f0ea;
-  --ct1: #e6eef2;
-  --ct2: #f0eee6;
-  --ct3: #eaf1ea;
-  --ct4: #e6f0ef;
-  --ct5: #eaeef4;
-  --ct6: #eceaf1;
-  --ct7: #f1ece8;
+     浅色主题 = 主色 12% 混白；深色主题 = 主色 18% 混深底，避免夜间刺眼。 */
+  --ct0: #fceaeb;
+  --ct1: #fef1e8;
+  --ct2: #fdf8e6;
+  --ct3: #ebf6eb;
+  --ct4: #e8f8f9;
+  --ct5: #e9f2fc;
+  --ct6: #f3edfa;
+  --ct7: #ebecf8;
 }
 
 html[data-theme="dark"] {
-  --bg: #171b18;
-  --surface: #1e231f;
-  --surface-2: #262c27;
-  --surface-3: #2f362f;
-  --border: #333b33;
-  --border-strong: #454f45;
-  /* 分类淡色（深色主题）：同色相压到 11.8% 亮度混深底，不刺眼也不失辨识。
-     ct0/ct3 的浅色版几乎是同一个绿，深色下再拉开一点色相，否则八档里有俩一模一样。
-     饱和压到 13%、亮度 11.8%：第一版按 16% 混出来，暖档（沙色/藕色）在深底上
-     成了两块土黄大色块，夜里比正文还抢眼。 */
-  --ct0: #1a221b;
-  --ct1: #1a1f22;
-  --ct2: #22201a;
-  --ct3: #1a221a;
-  --ct4: #1a2221;
-  --ct5: #1a1d22;
-  --ct6: #1c1a22;
-  --ct7: #221e1a;
-  --text: #e6ece6;
-  --text-2: #a7b3a7;
-  --text-3: #74806f;
+  --bg: #141618;
+  --surface: #1b1e20;
+  --surface-2: #23272a;
+  --surface-3: #2c3134;
+  --border: #2c3134;
+  --border-strong: #3a4044;
+  /* 分类淡色（深色主题）：主色 18% 混深底，不刺眼。 */
+  --ct0: #40282a;
+  --ct1: #423225;
+  --ct2: #423c23;
+  --ct3: #273a2b;
+  --ct4: #213b3e;
+  --ct5: #233343;
+  --ct6: #322c41;
+  --ct7: #272a3e;
+  --text: #e9e6e0;
+  --text-2: #a3a7a3;
+  --text-3: #767c78;
   /* 深色主题同理：一级略亮，二级及更深统一 */
-  --lv-0: #dfe7df;
-  --lv-1: #c3cec4;
-  --accent: #90b092;
-  --accent-hover: #a6c6a8;
-  --accent-soft: rgba(144, 176, 146, .16);
-  --accent-line: rgba(144, 176, 146, .4);
-  --star: #d8b26a;
-  --star-gold: #d8b26a;
-  --danger: #cf7a63;
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, .3);
-  --shadow-md: 0 8px 28px -12px rgba(0, 0, 0, .55);
-  --shadow-lg: 0 24px 60px -20px rgba(0, 0, 0, .7);
-  --code-bg: #12160f;
-  --sel: rgba(144, 176, 146, .22);
-  --glass: rgba(44, 53, 45, .68);
-  --glass-line: rgba(255, 255, 255, .08);
-  --bg-gradient: linear-gradient(160deg, #1b211c, #141814);
+  --lv-0: #d8d3ca;   /* 12.2:1 */
+  --lv-1: #beb9af;   /*  9.3:1 */
+  --accent: #d5d0c7;
+  --accent-hover: #ece8e1;
+  --accent-soft: rgba(213, 208, 199, .13);
+  --accent-line: rgba(213, 208, 199, .32);
+  --star: #d8a44a;
+  --star-gold: #d8a44a;
+  --danger: #e07a63;
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, .25);
+  --shadow-md: 0 8px 28px -10px rgba(0, 0, 0, .55);
+  --shadow-lg: 0 24px 60px -18px rgba(0, 0, 0, .7);
+  --code-bg: #111415;
+  --sel: rgba(213, 208, 199, .18);
 }
 
 * { box-sizing: border-box; }
@@ -136,10 +120,7 @@ html, body {
 
 body {
   font-family: var(--font-ui);
-  /* 四档明度（1/4）：页面底。比纯白更冷更深一档，玻璃 chrome 才浮得起来。
-     先 background 兜底色，再叠 --bg-gradient；渐变写成变量，深色主题换自己那条。 */
   background: var(--bg);
-  background-image: var(--bg-gradient);
   color: var(--text);
   font-size: 14px;
   -webkit-font-smoothing: antialiased;
@@ -200,12 +181,7 @@ kbd {
 .sidebar {
   display: flex;
   flex-direction: row;
-  /* 四档明度（2/4）：玻璃 chrome。半透明白 + backdrop blur，压在页面渐变上，
-     才有「磨砂玻璃」的通透感。侧栏里滚动的是分类树，模糊半径压到 12px，
-     低端安卓也不至于掉帧。 */
-  background: var(--glass);
-  -webkit-backdrop-filter: blur(12px) saturate(1.15);
-  backdrop-filter: blur(12px) saturate(1.15);
+  background: var(--bg);
   border-right: 1px solid var(--border);
   min-height: 0;
   padding: 0;
@@ -230,8 +206,7 @@ kbd {
   gap: 6px;
   padding: 12px 0 10px;
   border-right: 1px solid var(--border);
-  /* 图标栏自己不铺底：透出侧栏那层玻璃，两块才是一整片，不会出现一道色差。 */
-  background: transparent;
+  background: var(--bg);
 }
 .rail-btn {
   position: relative;
@@ -285,7 +260,7 @@ html[data-theme="dark"] .rail-btn:hover { background: rgba(255, 255, 255, .09); 
 /* 深色底上用浅色半透明，反着来是为了对比度；一样无边框 */
 html[data-theme="dark"] .rail-btn[data-tip]::after {
   background: rgba(243, 240, 235, .88);
-  color: #16201a;
+  color: #1c1a17;
   box-shadow: 0 6px 18px -10px rgba(0, 0, 0, .8);
 }
 /* 新建：整条栏里唯一的实心色块，位置固定在最上，不跟工具混在一起 */
@@ -315,31 +290,27 @@ html[data-theme="dark"] .rail-btn[data-tip]::after {
   padding: 2px 6px 10px;
 }
 
-/* 左上角品牌：只留那一笔，去掉玻璃砖底（2026-12-04 二次调整）。
-   玻璃砖在浅色侧栏上是一块近白的板，砖边、内阴影、反光全都和底色打架，
-   看着像贴了个「白方块」。现在 PNG 只当 alpha 蒙版用（mark.png = 白 + alpha），
-   颜色由 --accent 决定 —— 深色主题自动变浅鼠尾草，不用再出第二份图；
-   顺带品牌区永远和主色同色，不会再出现「图标是绿的、强调色换了」的脱节。
-   阴影必须挂在父元素：CSS 里 filter 先于 mask 生效，同一元素上写 drop-shadow
-   会被自己的 mask 剪掉，只能让 ::before 承担 mask、父元素负责描影。 */
+/* 品牌图标：与电脑端同一枚「淡蓝便签 + 淡粉笔」（transparent PNG）。
+   2026-12-04 起不再用朱砂方块 + 行楷「拾笺」字样，两端品牌区彻底一致：
+   只留图标 + 一行小字统计。连带好处是云端最后一个 woff2（sj-brand 1KB）也能删掉，
+   全站字体 100% 走系统栈，离线打开不依赖任何字体文件。 */
 .logo {
-  width: 50px; height: 40px;
-  flex: none; position: relative; display: block;
+  width: 40px; height: 40px;
+  object-fit: contain;
+  flex: none;
   user-select: none;
-  /* 双层影：1px 贴身 + 3px 柔散。单层 1.5px 在 44px 尺寸下几乎看不出，
-       笔触像「印」在底上；两层才有纸张压痕那种浮起感。 */
-  filter: drop-shadow(0 1px 1px rgba(47, 58, 48, .26)) drop-shadow(0 2px 4px rgba(47, 58, 48, .18));
 }
-.logo::before {
-  content: ''; position: absolute; inset: 0;
-  background: var(--accent);
-  -webkit-mask-image: url("/icons/mark.png?sharecode=X4WPKTHLIN");
-  mask-image: url("/icons/mark.png?sharecode=X4WPKTHLIN");
-  -webkit-mask-size: contain; mask-size: contain;
-  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
-  -webkit-mask-position: center; mask-position: center;
+
+.brand-text { flex: 1; min-width: 0; }
+.brand-text span {
+  display: block;
+  font-size: 11px;
+  color: var(--text-3);
+  letter-spacing: .1em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-html[data-theme="dark"] .logo { filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .55)); }
 
 .icon-btn {
   width: 32px; height: 32px;
@@ -680,8 +651,7 @@ mark { background: rgba(255, 193, 7, .42); color: inherit; border-radius: 2px; p
 .list-pane {
   display: flex;
   flex-direction: column;
-  /* 四档明度（3/4）：列表列。比编辑面暗一档，白卡片带阴影浮起来才有层次。 */
-  background: var(--surface-2);
+  background: var(--surface);
   border-right: 1px solid var(--border);
   min-height: 0;
 }
@@ -1300,7 +1270,7 @@ html[data-theme="dark"] .tb-select {
 }
 .att-size { font-size: 11px; color: var(--text-3); margin-top: 1px; }
 /* 手机端「用系统浏览器下载」（intent 唤起后回来的备用入口） */
-.sj-browser-dl { display: inline-block; margin-top: 6px; padding: 6px 10px; border-radius: 8px; background: var(--accent, #6a8a6d); color: #fff; font-size: 12px; line-height: 1.3; text-decoration: none; border: none; }
+.sj-browser-dl { display: inline-block; margin-top: 6px; padding: 6px 10px; border-radius: 8px; background: var(--accent, #1a73e8); color: #fff; font-size: 12px; line-height: 1.3; text-decoration: none; border: none; }
 .sj-browser-dl:active { opacity: .7; }
 .att-acts {
   display: flex;
@@ -1358,7 +1328,7 @@ html[data-theme="dark"] .tb-select {
 .sj-tip.on { opacity: 1; transform: translateY(0); }
 html[data-theme="dark"] .sj-tip {
   background: rgba(243, 240, 235, .88);
-  color: #16201a;
+  color: #1c1a17;
   box-shadow: 0 6px 18px -10px rgba(0, 0, 0, .8);
 }
 
@@ -1491,10 +1461,7 @@ html[data-theme="dark"] .sj-tip {
   position: fixed;
   z-index: 200;
   min-width: 186px;
-  /* 右键菜单也走玻璃：它飘在正文之上，模糊半径给大一点，底色更接近纸白 */
-  background: var(--glass);
-  -webkit-backdrop-filter: blur(18px) saturate(1.2);
-  backdrop-filter: blur(18px) saturate(1.2);
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--r-md);
   box-shadow: var(--shadow-lg);
@@ -1565,9 +1532,7 @@ html[data-theme="dark"] .sj-tip {
 
 .modal {
   width: min(420px, calc(100vw - 40px));
-  background: var(--glass);
-  -webkit-backdrop-filter: blur(20px) saturate(1.2);
-  backdrop-filter: blur(20px) saturate(1.2);
+  background: var(--surface);
   border-radius: var(--r-lg);
   box-shadow: var(--shadow-lg);
   padding: 22px 22px 18px;
@@ -2002,7 +1967,7 @@ html[data-theme="dark"] .sj-tip {
   }
   .print-area .markdown-body blockquote {
     background: #f8f8f5 !important;
-    border-left: 2pt solid #6a8a6d;
+    border-left: 2pt solid #43403a;
     color: #333;
   }
   .print-area .markdown-body a { color: #111; text-decoration: none; }
@@ -2335,10 +2300,8 @@ html[data-theme="dark"] .sj-tip {
   width: 320px; max-width: calc(100vw - 32px);
   /* 手机屏幕矮：登录表单一屏放不下时内部滚动，否则「设置同步口令」会被挤到屏幕外 */
   max-height: calc(100dvh - 32px); overflow-y: auto;
-  background: var(--glass); border: 1px solid var(--border);
-  -webkit-backdrop-filter: blur(20px) saturate(1.2);
-  backdrop-filter: blur(20px) saturate(1.2);
-  border-radius: var(--r-lg); box-shadow: var(--shadow-lg);
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--r-lg); box-shadow: 0 18px 50px rgba(40, 33, 22, .22);
   padding: 16px; color: var(--text);
 }
 .sync-panel.hidden { display: none; }
@@ -2424,7 +2387,7 @@ img.sj-img-picked {
   border-radius: 999px;
   box-shadow: var(--shadow-lg, 0 24px 60px -18px rgba(34, 32, 28, .28));
   font-size: 12px;
-  color: var(--text-2, #5c6a5c);
+  color: var(--text-2, #6c675d);
   max-width: calc(100vw - 24px);
   flex-wrap: wrap;
   justify-content: center;
@@ -2434,7 +2397,7 @@ img.sj-img-picked {
 .img-sizer button {
   border: 1px solid var(--border, #e2dfd6);
   background: var(--surface, #fffefc);
-  color: var(--text, #2f3a30);
+  color: var(--text, #22201c);
   border-radius: 999px;
   padding: 4px 10px;
   font: inherit;
@@ -2446,11 +2409,11 @@ img.sj-img-picked {
   background: var(--accent-soft, rgba(47, 111, 94, .10));
   border-color: var(--accent-line, rgba(47, 111, 94, .28));
 }
-.img-sizer button.is-ghost { color: var(--text-3, #93a093); }
+.img-sizer button.is-ghost { color: var(--text-3, #9c968a); }
 .img-sizer button.is-close { padding: 4px 9px; font-size: 14px; line-height: 1; }
 .img-sizer input[type="range"] {
   width: 108px;
-  accent-color: var(--accent, #6a8a6d);
+  accent-color: var(--accent, #43403a);
   margin: 0 2px;
 }
 .img-sizer-pct {
@@ -2484,7 +2447,7 @@ body.crop-open { overflow: hidden; }
   border-radius: 16px;
   box-shadow: var(--shadow-lg, 0 24px 60px -18px rgba(34, 32, 28, .28));
   font-size: 13px;
-  color: var(--text, #2f3a30);
+  color: var(--text, #22201c);
 }
 .crop-head {
   display: flex; align-items: center; justify-content: space-between;
@@ -2495,9 +2458,9 @@ body.crop-open { overflow: hidden; }
 .crop-head .crop-x {
   border: 0; background: transparent; cursor: pointer;
   font-size: 20px; line-height: 1; padding: 0 4px;
-  color: var(--text-3, #93a093);
+  color: var(--text-3, #9c968a);
 }
-.crop-head .crop-x:hover { color: var(--text, #2f3a30); }
+.crop-head .crop-x:hover { color: var(--text, #22201c); }
 .crop-stage {
   display: table;
   position: relative;
@@ -2536,7 +2499,7 @@ body.crop-open { overflow: hidden; }
   width: 12px; height: 12px;
   box-sizing: border-box;
   background: #fff;
-  border: 1px solid var(--accent, #6a8a6d);
+  border: 1px solid var(--accent, #43403a);
   border-radius: 2px;
   box-shadow: 0 1px 3px rgba(0, 0, 0, .3);
 }
@@ -2557,7 +2520,7 @@ body.crop-open { overflow: hidden; }
 .crop-bar button {
   border: 1px solid var(--border, #e2dfd6);
   background: var(--surface, #fffefc);
-  color: var(--text, #2f3a30);
+  color: var(--text, #22201c);
   border-radius: 999px;
   padding: 4px 11px;
   font: inherit; font-size: 12px;
@@ -2569,13 +2532,13 @@ body.crop-open { overflow: hidden; }
   border-color: var(--accent-line, rgba(47, 111, 94, .28));
 }
 .crop-bar button.on {
-  background: var(--accent, #6a8a6d);
-  border-color: var(--accent, #6a8a6d);
+  background: var(--accent, #43403a);
+  border-color: var(--accent, #43403a);
   color: #fff;
 }
 .crop-size {
   margin-left: auto;
-  color: var(--text-3, #93a093);
+  color: var(--text-3, #9c968a);
   font-variant-numeric: tabular-nums;
   font-size: 12px;
 }
@@ -2586,7 +2549,7 @@ body.crop-open { overflow: hidden; }
 .crop-foot button {
   border: 1px solid var(--border, #e2dfd6);
   background: var(--surface, #fffefc);
-  color: var(--text, #2f3a30);
+  color: var(--text, #22201c);
   border-radius: 8px;
   padding: 6px 16px;
   font: inherit; font-size: 13px;
@@ -2594,8 +2557,8 @@ body.crop-open { overflow: hidden; }
 }
 .crop-foot button:hover { background: var(--accent-soft, rgba(47, 111, 94, .10)); }
 .crop-foot button.primary {
-  background: var(--accent, #6a8a6d);
-  border-color: var(--accent, #6a8a6d);
+  background: var(--accent, #43403a);
+  border-color: var(--accent, #43403a);
   color: #fff;
 }
 .crop-foot button.primary:hover { filter: brightness(1.06); }
@@ -2809,28 +2772,18 @@ body.crop-open { overflow: hidden; }
   }
   .pwa-tip.show { opacity: 1; transform: translate(-50%, 0); }
 
-  /* 引导条图标：上一代是 accent 实心圆角块 + 白字「留」，在整条提示里比文案还重。
-     现在和侧栏品牌区用同一枚笔触（mark.png 当 alpha 蒙版、--accent 上色），
-     父元素描影、::before 承担 mask —— 和 .logo 同一套写法，避免出现第三种画法。 */
   .pwa-ico {
     flex: 0 0 auto;
-    /* 框按笔触内容比例走（mark.png 的 alpha bbox 是 243×111 ≈ 2.19:1）。
-       之前给 36×29 这种近方框，contain 被高度限死，笔触只画到 29 宽、还剩一截空白，
-       在提示条里缩成一个小点。40×19 与侧栏 .logo 的实画尺寸（38×17）对齐。 */
-    width: 52px; height: 25px;
-    position: relative;
-    filter: drop-shadow(0 1px 1px rgba(47, 58, 48, .30));
-  }
-  .pwa-ico::before {
-    content: ''; position: absolute; inset: 0;
+    width: 34px; height: 34px; border-radius: 9px;
+    /* 上一代是墨绿渐变 + 衬线「拾」字，等于把旧品牌又摆回界面里。
+       2026-12-04 改跟随强调色（手机端华为蓝），字形走正文字体。 */
     background: var(--accent);
-    -webkit-mask-image: url("/icons/mark.png?sharecode=X4WPKTHLIN");
-    mask-image: url("/icons/mark.png?sharecode=X4WPKTHLIN");
-    -webkit-mask-size: contain; mask-size: contain;
-    -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
-    -webkit-mask-position: center; mask-position: center;
+    color: #fff;
+    font-family: var(--font-ui);
+    font-size: 17px; line-height: 1;
+    display: grid; place-items: center;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22);
   }
-  html[data-theme="dark"] .pwa-ico { filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .55)); }
   .pwa-txt { flex: 1 1 auto; min-width: 0; }
   .pwa-txt strong {
     display: block;
@@ -3160,16 +3113,16 @@ body.sj-tip-open:not(.sj-note-open) .sj-fab {
 
 /* 链接即口令提示 */
 .pwd-tip { position: fixed; left: 0; right: 0; bottom: 0; z-index: 9000; display: flex; align-items: center; gap: 12px;
-  /* 整条通栏实色强调色在浅薄荷底上过于抢眼（「强调克制」是同一条规范里的要求），
-     改成 accent-soft 底 + accent-line 上缘：仍然是「贴边横幅」的语义，
-     但不再是一条压在内容上的绿杠。文字走正文色，对比度反而更高。 */
-  padding: 10px 16px; background: var(--accent-soft); color: var(--text);
-  border-top: 1px solid var(--accent-line);
-  font-size: 13px; box-shadow: 0 -4px 16px rgba(47,58,48,.06); }
+  /* 以前这里硬编码旧墨绿 #2f6f5e：窄屏本是华为蓝、宽屏早已石墨灰，只剩这条
+     还停在上一代配色。跟随强调色后两端口径一致。 */
+  padding: 10px 16px; background: var(--accent); color: #fff; font-size: 13px; box-shadow: 0 -4px 16px rgba(0,0,0,.12); }
+/* 深色主题的强调色偏浅，白字会糊，换深色字 */
+html[data-theme="dark"] .pwd-tip,
+html[data-theme="dark"] .pwd-tip span,
+html[data-theme="dark"] .pwd-tip button { color: #1c1a17; }
 .pwd-tip span { flex: 1; line-height: 1.5; }
-.pwd-tip button { flex: none; border: 0; background: var(--accent); color: #fff; padding: 6px 14px; border-radius: 8px; cursor: pointer; font-size: 13px; }
-.pwd-tip button:hover { background: var(--accent-hover); }
-html[data-theme="dark"] .pwd-tip button { color: #16201a; }
+.pwd-tip button { flex: none; border: 0; background: rgba(255,255,255,.18); color: #fff; padding: 6px 14px; border-radius: 8px; cursor: pointer; font-size: 13px; }
+.pwd-tip button:hover { background: rgba(255,255,255,.3); }
 
 
 
@@ -3287,8 +3240,40 @@ html[data-theme="dark"] .pwd-tip button { color: #16201a; }
 @keyframes sj-lb-in { from { opacity: 0; } to { opacity: 1; } }
 
 @media (max-width: 980px) {
-  /* 2026-12-04「留白」：手机端不再另开一套华为蓝 —— 规范要的是「图标取色 = 界面主色」，
-     窄屏与桌面共用同一份鼠尾草色卡，只在下面按手机尺寸调排版。 */
+  /* ---- 华为备忘录配色（仅窄屏）----
+     照截图取色：浅灰底 / 纯白卡 / 华为蓝选中 / 中性灰文字。
+     只在此媒体查询内覆盖变量，桌面端仍用米色 + 石墨灰那套中性主题。 */
+  html[data-theme="light"] {
+    --bg: #f5f5f7;
+    --surface: #ffffff;
+    --surface-2: #f1f1f4;
+    --surface-3: #e8e8ec;
+    --border: #efeff2;
+    --border-strong: #dedee4;
+    --text: #1c1c1e;
+    --text-2: #6c6c72;
+    --text-3: #9b9ba1;
+    --accent: #0a59f7;
+    --accent-hover: #0846c4;
+    --accent-soft: rgba(10, 89, 247, .10);
+    --accent-line: rgba(10, 89, 247, .28);
+    --star: #e8a317;
+    --star-gold: #e8a317;
+    --danger: #e5484d;
+    --sel: rgba(10, 89, 247, .14);
+    --shadow-sm: 0 1px 3px rgba(20, 20, 26, .05);
+    --shadow-md: 0 8px 26px -10px rgba(20, 20, 26, .20);
+    --shadow-lg: 0 20px 46px -16px rgba(20, 20, 26, .26);
+  }
+  /* 深色主题保留深色表面，只把主色换成亮蓝，切换后仍是华为蓝品牌感 */
+  html[data-theme="dark"] {
+    --accent: #4d8fff;
+    --accent-hover: #6ba4ff;
+    --accent-soft: rgba(77, 143, 255, .16);
+    --accent-line: rgba(77, 143, 255, .38);
+    --sel: rgba(77, 143, 255, .22);
+  }
+
   /* ---- 首页头部两段：顶栏（大标题）+ 第二段（条数 + 胶囊搜索） ---- */
   .sj-home-head {
     display: block; flex: none;
@@ -4484,14 +4469,33 @@ html[data-theme="dark"] .pwd-tip button { color: #16201a; }
    整块只在 min-width:981px 生效，手机端一份不受影响。
    ============================================================ */
 @media (min-width: 981px) {
-  /* 强调色不再按宽度分叉：电脑端与手机端同一套鼠尾草绿（2026-12-04「留白」）。
-     这里只剩「与配色无关、但必须只在宽屏生效」的几条。 */
+  /* 强调色 → 中性石墨灰：浅色用深灰（配白字清楚），深色用浅灰（深底上清楚） */
+  html[data-theme="light"] {
+    --accent: #43403a;
+    --accent-hover: #2e2c28;
+    --accent-soft: rgba(67, 64, 58, .09);
+    --accent-line: rgba(67, 64, 58, .26);
+    --sel: rgba(67, 64, 58, .13);
+    --danger: #5f5a53;
+    --star: #6d6860;
+    --star-gold: #c8892a;
+  }
+  html[data-theme="dark"] {
+    --accent: #d5d0c7;
+    --accent-hover: #ece8e1;
+    --accent-soft: rgba(213, 208, 199, .13);
+    --accent-line: rgba(213, 208, 199, .32);
+    --sel: rgba(213, 208, 199, .18);
+    --danger: #b8b3aa;
+    --star: #b0aba2;
+    --star-gold: #d8a44a;
+  }
   /* 深色下 accent 变浅，实心按钮要换深色字才看得清 */
   html[data-theme="dark"] .btn.primary,
   html[data-theme="dark"] .btn.primary:hover,
-  html[data-theme="dark"] .sj-browser-dl { color: #16201a; }
+  html[data-theme="dark"] .sj-browser-dl { color: #1c1a17; }
   html[data-theme="dark"] .btn.danger,
-  html[data-theme="dark"] .btn.danger:hover { color: #16201a; }
+  html[data-theme="dark"] .btn.danger:hover { color: #1c1a17; }
 
   /* 品牌区：≥981 现在也用同一枚图标（原先这里把朱砂印章藏掉、只留行楷文字）
      —— 2026-12-04 两端统一成蓝粉图标，这条覆盖整体删除，交给基础规则。 */
@@ -4506,7 +4510,10 @@ html[data-theme="dark"] .pwd-tip button { color: #16201a; }
   .rail-new svg.ico { width: 19px; height: 19px; stroke-width: 1.6; }
 
   /* 口令提示条那处硬编码墨绿也一并中性化 */
-  /* 口令提示条不再按宽度分叉（原先这条把 ≥981 强行改成实色 accent） */
+  .pwd-tip { background: var(--accent); }
+  html[data-theme="dark"] .pwd-tip,
+  html[data-theme="dark"] .pwd-tip span,
+  html[data-theme="dark"] .pwd-tip button { color: #1c1a17; }
 }
 
 /* ============================================================ 宽屏（≥1440px） */

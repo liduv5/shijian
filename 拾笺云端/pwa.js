@@ -1,11 +1,11 @@
 /* ============================================================
-   留白 · 添加到手机桌面（PWA）
+   拾笺 · 添加到手机桌面（PWA）
    ------------------------------------------------------------
    作用：
      1. 注册 Service Worker（Chrome 判定「可安装」的必要条件，同时带来离线可读）
      2. 在合适的时候提示用户「添加到桌面」，并给出当前浏览器的具体步骤
      3. 处理桌面图标长按「新建笔记」快捷方式（?action=new）
-   只在手机端页面（留白云端）加载，桌面本地版不需要。
+   只在手机端页面（拾笺云端）加载，桌面本地版不需要。
    ============================================================ */
 (() => {
   'use strict';
@@ -54,7 +54,7 @@
          发布清单五处同步改：index.html 的 SWV、sw.js 的 VERSION、
          mobilesync.js 的 BUILD、quick.html 末尾注册脚本的 SWV、这里的兜底值。
          优先读内联脚本给的 SWV，保证各处 register() 用同一个脚本 URL。 */
-      const SW_BUILD = window.__SJ_SWV__ || '2026-12-04-019';
+      const SW_BUILD = window.__SJ_SWV__ || '2026-12-04-020';
       navigator.serviceWorker.register('/sw.js?sharecode=' + encodeURIComponent(sc) + '&v=' + SW_BUILD, { scope: '/' })
         .then((reg) => {
           pushCode(reg);
@@ -66,7 +66,7 @@
         })
         .then((reg) => { pushCode(reg); })
         .catch((e) => {
-          console.warn('[留白] Service Worker 注册失败：', e && e.message);
+          console.warn('[拾笺] Service Worker 注册失败：', e && e.message);
         });
     });
 
@@ -124,10 +124,10 @@
     if (installed || tipEl) return;
     tipEl = el(`
       <div class="pwa-tip" role="dialog" aria-label="添加到桌面">
-        <div class="pwa-ico" aria-hidden="true"></div>
+        <div class="pwa-ico">拾</div>
         <div class="pwa-txt">
-          <strong>把留白放到桌面</strong>
-          <span>全屏打开，点一下就到</span>
+          <strong>把拾笺放到桌面</strong>
+          <span>像 App 一样全屏打开，点一下就到</span>
         </div>
         <button class="pwa-go" type="button">添加</button>
         <button class="pwa-close" type="button" aria-label="以后再说">${'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>'}</button>
@@ -212,11 +212,11 @@
     if (isAndroid) {
       return {
         title: '添加到安卓桌面',
-        sub: '手机自带浏览器即可；没弹出安装提示时，从浏览器菜单里找「添加到主屏幕」。',
+        sub: '手机自带浏览器即可；长按没有「随手记」时，用 App 内的按钮或绿色铅笔图标。',
         steps: [
           { icon: ICON_DOTS, text: '点右上角的 <b>⋮</b> 菜单' },
           { icon: ICON_PLUS, text: '选择 <b>添加到主屏幕</b> 或 <b>安装应用</b>' },
-          { icon: ICON_SHARE, text: '确认后桌面会出现「留白」图标' },
+          { icon: ICON_SHARE, text: '确认后桌面会出现「拾笺」图标' },
         ],
       };
     }
@@ -225,7 +225,7 @@
       sub: '在浏览器菜单里找到「安装」或「添加到主屏幕」。',
       steps: [
         { icon: ICON_DOTS, text: '打开浏览器菜单' },
-        { icon: ICON_PLUS, text: '选择 <b>安装留白</b> / <b>添加到主屏幕</b>' },
+        { icon: ICON_PLUS, text: '选择 <b>安装拾笺</b> / <b>添加到主屏幕</b>' },
       ],
     };
   }
