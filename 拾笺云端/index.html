@@ -19,7 +19,7 @@
      内联兜底注册必须和 pwa.js / 速记页用**完全相同**的脚本 URL：两个不同
      v= 会互相顶替安装，每次启动都触发 controllerchange → 整页自动刷新，
      刚点开的列表抽屉被刷掉，看起来就是「闪一下又回到笔记」。 */
-  var SWV = '2026-12-04-009';
+  var SWV = '2026-12-04-010';
   window.__SJ_SWV__ = SWV;
   try {
     var saved = localStorage.getItem(SC_LS) || '';
@@ -276,13 +276,13 @@
     if (document.getElementById('sjBootFail')) return;
     var d = document.createElement('div');
     d.id = 'sjBootFail';
-    d.style.cssText = 'position:fixed;inset:0;z-index:99999;background:var(--bg, #f4f3ef);color:#1f2329;'
+    d.style.cssText = 'position:fixed;inset:0;z-index:99999;background:var(--bg, #f4f3ef);color:#22201c;'
       + 'font:15px/1.7 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;'
       + 'display:flex;align-items:center;justify-content:center;padding:24px';
     d.innerHTML = '<div style="max-width:340px;background:#fff;border-radius:16px;padding:32px 26px;'
       + 'text-align:center;box-shadow:0 8px 32px rgba(0,0,0,.08)">'
       + '<div style="font-size:19px;font-weight:600;margin-bottom:10px">拾笺没能加载完</div>'
-      + '<div style="font-size:13px;color:#4e5969;margin-bottom:20px">可能是网络不稳，或访问链接不完整。'
+      + '<div style="font-size:13px;color:#6c675d;margin-bottom:20px">可能是网络不稳，或访问链接不完整。'
       + '点下面的按钮用完整链接重新打开。</div>'
       + '<button id="sjBootRetry" style="width:100%;padding:12px;border:1px solid #cfe0fb;border-radius:10px;'
       + 'background:#e3eeff;color:#0b57d0;font-size:15px;font-weight:600">重新打开拾笺</button></div>';
@@ -329,7 +329,7 @@
 })();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
-<meta name="theme-color" content="#faf7f2">
+<meta name="theme-color" content="#f4f3ef">
 <meta name="color-scheme" content="light dark">
 <title>拾笺</title>
 <link rel="stylesheet" href="/style.css?sharecode=X4WPKTHLIN">

@@ -2689,7 +2689,7 @@ html[data-theme="dark"] .sj-tip {
   background: var(--accent); color: #fff; font-size: 14px; cursor: pointer;
   margin-top: 8px; transition: background .16s ease;
 }
-.sync-panel .auth-btn:hover { background: var(--accent-hover, #285f51); }
+.sync-panel .auth-btn:hover { background: var(--accent-hover, #2e2c28); }
 .sync-panel .auth-btn:disabled { opacity: .6; cursor: default; }
 .sync-panel .auth-btn.ghost { background: transparent; color: var(--accent); border: 1px solid var(--border-strong); }
 .sync-panel .auth-btn.ghost:hover { background: var(--surface-2, #f0efe9); }
@@ -2836,7 +2836,7 @@ body.crop-open { overflow: hidden; }
   width: 12px; height: 12px;
   box-sizing: border-box;
   background: #fff;
-  border: 1px solid var(--accent, #2f6f5e);
+  border: 1px solid var(--accent, #43403a);
   border-radius: 2px;
   box-shadow: 0 1px 3px rgba(0, 0, 0, .3);
 }
@@ -2869,8 +2869,8 @@ body.crop-open { overflow: hidden; }
   border-color: var(--accent-line, rgba(47, 111, 94, .28));
 }
 .crop-bar button.on {
-  background: var(--accent, #2f6f5e);
-  border-color: var(--accent, #2f6f5e);
+  background: var(--accent, #43403a);
+  border-color: var(--accent, #43403a);
   color: #fff;
 }
 .crop-size {
@@ -2894,8 +2894,8 @@ body.crop-open { overflow: hidden; }
 }
 .crop-foot button:hover { background: var(--accent-soft, rgba(47, 111, 94, .10)); }
 .crop-foot button.primary {
-  background: var(--accent, #2f6f5e);
-  border-color: var(--accent, #2f6f5e);
+  background: var(--accent, #43403a);
+  border-color: var(--accent, #43403a);
   color: #fff;
 }
 .crop-foot button.primary:hover { filter: brightness(1.06); }

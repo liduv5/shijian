@@ -6,15 +6,15 @@
 <title>拾笺 · 正在保存</title>
 <style>
   html,body{height:100%}
-  body{margin:0;background:#f5f6fa;color:#1f2329;font:14px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;
+  body{margin:0;background:#f4f3ef;color:#22201c;font:14px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;
        display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;text-align:center}
   .box{max-width:340px;width:100%}
-  .spin{width:34px;height:34px;border:3px solid #e3e6eb;border-top-color:#2f6f5e;border-radius:50%;
+  .spin{width:34px;height:34px;border:3px solid #e3e6eb;border-top-color:#43403a;border-radius:50%;
         margin:0 auto 16px;animation:r 0.9s linear infinite}
   @keyframes r{to{transform:rotate(360deg)}}
-  .t{font-size:15px;color:#1f2329}
-  .s{font-size:12px;color:#86909c;margin-top:8px;min-height:18px}
-  #fb{display:none;margin-top:16px;background:#2f6f5e;color:#fff;text-decoration:none;
+  .t{font-size:15px;color:#22201c}
+  .s{font-size:12px;color:#6c675d;margin-top:8px;min-height:18px}
+  #fb{display:none;margin-top:16px;background:#43403a;color:#fff;text-decoration:none;
       padding:12px 16px;border-radius:8px;font-size:15px}
   #fb.show{display:block}
   /* -64：`#close`「让拾笺回到前台」整块删除 —— 真机上点了完全没反应（连系统选择框都
@@ -56,7 +56,7 @@
   var p = new URLSearchParams(location.search);
   var sc = p.get('sharecode') || 'X4WPKTHLIN';
   var name = p.get('name') || '文件';
-  var SWV = '2026-12-04-009';
+  var SWV = '2026-12-04-010';
   var msgEl = document.getElementById('msg');
   var subEl = document.getElementById('sub');
   var spinEl = document.getElementById('spin');

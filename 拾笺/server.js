@@ -1435,18 +1435,18 @@ font:16px/1.6 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-seri
 background:#f6f5f2;color:#2c2c2c}
 .card{width:100%;max-width:340px;background:#fff;border-radius:18px;padding:32px 24px;
 box-shadow:0 8px 32px rgba(0,0,0,.08);text-align:center}
-.logo{width:56px;height:56px;margin:0 auto 18px;border-radius:16px;background:#2f6f5e;color:#fff;
+.logo{width:56px;height:56px;margin:0 auto 18px;border-radius:16px;background:#43403a;color:#fff;
 font:600 28px/56px Georgia,serif}
 h1{font-size:19px;font-weight:600;margin-bottom:6px}
 p{font-size:13.5px;color:#8a8a86;margin-bottom:22px;line-height:1.55}
 input{width:100%;padding:14px 16px;font-size:24px;letter-spacing:10px;text-align:center;
 border:1.5px solid #e2e0db;border-radius:12px;outline:none;background:#fbfaf8;
 font-variant-numeric:tabular-nums;font-weight:600;color:#2c2c2c}
-input:focus{border-color:#2f6f5e;background:#fff}
+input:focus{border-color:#43403a;background:#fff}
 input::placeholder{font-size:15px;letter-spacing:1px;color:#b9b5ac;font-weight:400}
 button{width:100%;margin-top:14px;padding:14px;font-size:16px;font-weight:600;color:#fff;
-background:#2f6f5e;border:0;border-radius:12px;cursor:pointer}
-button:active{background:#245547}
+background:#43403a;border:0;border-radius:12px;cursor:pointer}
+button:active{background:#2e2c28}
 button:disabled{opacity:.55}
 .err{min-height:20px;margin-top:12px;font-size:13px;color:#c0392b}
 @media (prefers-color-scheme:dark){

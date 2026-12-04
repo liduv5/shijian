@@ -11,7 +11,7 @@
            所有 js/css 全部 403 —— 表现为「界面在、进度条卡住、按钮点不动」。
            所以每个同源请求都由 SW 主动补上访问码，不依赖 cookie。
    ============================================================ */
-const VERSION = 'sj-2026-12-04-009';
+const VERSION = 'sj-2026-12-04-010';
 const CACHE = 'shijian-' + VERSION;
 
 const SC_KEY = 'sharecode';
@@ -185,14 +185,14 @@ function offlinePage() {
   const url = self.location.origin + '/' + scSuffix();
   return new Response(
     '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-    + '<title>拾笺</title><body style="margin:0;background:#f5f6fa;color:#1f2329;'
+    + '<title>拾笺</title><body style="margin:0;background:#f4f3ef;color:#22201c;'
     + 'font:15px/1.7 -apple-system,BlinkMacSystemFont,\'PingFang SC\',sans-serif;display:flex;'
     + 'align-items:center;justify-content:center;min-height:100vh;padding:24px;box-sizing:border-box">'
     + '<div style="max-width:340px;background:#fff;border-radius:16px;padding:32px 26px;text-align:center;'
     + 'box-shadow:0 8px 32px rgba(0,0,0,.08)">'
     + '<div style="font-size:19px;font-weight:600;margin-bottom:10px">暂时打不开拾笺</div>'
-    + '<div style="font-size:13px;color:#4e5969;margin-bottom:20px">请检查网络，或用完整访问链接重新打开。</div>'
-    + '<a href="' + url + '" style="display:block;padding:12px;border-radius:10px;background:#2f6f5e;'
+    + '<div style="font-size:13px;color:#6c675d;margin-bottom:20px">请检查网络，或用完整访问链接重新打开。</div>'
+    + '<a href="' + url + '" style="display:block;padding:12px;border-radius:10px;background:#43403a;'
     + 'color:#fff;text-decoration:none;font-size:15px">用完整链接打开</a></div></body>',
     { headers: { 'Content-Type': 'text/html; charset=utf-8' }, status: 200 }
   );

@@ -15,7 +15,7 @@ const crypto = require('crypto');
 
 const CLOUD = path.join(__dirname, '..');
 const DESKTOP = path.join(CLOUD, '..', '拾笺');
-const BUILD = '2026-12-04-009';
+const BUILD = '2026-12-04-010';
 const SC = 'X4WPKTHLIN';
 const SHARED = ['export.js', 'sjplus.js', 'sjplus.css', 'backlinks.js', 'conflict.js', 'diffview.js', 'fts.js',
   /* 2026-11-26：富文本⇄Markdown 的内核也收成两端一份，
@@ -213,9 +213,9 @@ ok('随手记页配色/字体/主题与拾笺主程序统一',
   /--font-ui: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei UI"/.test(quickSrc) &&
   quickSrc.match(/--font-ui:([^;]+);/)[1].replace(/\s+/g, ' ') ===
     styleSrc.match(/--font-ui:([^;]+);/)[1].replace(/\s+/g, ' ') &&
-  /* 明暗两套色卡与主程序同色值 */
-  /html\[data-theme="light"\] \{[\s\S]{0,200}--bg: #f4f3ef;[\s\S]{0,300}--accent: #2f6f5e;/.test(quickSrc) &&
-  /html\[data-theme="dark"\] \{[\s\S]{0,200}--bg: #141618;[\s\S]{0,300}--accent: #63b79d;/.test(quickSrc) &&
+  /* 明暗两套色卡与主程序同色值（电脑端基础块 = 中性石墨灰） */
+  /html\[data-theme="light"\] \{[\s\S]{0,240}--bg: #f4f3ef;[\s\S]{0,360}--accent: #43403a;/.test(quickSrc) &&
+  /html\[data-theme="dark"\] \{[\s\S]{0,240}--bg: #141618;[\s\S]{0,360}--accent: #d5d0c7;/.test(quickSrc) &&
   /* 组件全部走变量，不再硬编码主色 */
   /background: var\(--accent\); color: #fff;/.test(quickSrc) &&
   /background: var\(--bg\); color: var\(--text\);/.test(quickSrc) &&
@@ -231,18 +231,30 @@ ok('随手记页配色/字体/主题与拾笺主程序统一',
   /* 电脑宽屏底栏收进卡片宽度，不再横贯全屏 */
   /@media \(max-width: 600px\)/.test(quickSrc) &&
   /width: min\(520px, calc\(100% - 36px\)\);/.test(quickSrc));
-ok('随手记电脑端（≥981px）中性简约风：去印章朱点/行楷/墨绿，强调色改石墨灰，不污染手机端',
-  /* 整块限定 min-width:981px */
-  /@media \(min-width: 981px\) \{[\s\S]{0,900}html\[data-theme="light"\] \{[\s\S]{0,300}--accent: #43403a;/.test(quickSrc) &&
-  /@media \(min-width: 981px\) \{[\s\S]{0,900}html\[data-theme="dark"\] \{[\s\S]{0,300}--accent: #d5d0c7;/.test(quickSrc) &&
-  /* 品牌行 DOM 已移除，桌面无需再隐藏印章（全局无 brand 元素） */
-  quickSrc.indexOf('class="brand"') < 0 &&
-  /* 深色实心按钮换深色字 */
-  /@media \(min-width: 981px\) \{[\s\S]{0,1500}html\[data-theme="dark"\] \.primary \{ color: #1c1a17; \}/.test(quickSrc) &&
-  /* 桌面绿色提示条也中性化 */
+/* 2026-12-04：随手记曾长期停在上一代墨绿品牌（强调色 #2f6f5e、引导条淡绿底、
+   manifest 墨绿状态栏、墨绿铅笔图标），主程序却早已是「电脑端石墨灰 / 手机端华为蓝」。
+   这条守两件事：① 三档色卡与主程序同源；② 页面 + manifest + 图标里一格绿都不留。 */
+const quickMfSrc = fs.readFileSync(path.join(CLOUD, 'quick.webmanifest'), 'utf8');
+const GREEN_HEXES = ['#2f6f5e', '#255a4c', '#63b79d', '#7cc9b0',
+  '#eef5f1', '#cfe2d8', '#3c5d51', '#b9d3c6', '#2b4a3f',
+  '#1b2a26', '#2f4a42', '#a9cabd', '#141a18', '#3c5a50', '#bcd8cd'];
+/* 注释里允许写「上一代墨绿 #2f6f5e 已下线」这类说明，守卫只看真正的代码 */
+const quickCode = quickSrc.replace(/\/\*[\s\S]*?\*\//g, '').replace(/<!--[\s\S]*?-->/g, '');
+ok('随手记不再有上一代墨绿：色卡改主程序石墨灰，页面/manifest 全量统一',
+  /* 基础块就是电脑端那套：石墨灰 + 中性灰引导条 */
+  /html\[data-theme="light"\] \{[\s\S]{0,240}--accent: #43403a;/.test(quickSrc) &&
+  /html\[data-theme="dark"\] \{[\s\S]{0,240}--accent: #d5d0c7;/.test(quickSrc) &&
   /--desk-bg: #f1efeb;/.test(quickSrc) &&
-  /* 全局色卡仍是墨绿（供桌面基准与降级），手机端由下方 ≤980px 块覆盖成蓝 */
-  /html\[data-theme="light"\] \{[\s\S]{0,200}--accent: #2f6f5e;/.test(quickSrc));
+  /* 代码里一格旧绿都没有（注释除外） */
+  GREEN_HEXES.every((h) => quickCode.toLowerCase().indexOf(h) < 0) &&
+  /* manifest 状态栏色与主程序两份 manifest 一致 */
+  /"theme_color": "#f4f3ef"/.test(quickMfSrc) &&
+  /"background_color": "#f4f3ef"/.test(quickMfSrc) &&
+  /* 图标说明文案同步：不再是「绿色铅笔」 */
+  quickSrc.indexOf('绿色铅笔') < 0 &&
+  quickSrc.indexOf('淡粉便签笔') >= 0 &&
+  /* ≥981 块只留「深色实心按钮换深色字」，手机端蓝底仍配白字 */
+  /@media \(min-width: 981px\) \{[\s\S]{0,200}html\[data-theme="dark"\] \.primary \{ color: #1c1a17; \}/.test(quickSrc));
 ok('随手记手机端（≤980px）配色与主程序手机端一致：冷灰白+华为蓝，桌面不受影响',
   /* 整块限定 max-width:980px */
   /@media \(max-width: 980px\) \{[\s\S]{0,900}html\[data-theme="light"\] \{[\s\S]{0,300}--bg: #f5f5f7;[\s\S]{0,300}--accent: #0a59f7;/.test(quickSrc) &&
@@ -250,8 +262,11 @@ ok('随手记手机端（≤980px）配色与主程序手机端一致：冷灰�
   /* 品牌行（含朱砂印章）已整体移除，页面从标题直接开始 */
   quickSrc.indexOf('class="brand"') < 0 &&
   quickSrc.indexOf('<div id="view"></div>') < quickSrc.indexOf('<div class="card">') + 60 &&
-  /* 桌面端 ≥981px 石墨灰块仍在，未被手机端块覆盖 */
-  /@media \(min-width: 981px\) \{[\s\S]{0,900}html\[data-theme="light"\] \{[\s\S]{0,300}--accent: #43403a;/.test(quickSrc));
+  /* 引导条在手机端也要换成冷灰，别留暖灰/绿底 */
+  /@media \(max-width: 980px\) \{[\s\S]{0,1200}--desk-bg: #f1f1f4;/.test(quickSrc) &&
+  /--desk-bg: #23272a;/.test(quickSrc) &&
+  /* 桌面端石墨灰基础块仍在，未被手机端块覆盖 */
+  /html\[data-theme="light"\] \{[\s\S]{0,240}--accent: #43403a;/.test(quickSrc));
 ok('随手记手机端卡片默认固定在偏上位置（一进入即在键盘上方，不依赖键盘事件）',
   /* 手机端 body 从居中改为顶部对齐 + 固定上边距 */
   /@media \(max-width: 980px\) \{[\s\S]{0,80}body \{ justify-content: flex-start; padding-top: clamp\(20px, 9vh, 84px\); \}/.test(quickSrc) &&
@@ -1026,7 +1041,7 @@ const ICON_SET = [
 ];
 const manifestSrc = fs.readFileSync(path.join(CLOUD, 'manifest.webmanifest'), 'utf8');
 const quickManifestSrc = fs.readFileSync(path.join(CLOUD, 'quick.webmanifest'), 'utf8');
-ok('图标换新：暖橙「笔记」+ 墨绿「随手记」，11 个尺寸齐全且透明/满版各就各位',
+ok('图标换新：蓝粉「笔记」+ 淡粉底「随手记」，11 个尺寸齐全且透明/满版各就各位',
   ICON_SET.every(([n, w, c]) => {
     const p = path.join(CLOUD, 'icons', n);
     if (!fs.existsSync(p)) return false;
@@ -1036,6 +1051,17 @@ ok('图标换新：暖橙「笔记」+ 墨绿「随手记」，11 个尺寸齐�
   /"purpose": "any"/.test(manifestSrc) && /"purpose": "maskable"/.test(manifestSrc) &&
   /"purpose": "any"/.test(quickManifestSrc) && /"purpose": "maskable"/.test(quickManifestSrc) &&
   /'\/icons\/icon-192\.png'/.test(swSrc) && /'\/icons\/icon-512\.png'/.test(swSrc));
+/* 随手记图标从「墨绿铅笔」换成「蓝粉便签笔 + 淡粉底」后，必须仍与主图标可区分：
+   两个图标长得一模一样，手机上就分不清哪个是随手记了。 */
+ok('随手记图标与拾笺主图标可区分（不是同一份文件），且 manifest/SW 都指向它',
+  fs.readFileSync(path.join(CLOUD, 'icons', 'icon-quick-512.png')).equals(
+    fs.readFileSync(path.join(CLOUD, 'icons', 'icon-512.png'))) === false &&
+  fs.readFileSync(path.join(CLOUD, 'icons', 'icon-quick-192.png')).equals(
+    fs.readFileSync(path.join(CLOUD, 'icons', 'icon-192.png'))) === false &&
+  /\/icons\/icon-quick-192\.png/.test(quickManifestSrc) &&
+  /\/icons\/icon-quick-maskable-512\.png/.test(quickManifestSrc) &&
+  /'\/icons\/icon-quick-192\.png'/.test(swSrc) &&
+  /'\/icons\/icon-quick-maskable-512\.png'/.test(swSrc));
 
 /* 品牌统一守卫：favicon 曾经是一条 data-URI SVG，朱砂底 + 楷体「拾」
    （font-family='KaiTi,STKaiti,serif'）。那是全站最后一处楷体字样，
@@ -1526,10 +1552,22 @@ ok('app.js 暴露构建号供内联守卫比对',
 /* 兜底页与更新提示条是内联写死的（必须不依赖 style.css），但颜色不能停在旧墨绿：
    界面早已是宽屏石墨灰 / 窄屏华为蓝，墨绿只在两者之间的灰色地带出现。
    2026-11-24 用户嫌兜底页那颗深石墨按钮不好看，改成淡蓝底 + 深蓝字。 */
-ok('内联兜底 UI 不再写死旧墨绿 #2f6f5e',
-  indexSrc.indexOf('#2f6f5e') < 0
+/* 2026-12-04：全站换掉上一代墨绿后，这条守住「除了注释，任何文件都不许再写死 #2f6f5e」。
+   注释里允许出现（用来记录这一代下线），所以先剥注释再查。 */
+const stripCmt = (s) => s
+  .replace(/\/\*[\s\S]*?\*\//g, '')
+  .replace(/<!--[\s\S]*?-->/g, '')
+  .toLowerCase();
+const noOldGreen = (s) => stripCmt(s).indexOf('#2f6f5e') < 0 && stripCmt(s).indexOf('#63b79d') < 0;
+ok('旧墨绿 #2f6f5e 已全量下线：内联兜底 / 样式表 / SW / 下载页 / 共享脚本一格不留',
+  noOldGreen(indexSrc)
   && /id="sjBootRetry"[^>]*background:#e3eeff/.test(indexSrc)
-  && /border-radius:14px;background:#43403a/.test(indexSrc));
+  && /border-radius:14px;background:#43403a/.test(indexSrc)
+  && noOldGreen(styleSrc) && noOldGreen(swSrc)
+  && noOldGreen(fs.readFileSync(path.join(CLOUD, 'dl.html'), 'utf8'))
+  && noOldGreen(fs.readFileSync(path.join(CLOUD, 'e2ee.js'), 'utf8'))
+  && noOldGreen(fs.readFileSync(path.join(CLOUD, 'mobilesync.js'), 'utf8'))
+  && noOldGreen(fs.readFileSync(path.join(CLOUD, 'export.js'), 'utf8')));
 ok('慢网首屏不误报「没能加载完」（10s 重载 / 18s 才提示 / 脚本报错立即提示）',
   /if \(tries === 10 && !reloaded\)/.test(indexSrc)
   && /if \(tries >= 18 && !panel\)/.test(indexSrc)
