@@ -16,8 +16,12 @@
 maskable 用淡薄荷满版垫底再把玻璃砖铺满：
 Android 的圆形／方形遮罩会裁掉砖自己的圆角，垫底色与砖边缘同族，裁完看不出接缝。
 """
+import io
 import os
+import struct
 import sys
+
+import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 DESK = r"D:\Program Files\shijian\拾笺\public\icons"
@@ -136,22 +140,133 @@ def brand_mark(im, size=256):
 ICO_SIZES = (16, 24, 32, 48, 64, 128, 256)
 
 
-def plate_icon(im, size):
-    """桌面快捷方式的图标：整块玻璃砖，圆角以外全透明。
+def _rounded_mask(size, ratio, ss=4):
+    rad = max(2, int(round(size * ratio)))
+    big = Image.new("L", (size * ss, size * ss), 0)
+    ImageDraw.Draw(big).rounded_rectangle(
+        [0, 0, size * ss - 1, size * ss - 1], radius=rad * ss, fill=255)
+    return big.resize((size, size), Image.LANCZOS)
 
-    2026-12-04 用户明确要求：「只保留这个，圆角部分以外做成透明，玻璃的质感还是要有，
-    不能只有个笔触」—— 前一版曾把砖去掉只留一笔，被否掉了。
 
-    母版本身就是「满版裁切 + 圆角 alpha=0」，所以这里只做等比缩放，不裁不垫：
-    圆角外那 4.4% 面积（半径约 23% 边长）始终是 alpha=0，桌面上直接透出壁纸。
-    千万不要为了「看起来更满」去放大或补方 —— 那会把圆角顶出画布，四角变成实心方块。
+def _premult_resize(rgba, out):
+    """预乘 alpha 再缩放。
+
+    母版的 alpha 是硬边（只有 0/255），直接缩 RGBA 会让轮廓外的透明像素取到边缘的亮色，
+    结果就是图标外圈多一道白晕、内圈压出一道暗环 —— 桌面上看起来像「一块板下压着阴影」。
+    预乘之后轮廓外 alpha=0，亮色漏不出去。
     """
-    return im.resize((size, size), Image.LANCZOS)
+    arr = np.asarray(rgba, dtype=np.float32)
+    al = arr[..., 3:4] / 255.0
+    pre = np.concatenate([arr[..., :3] * al, arr[..., 3:4]], axis=2)
+    small = np.asarray(Image.fromarray(pre.astype(np.uint8)).resize((out, out), Image.LANCZOS),
+                       dtype=np.float32)
+    a2 = small[..., 3:4] / 255.0
+    rgb = np.where(a2 > 1e-4, small[..., :3] / np.maximum(a2, 1e-4), 0)
+    return Image.fromarray(np.concatenate([np.clip(rgb, 0, 255), small[..., 3:4]], axis=2)
+                           .astype(np.uint8), "RGBA")
+
+
+def pen_mask(im):
+    """笔触的二值蒙版（同尺寸 L 图），只保留含最暗点的那一坨。
+
+    门控照抄 brand_mark 的思路，但**不做亮度反解**：重建砖面时笔触要直接沿用母版原色
+    （反解成 alpha 再叠到新砖面上会把笔触「洗淡」，缩到 48px 几乎看不见 —— 踩过）。
+    连通域是必须的：砖自身的右下暗角也偏绿，不筛掉会在砖里留一道弧线。
+    """
+    w, h = im.size
+    px = im.load()
+    raw = Image.new("L", (w, h), 0)
+    rp = raw.load()
+    darkest, darkest_l = None, 999.0
+    for y in range(h):
+        for x in range(w):
+            p = px[x, y]
+            mx, mn = max(p[:3]), min(p[:3])
+            sat = 0.0 if mx == 0 else (mx - mn) / mx
+            gate = (sat - 0.052) / (0.105 - 0.052)
+            if gate <= 0.15:
+                continue
+            lum = 0.299 * p[0] + 0.587 * p[1] + 0.114 * p[2]
+            cover = max(0.0, min(1.0, (238 - lum) / (238 - 128)))
+            if cover <= 0:
+                continue
+            rp[x, y] = 255
+            if lum < darkest_l:
+                darkest, darkest_l = (x, y), lum
+    blob = raw.filter(ImageFilter.MaxFilter(9))
+    ImageDraw.floodfill(blob, darkest, 128)
+    keep = Image.composite(raw, Image.new("L", (w, h), 0),
+                           blob.point(lambda v: 255 if v == 128 else 0))
+    return keep.filter(ImageFilter.GaussianBlur(0.8))     # 轻微柔化边缘，缩小时不锯齿
+
+
+def flat_brick(im, size=512, radius=0.225):
+    """重建一块「干净的水晶砖」：砖面渐变 + 原位笔触。
+
+    为什么要重建，而不是直接拿母版缩：
+      母版是一块带厚斜边的玻璃砖 —— 外圈一道亮边、紧接着一道更暗的厚边，
+      桌面小尺寸看就是「一块白板下面压着阴影」，内侧那道暗环还会被读成第二层板。
+      2026-12-04 用户要求「1（外圈亮边）和 2（内侧暗影）都去掉」，只保留砖体。
+      试过按接缝裁切、按行延展、扩散填补：要么把笔触切掉，要么出现十字/阶梯伪影 ——
+      因为构图本来就依赖那圈边。最后改成按母版实测的颜色重建：
+        · 砖面：内部区域中位色按 y 线性拟合（顶 255,253,253 → 底 227,236,224）
+        · 笔触：直接用母版的 RGB，只换蒙版 —— 保证浓淡粗细和原来一致
+        · 不加描边、不加边缘压暗：那两条在 48px 下都会重新变成「一圈影子」
+    这样构图、笔触大小都和原来一致，砖外面干干净净、圆角外全透明。
+    """
+    w = im.size[0]
+    rgb = np.asarray(im.convert("RGB"), dtype=np.float32)
+    yy, xx = np.mgrid[0:w, 0:w]
+    lum = 0.299 * rgb[..., 0] + 0.587 * rgb[..., 1] + 0.114 * rgb[..., 2]
+
+    # 砖面底色：中间区域、排除笔触，按 y 拟合线性渐变
+    core = (xx > w * 0.24) & (xx < w * 0.74) & (yy > w * 0.24) & (yy < w * 0.74) & (lum > 215)
+    A = np.c_[yy[core], np.ones(int(core.sum()))]
+    coef = [np.linalg.lstsq(A, rgb[core][:, i], rcond=None)[0] for i in range(3)]
+    plate = np.stack([c[0] * yy + c[1] for c in coef], axis=2)
+
+    m = np.asarray(_rounded_mask(w, radius), dtype=np.float32) / 255.0
+    a = (np.asarray(pen_mask(im), dtype=np.float32) / 255.0)[..., None]
+    out = plate * m[..., None]
+    out = out * (1 - a) + rgb * a
+
+    img = Image.fromarray(np.clip(out, 0, 255).astype(np.uint8), "RGB").convert("RGBA")
+    img.putalpha(Image.fromarray((m * 255).astype(np.uint8)))
+    return img.resize((size, size), Image.LANCZOS) if size != w else img
+
+
+def ico_frame(im, size):
+    """桌面图标的一档：重建后的整块玻璃砖，圆角外全透明。
+
+    缩放必须走预乘：母版 alpha 是硬边（0/255），直接缩 RGBA 会让轮廓外的透明像素
+    取到边缘的亮色，缩完在砖外面留一圈比壁纸更亮的白晕 —— 那正是「砖外面的阴影」的来源之一。
+    """
+    return _premult_resize(im, size)
 
 
 def save_ico(im, path=ICO):
-    base = plate_icon(im, 256)
-    base.save(path, format="ICO", sizes=[(n, n) for n in ICO_SIZES])
+    """手写 ICO 容器：每档尺寸都从 512 单独预乘缩放。
+
+    PIL 的 ICO 写入器只收一张基准图、内部自己 resize，那一步是直缩 alpha，
+    又会把光晕缩回来（正是这次要修的东西）。所以自己拼容器的头和数据。
+    """
+    brick = flat_brick(im)
+    frames = [(n, ico_frame(brick, n)) for n in ICO_SIZES]
+    blobs = []
+    for n, fr in frames:
+        buf = io.BytesIO()
+        fr.save(buf, "PNG", optimize=True)
+        blobs.append((n, buf.getvalue()))
+
+    head = struct.pack("<HHH", 0, 1, len(blobs))
+    offset = 6 + 16 * len(blobs)
+    entries, data = b"", b""
+    for n, png in blobs:
+        entries += struct.pack("<BBBBHHII", n % 256, n % 256, 0, 0, 1, 32, len(png), offset)
+        offset += len(png)
+        data += png
+    with open(path, "wb") as f:
+        f.write(head + entries + data)
     print("%-28s %s %d KB" % (os.path.basename(path), ICO_SIZES,
                               os.path.getsize(path) // 1024))
 
