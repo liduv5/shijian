@@ -1495,6 +1495,52 @@ ok('数据目录可被 SHIJIAN_DATA_DIR 覆盖',
     stopPs1.indexOf('api/shutdown') < stopPs1.indexOf('Stop-Process -Id'));
 })();
 
+/* 解 RGBA PNG 的 alpha 平面（只支持 color type 6、非隔行）。
+   为什么不用现成库：仓库零依赖，自己 inflate + 还原 filter 只要二十行。
+   为什么必须数像素：2026-12-04 图标从「整块玻璃砖」改成「只有一支笔」，
+   文件名、尺寸、color type 全都没变 —— 只有四边中点一直是透明、着墨面积掉到 8% 左右
+   才能证明砖真的没了。光看格式，砖和图能长得一模一样。 */
+function pngAlpha(buf) {
+  const w = buf.readUInt32BE(16), h = buf.readUInt32BE(20);
+  const bpp = 4, stride = w * bpp;
+  let off = 8;
+  const idat = [];
+  while (off < buf.length) {
+    const len = buf.readUInt32BE(off);
+    const type = buf.toString('ascii', off + 4, off + 8);
+    if (type === 'IDAT') idat.push(buf.subarray(off + 8, off + 8 + len));
+    if (type === 'IEND') break;
+    off += 12 + len;
+  }
+  const raw = zlib.inflateSync(Buffer.concat(idat));
+  const plane = Buffer.alloc(w * h);
+  let prev = Buffer.alloc(stride);
+  for (let y = 0; y < h; y++) {
+    const ft = raw[y * (stride + 1)];
+    const cur = Buffer.from(raw.subarray(y * (stride + 1) + 1, y * (stride + 1) + 1 + stride));
+    for (let x = 0; x < stride; x++) {
+      const a = x >= bpp ? cur[x - bpp] : 0;
+      const b = prev[x];
+      const c = x >= bpp ? prev[x - bpp] : 0;
+      if (ft === 1) cur[x] = (cur[x] + a) & 255;
+      else if (ft === 2) cur[x] = (cur[x] + b) & 255;
+      else if (ft === 3) cur[x] = (cur[x] + ((a + b) >> 1)) & 255;
+      else if (ft === 4) {
+        const p = a + b - c;
+        const pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c);
+        cur[x] = (cur[x] + (pa <= pb && pa <= pc ? a : pb <= pc ? b : c)) & 255;
+      }
+    }
+    for (let x = 0; x < w; x++) plane[y * w + x] = cur[x * bpp + 3];
+    prev = cur;
+  }
+  return {
+    w, h,
+    at: (x, y) => plane[y * w + x],
+    ink: () => { let n = 0; for (let i = 0; i < plane.length; i++) if (plane[i] > 8) n++; return n / (w * h); },
+  };
+}
+
 /* 图标：maskable 必须用满版不透明的那一套 ----------------
    曾经 manifest 把透明的 icon-192/512 同时声明成 any 和 maskable，
    Android 会先按 maskable 裁形再补底，透明图容易被裁出白边或糊掉。
@@ -1517,12 +1563,37 @@ ok('数据目录可被 SHIJIAN_DATA_DIR 覆盖',
   /* 2026-12-04「留白」换标后，唯一真源从 brand.svg 改成 icon-512.png：
      新图标是磨砂玻璃位图，SVG 复刻不出玻璃质感。母版必须在库里，
      否则 512/192/180/64/32/16 这一整套再没人能重新生成。 */
-  ok('图标：母版 icon-512.png 在库（新标是位图，不再有 brand.svg）',
-    fs.existsSync(path.join(pub, 'icons', 'icon-512.png')) &&
+  /* 2026-12-04 图标改纯笔触后，母版搬到了 scripts/brush-source.png：
+     母版（玻璃砖原图）只用来提取笔触的形状与浓淡，不能再放 public ——
+     它和成品 icon-512.png 同路径时，第一次重跑就把母版覆盖成笔触图，
+     第二次再跑会从笔触里提取笔触，alpha 反解全顶到 1，笔尾渐隐直接丢失
+     （实测那版 mark.png 从 9380B 缩到 5514B，笔触粗了一圈）。 */
+  ok('图标：母版 brush-source.png 在库（笔触形状的唯一真源，不进 public）',
+    fs.existsSync(path.join(__dirname, '..', '..', 'scripts', 'brush-source.png')) &&
     !fs.existsSync(path.join(pub, 'icons', 'brand.svg')) &&
     (() => {
-      const b = fs.readFileSync(path.join(pub, 'icons', 'icon-512.png'));
+      const b = fs.readFileSync(path.join(__dirname, '..', '..', 'scripts', 'brush-source.png'));
       return b.toString('ascii', 1, 4) === 'PNG' && b.readUInt32BE(16) === 512 && b[25] === 6;
+    })());
+
+  ok('图标：公开的 icon-512.png 是笔触成品，不是母版玻璃砖',
+    fs.existsSync(path.join(pub, 'icons', 'icon-512.png')) &&
+    (() => {
+      const b = fs.readFileSync(path.join(pub, 'icons', 'icon-512.png'));
+      return b.toString('ascii', 1, 4) === 'PNG' && b.readUInt32BE(16) === 512 && b[25] === 6 &&
+        !b.equals(fs.readFileSync(path.join(__dirname, '..', '..', 'scripts', 'brush-source.png')));
+    })());
+
+  /* 2026-12-04 最终版：所有尺寸都只画那一支笔，不再铺玻璃砖。
+     any 版是透明底 —— 四角四边必须全透明，着墨只有 8% 左右（整块砖是 96% 以上）。
+     这条与下面 testShortcutIco 一起，任何一端把砖垫回来都会红。 */
+  ok('图标：any 版是透明底一支笔，没有整块砖垫底',
+    (() => {
+      const A = pngAlpha(fs.readFileSync(path.join(pub, 'icons', 'icon-512.png')));
+      return A.w === 512 &&
+        [A.at(0, 0), A.at(511, 0), A.at(0, 511), A.at(511, 511),
+          A.at(256, 0), A.at(0, 256), A.at(256, 511), A.at(511, 256)].every((v) => v === 0) &&
+        A.ink() > 0.04 && A.ink() < 0.30;
     })());
 
   /* 品牌区只显示「那一笔」：整块玻璃砖是应用图标，不该出现在侧栏里
@@ -1546,12 +1617,11 @@ ok('数据目录可被 SHIJIAN_DATA_DIR 覆盖',
     /<span class="logo" aria-hidden="true"><\/span>/.test(html));
 })();
 
-/* 桌面快捷方式的 留白.ico：整块玻璃砖，圆角以外必须透明（2026-12-04 用户两次澄清）。
-   第一个版本是「只留一笔、去砖」，被否掉了；最终定的是砖保留、四角 alpha=0。
-   光看文件名和尺寸发现不了这件事 —— 四角被补成实心方块时，尺寸格式全对，只是桌面上
-   多出四个白角。所以这里直接解 256px 帧数像素：
-   ① 四角 alpha 必须是 0；② 四边中点的 alpha 必须是 255（说明是圆角，不是整体缩小留白）；
-   ③ 全透明面积 2%~10%（母版 4.4%）。 */
+/* 桌面快捷方式的 留白.ico：透明底，只有那一笔（2026-12-04 第三次改口，最终版）。
+   中间绕了两轮：先是「只留一笔」→ 被否 → 「保留玻璃砖、圆角外透明」→ 又嫌砖和阴影碍事
+   → 干脆全部只留笔触。所以这里钉的是最终形态，别再把砖垫回去：
+   ① 四角 alpha = 0；② 四边中点 alpha = 0（笔在画布中央，四周留白，不贴边）；
+   ③ 着墨面积 4%~30%（整块砖是 96% 以上，一眼能分开）。 */
 (function testShortcutIco() {
   const p = path.join(__dirname, '..', '留白.ico');
   if (!fs.existsSync(p)) { ok('快捷方式图标：留白.ico 在库', false); return; }
@@ -1567,50 +1637,14 @@ ok('数据目录可被 SHIJIAN_DATA_DIR 覆盖',
     count === 7 && [16, 24, 32, 48, 64, 128, 256].every((n) => frames.some((f) => f.w === n)) &&
     frames.every((f) => b.toString('hex', f.off, f.off + 8) === '89504e470d0a1a0a' && b[f.off + 25] === 6));
 
-  // 解 256px 帧的 alpha（10KB，zlib 现场解；16px 太小，圆角只占 1.6% 看不准）
+  // 解 256px 帧的 alpha（16px 太小，一个笔尖只占两三个像素，看不准形态）
   const big = frames.find((f) => f.w === 256);
-  const png = b.subarray(big.off, big.off + big.bytes);
-  const w = png.readUInt32BE(16), h = png.readUInt32BE(20);
-  let off = 8;
-  const idat = [];
-  while (off < png.length) {
-    const len = png.readUInt32BE(off);
-    const type = png.toString('ascii', off + 4, off + 8);
-    if (type === 'IDAT') idat.push(png.subarray(off + 8, off + 8 + len));
-    if (type === 'IEND') break;
-    off += 12 + len;
-  }
-  const raw = zlib.inflateSync(Buffer.concat(idat));
-  const bpp = 4, stride = w * bpp;
-  let prev = Buffer.alloc(stride), hit = 0;
-  const px = (row, x) => row[x * bpp + 3];        // 只看 alpha
-  for (let y = 0; y < h; y++) {
-    const ft = raw[y * (stride + 1)];
-    const cur = Buffer.from(raw.subarray(y * (stride + 1) + 1, y * (stride + 1) + 1 + stride));
-    for (let x = 0; x < stride; x++) {
-      const a = x >= bpp ? cur[x - bpp] : 0;
-      const bb = prev[x];
-      const c = x >= bpp ? prev[x - bpp] : 0;
-      if (ft === 1) cur[x] = (cur[x] + a) & 255;
-      else if (ft === 2) cur[x] = (cur[x] + bb) & 255;
-      else if (ft === 3) cur[x] = (cur[x] + ((a + bb) >> 1)) & 255;
-      else if (ft === 4) {
-        const pp = a + bb - c;
-        const pa = Math.abs(pp - a), pb = Math.abs(pp - bb), pc = Math.abs(pp - c);
-        cur[x] = (cur[x] + (pa <= pb && pa <= pc ? a : pb <= pc ? bb : c)) & 255;
-      }
-    }
-    for (let x = 0; x < w; x++) if (px(cur, x) > 8) hit++;
-    if (y === 0) {
-      var tl = px(cur, 0), tr = px(cur, w - 1), topMid = px(cur, w >> 1);
-    }
-    if (y === h - 1) { var bl = px(cur, 0), br = px(cur, w - 1); }
-    prev = cur;
-  }
-  const clear = 1 - hit / (w * h);               // 全透明面积占比
-  ok('快捷方式图标：整块玻璃砖 + 圆角外透明（四角 alpha=0、四边中点不透明、透明面 2%~10%）',
-    tl === 0 && tr === 0 && bl === 0 && br === 0 &&
-    topMid === 255 && clear > 0.02 && clear < 0.10);
+  const A = pngAlpha(b.subarray(big.off, big.off + big.bytes));
+  ok('快捷方式图标：透明底 + 一笔（四角四边全透明、着墨 4%~30%）',
+    A.at(0, 0) === 0 && A.at(A.w - 1, 0) === 0 && A.at(0, A.h - 1) === 0 && A.at(A.w - 1, A.h - 1) === 0 &&
+    A.at(A.w >> 1, 0) === 0 && A.at(0, A.h >> 1) === 0 &&
+    A.at(A.w >> 1, A.h - 1) === 0 && A.at(A.w - 1, A.h >> 1) === 0 &&
+    A.ink() > 0.04 && A.ink() < 0.30);
 
   // 安装脚本必须指向这个文件；上一轮就是脚本里写着已删的 拾笺.ico、且缺图静默跳过
   const vbsPath = path.join(__dirname, '..', '安装快捷方式.vbs');

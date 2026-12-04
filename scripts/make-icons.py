@@ -1,21 +1,31 @@
 # -*- coding: utf-8 -*-
-"""留白「一笔」图标：从库内 icon-512.png 母版派生全套尺寸（含桌面快捷方式 ICO）。
+"""留白「一笔」图标：全套尺寸都只画那支笔，不铺砖（2026-12-04 定稿）。
 
-为什么不再用 brand.svg：新图标是磨砂玻璃位图，SVG 复刻不出玻璃质感与笔触渐变。
-所以唯一真源换成 拾笺/public/icons/icon-512.png，其余尺寸全部由它缩出来。
+玻璃砖退场的原因：母版那块砖是「外层亮玻璃罩 + 内层砖 + 两者之间一圈投影」的三层结构，
+右/下厚边深达 ~80px。裁接缝会切掉笔触，行列延展会出十字/阶梯，重建砖面又只能靠拟合渐变，
+每条新路径都留一个新的毛病（白晕、暗环、笔被洗淡）。既然用户要的是「所有地方都只放个笔触」，
+就从源头统一成一种版式，不再往砖上打补丁。
+
+唯一真源是 scripts/brush-source.png —— 原始那张「玻璃砖 + 笔触」的 512 位图，
+那支笔的形状与浓淡只存在于它里面（brand.svg 复刻不出笔触的渐隐）。
+发布出去的 icon-512.png 已经是纯笔触成品，不能再当母版用（理由见 SRC 处注释）。
+
+两张共有同一份 alpha：mark.png 是「白 + alpha」蒙版（颜色交给 CSS --accent），
+其余尺寸是「笔触实色 + alpha」的成品图。
 
 跑法（仓库根目录）：python scripts/make-icons.py
   --only-mark  只重出品牌蒙版 mark.png
   --only-ico   只重出桌面快捷方式的 留白.ico
 
-三种版式（测试有 format / color type 断言，存错格式会直接红）：
-- any / favicon / brand  → RGBA（color type 6），保留圆角透明
-- maskable / apple-touch → RGB （color type 2），满版不透明
-- 快捷方式 .ico          → RGBA 整块玻璃砖，圆角外透明（见 plate_icon）
-
-maskable 用淡薄荷满版垫底再把玻璃砖铺满：
-Android 的圆形／方形遮罩会裁掉砖自己的圆角，垫底色与砖边缘同族，裁完看不出接缝。
+版式（测试有 color type 断言，存错格式会直接红）：
+- any / favicon / quick  → RGBA（color type 6），透明底
+- maskable / apple-touch → RGB （color type 2），实色底 + 白笔
+  （安卓按 maskable 裁形、iOS 透明填黑，这两处必须有底；笔触限在 80% 安全圆内。
+   底用淡薄荷试过，256px 看就是「一块白板压着一支笔」，正是这一轮要消灭的观感 ——
+   换成 --accent 实底 + 白笔，裁成圆形正好是一枚图标，也还是同一支笔的负相。）
+- 快捷方式 .ico          → RGBA，透明底，每档单独调比例（16px 那档放大到 96% 才看得见）
 """
+import colorsys
 import io
 import os
 import struct
@@ -29,12 +39,39 @@ CLOUD = r"D:\Program Files\shijian\拾笺云端\icons"
 # 桌面快捷方式用的多尺寸 ICO（不在 public 下，由 安装快捷方式.vbs 引用）
 ICO = r"D:\Program Files\shijian\拾笺\留白.ico"
 
-# 母版现在就在库里：Downloads 那份原件已被系统清掉，
-# 而 icon-512.png 本身就是「原图 → 512」的恒等缩放，直接当源用，重跑不再依赖外部文件。
-SRC = os.path.join(DESK, "icon-512.png")
+# 母版：原始那张「玻璃砖 + 笔触」。它只用来提取笔触的形状与浓淡，本身不再对外发布。
+# 2026-12-04 图标改成纯笔触后，原来「母版 = 成品 icon-512.png」的写法就塌了 ——
+# 第一次重跑会把母版覆盖成笔触图，第二次再跑就是从笔触里提取笔触：
+# 实色 + alpha 的笔触饱和度/亮度都顶到上限，反解出来 alpha≈1，笔尾的渐隐直接丢掉。
+# 所以母版移出 public，单独存一份（--only-mark 等仍从它出发）。
+SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "brush-source.png")
 
-# 垫底色取母版边缘实测值，比 --bg(#f5f7f3) 略深一档，遮罩裁切后不留白圈
-PLATE = (238, 242, 236)
+# 垫底色只有 maskable / apple-touch 用（这两处必须有底），直接取笔触自己的实色。
+# 之前垫的 #eef2ec 淡薄荷贴近白色，256px 下读成「一块白板 + 一支笔」，已弃用。
+WHITE = (255, 255, 255)
+
+# 笔触实色 = 两端 style.css 的 --accent #6a8a6d。
+# 为什么不从母版采样：笔触是「隔着磨砂玻璃看到的」，采出来是 (145,167,143) 的灰绿，
+# 比侧栏 logo（CSS 直接涂 --accent）浅一大截，同一个应用会长出两种绿。
+# 这里写死同一个值，测试有断言盯着它别和 --accent 漂开。
+INK = (106, 138, 109)
+
+
+def hue_shift(rgb, deg):
+    """同族换色（随手记）。只转色相，明度/饱和不动，两支笔的粗细浓淡才一致。"""
+    r, g, b = [c / 255.0 for c in rgb]
+    h, s, v = colorsys.rgb_to_hsv(r, g, b)
+    r, g, b = colorsys.hsv_to_rgb((h + deg / 360.0) % 1.0, s, v)
+    return tuple(int(round(c * 255)) for c in (r, g, b))
+
+
+QUICK_INK = hue_shift(INK, 170)
+
+# 笔触占画布宽度的比例
+ANY_R = 0.88     # 透明底图标：左右各留 6%，缩到 32px 也不贴边
+SAFE_R = 0.68    # maskable / apple-touch：半对角 193px < 安全圆半径 205px（512 画布）
+ICO_R = {16: 0.92, 24: 0.94, 32: 0.92, 48: 0.90, 64: 0.90, 128: 0.88, 256: 0.88}
+ICO_SIZES = (16, 24, 32, 48, 64, 128, 256)
 
 
 def load():
@@ -43,50 +80,16 @@ def load():
     return im
 
 
-def any_size(im, n):
-    return im.resize((n, n), Image.LANCZOS)
-
-
-def opaque_size(im, n, plate=PLATE):
-    """满版不透明版。
-
-    母版是「带斜切玻璃边的圆角砖」：砖本身就是满版画布，只有圆角外那 4.4% 透明。
-    所以只需垫一层同族淡薄荷，把圆角补实即可 —— 不做任何放大。
-    试过裁 3%/6%/10% 想把玻璃斜边推出画布：斜边是砖自身的高光（不是接缝），
-    放大只会让斜边更抢眼，还把笔尖往安全圈外推，所以最终选 0 缩放。
-    """
-    bg = Image.new("RGBA", (n, n), plate + (255,))
-    bg.alpha_composite(any_size(im, n))
-    return bg.convert("RGB")
-
-
-def rose(im, deg=170):
-    """随手记版：把玻璃砖整块色相转到玫瑰色系。
-
-    上一轮用「同一枚笔 + 淡粉满版底」区分两个应用；新图标的底就是玻璃砖本身，
-    所以改成把砖（连同笔触）一起转到玫瑰色 —— 同一支笔、不同玻璃，一眼分得开。
-    """
-    hsv = im.convert("RGB").convert("HSV")
-    h, s, v = hsv.split()
-    h = h.point(lambda x: (x + deg) % 256)
-    out = Image.merge("HSV", (h, s, v)).convert("RGBA")
-    out.putalpha(im.getchannel("A"))
-    return out
-
-
 def brand_mark(im, size=256):
-    """品牌区专用：只留「那一笔」，去掉整块玻璃砖。
+    """品牌区/图标共用的 alpha 蒙版：只留「那一笔」，去掉整块玻璃砖。
 
-    为什么不用砖本身：磨砂玻璃砖是近白色的板，贴在同为近白的侧栏上，
-    砖边、内阴影、反光全在和底色打架 —— 看起来就是一块白斑，还不如图标本身立体。
-    应用图标（桌面/任务栏/PWA）仍用满版砖，那里需要不透明方形。
-
-    做法：从砖里把笔触「反解」出来。
+    磨砂玻璃砖是近白色的板，贴在近白侧栏上，砖边、内阴影、反光全在和底色打架 ——
+    看起来就是一块白斑。所以从砖里把笔触「反解」出来：
       ① 玻璃砖是中性近白（饱和度 ≤0.05），笔触是偏绿的（≥0.09），先用饱和度当门，
          砖的褶皱／内阴影／高光会被整片滤掉，不会在深色主题下变成一层灰绿雾；
       ② 覆盖度用亮度反解 alpha = (238-luma)/(238-128)，保留笔触本身的浓淡（笔头实、尾淡）；
       ③ 连通域只保留含最暗点的那一坨 —— 砖的圆角描边/高光会单独成一个环，必须踢掉；
-      ④ 裁紧 + 3% 呼吸边，输出「白 + alpha」的蒙版图，颜色交给 CSS 的 --accent。
+      ④ 裁紧 + 3% 呼吸边，输出「白 + alpha」的蒙版图。
 
     输出画布必须保持笔触自身的横长比例，不能补成正方形：
     补方会让 mask-size:contain 按正方形算，笔触永远只画到框高的 0.43 倍宽
@@ -137,125 +140,71 @@ def brand_mark(im, size=256):
     return out
 
 
-ICO_SIZES = (16, 24, 32, 48, 64, 128, 256)
+_MARK = {}
 
 
-def _rounded_mask(size, ratio, ss=4):
-    rad = max(2, int(round(size * ratio)))
-    big = Image.new("L", (size * ss, size * ss), 0)
-    ImageDraw.Draw(big).rounded_rectangle(
-        [0, 0, size * ss - 1, size * ss - 1], radius=rad * ss, fill=255)
-    return big.resize((size, size), Image.LANCZOS)
+def mark_of(im):
+    """brand_mark 是 262k 次 Python 循环（约 0.6s），全套图标要调十几次，必须缓存。"""
+    k = id(im)
+    if k not in _MARK:
+        _MARK[k] = brand_mark(im)
+    return _MARK[k]
 
 
-def _premult_resize(rgba, out):
-    """预乘 alpha 再缩放。
+def refine(a, size):
+    """小尺寸救一笔。
 
-    母版的 alpha 是硬边（只有 0/255），直接缩 RGBA 会让轮廓外的透明像素取到边缘的亮色，
-    结果就是图标外圈多一道白晕、内圈压出一道暗环 —— 桌面上看起来像「一块板下压着阴影」。
-    预乘之后轮廓外 alpha=0，亮色漏不出去。
+    16/24px 的笔画只有 13×6 像素，LANCZOS 是「采样」：细于一个像素的笔尾直接被丢掉，
+    缩完断成三截（笔头一块、笔身一点、笔尾没了）。所以 32px 以下改用 BOX 面积平均 ——
+    细线变成半透明但连续，再用 gamma 0.5 把半透明压回实心，只留两头渐隐。
+    放大看略硬，缩到实际尺寸正好。
     """
-    arr = np.asarray(rgba, dtype=np.float32)
-    al = arr[..., 3:4] / 255.0
-    pre = np.concatenate([arr[..., :3] * al, arr[..., 3:4]], axis=2)
-    small = np.asarray(Image.fromarray(pre.astype(np.uint8)).resize((out, out), Image.LANCZOS),
-                       dtype=np.float32)
-    a2 = small[..., 3:4] / 255.0
-    rgb = np.where(a2 > 1e-4, small[..., :3] / np.maximum(a2, 1e-4), 0)
-    return Image.fromarray(np.concatenate([np.clip(rgb, 0, 255), small[..., 3:4]], axis=2)
-                           .astype(np.uint8), "RGBA")
+    if size > 32:
+        return a
+    lut = [0 if v < 10 else min(255, int(round((v / 255.0) ** 0.5 * 255))) for v in range(256)]
+    return a.point(lut)
 
 
-def pen_mask(im):
-    """笔触的二值蒙版（同尺寸 L 图），只保留含最暗点的那一坨。
+def pen_plate(mark, size, ratio=ANY_R, bg=None, ink=INK):
+    """一张图标：笔触居中，宽度占画布 ratio，透明底（或垫 bg）。
 
-    门控照抄 brand_mark 的思路，但**不做亮度反解**：重建砖面时笔触要直接沿用母版原色
-    （反解成 alpha 再叠到新砖面上会把笔触「洗淡」，缩到 48px 几乎看不见 —— 踩过）。
-    连通域是必须的：砖自身的右下暗角也偏绿，不筛掉会在砖里留一道弧线。
+    缩放对象是灰度蒙版（L 图），不是 RGBA，所以没有「透明像素带出边缘亮色」的白晕问题，
+    不需要预乘。颜色是铺一层实色再 putalpha，笔触浓淡完全由 alpha 给。
     """
-    w, h = im.size
-    px = im.load()
-    raw = Image.new("L", (w, h), 0)
-    rp = raw.load()
-    darkest, darkest_l = None, 999.0
-    for y in range(h):
-        for x in range(w):
-            p = px[x, y]
-            mx, mn = max(p[:3]), min(p[:3])
-            sat = 0.0 if mx == 0 else (mx - mn) / mx
-            gate = (sat - 0.052) / (0.105 - 0.052)
-            if gate <= 0.15:
-                continue
-            lum = 0.299 * p[0] + 0.587 * p[1] + 0.114 * p[2]
-            cover = max(0.0, min(1.0, (238 - lum) / (238 - 128)))
-            if cover <= 0:
-                continue
-            rp[x, y] = 255
-            if lum < darkest_l:
-                darkest, darkest_l = (x, y), lum
-    blob = raw.filter(ImageFilter.MaxFilter(9))
-    ImageDraw.floodfill(blob, darkest, 128)
-    keep = Image.composite(raw, Image.new("L", (w, h), 0),
-                           blob.point(lambda v: 255 if v == 128 else 0))
-    return keep.filter(ImageFilter.GaussianBlur(0.8))     # 轻微柔化边缘，缩小时不锯齿
+    a = mark.getchannel("A")
+    mw, mh = mark.size
+    bw = max(1, int(round(size * ratio)))
+    bh = max(1, int(round(bw * mh / mw)))
+    if bh > size:                                    # 极端比例兜底，别让笔超出画布
+        bh = size
+        bw = max(1, int(round(bh * mw / mh)))
+    a = refine(a.resize((bw, bh), Image.BOX if size <= 32 else Image.LANCZOS), size)
+    body = Image.new("RGBA", (bw, bh), ink + (255,))
+    body.putalpha(a)
+    canvas = Image.new("RGBA", (size, size), (bg + (255,)) if bg else (0, 0, 0, 0))
+    canvas.alpha_composite(body, ((size - bw) // 2, (size - bh) // 2))
+    return canvas.convert("RGB") if bg else canvas
 
 
-def flat_brick(im, size=512, radius=0.225):
-    """重建一块「干净的水晶砖」：砖面渐变 + 原位笔触。
-
-    为什么要重建，而不是直接拿母版缩：
-      母版是一块带厚斜边的玻璃砖 —— 外圈一道亮边、紧接着一道更暗的厚边，
-      桌面小尺寸看就是「一块白板下面压着阴影」，内侧那道暗环还会被读成第二层板。
-      2026-12-04 用户要求「1（外圈亮边）和 2（内侧暗影）都去掉」，只保留砖体。
-      试过按接缝裁切、按行延展、扩散填补：要么把笔触切掉，要么出现十字/阶梯伪影 ——
-      因为构图本来就依赖那圈边。最后改成按母版实测的颜色重建：
-        · 砖面：内部区域中位色按 y 线性拟合（顶 255,253,253 → 底 227,236,224）
-        · 笔触：直接用母版的 RGB，只换蒙版 —— 保证浓淡粗细和原来一致
-        · 不加描边、不加边缘压暗：那两条在 48px 下都会重新变成「一圈影子」
-    这样构图、笔触大小都和原来一致，砖外面干干净净、圆角外全透明。
-    """
-    w = im.size[0]
-    rgb = np.asarray(im.convert("RGB"), dtype=np.float32)
-    yy, xx = np.mgrid[0:w, 0:w]
-    lum = 0.299 * rgb[..., 0] + 0.587 * rgb[..., 1] + 0.114 * rgb[..., 2]
-
-    # 砖面底色：中间区域、排除笔触，按 y 拟合线性渐变
-    core = (xx > w * 0.24) & (xx < w * 0.74) & (yy > w * 0.24) & (yy < w * 0.74) & (lum > 215)
-    A = np.c_[yy[core], np.ones(int(core.sum()))]
-    coef = [np.linalg.lstsq(A, rgb[core][:, i], rcond=None)[0] for i in range(3)]
-    plate = np.stack([c[0] * yy + c[1] for c in coef], axis=2)
-
-    m = np.asarray(_rounded_mask(w, radius), dtype=np.float32) / 255.0
-    a = (np.asarray(pen_mask(im), dtype=np.float32) / 255.0)[..., None]
-    out = plate * m[..., None]
-    out = out * (1 - a) + rgb * a
-
-    img = Image.fromarray(np.clip(out, 0, 255).astype(np.uint8), "RGB").convert("RGBA")
-    img.putalpha(Image.fromarray((m * 255).astype(np.uint8)))
-    return img.resize((size, size), Image.LANCZOS) if size != w else img
-
-
-def ico_frame(im, size):
-    """桌面图标的一档：重建后的整块玻璃砖，圆角外全透明。
-
-    缩放必须走预乘：母版 alpha 是硬边（0/255），直接缩 RGBA 会让轮廓外的透明像素
-    取到边缘的亮色，缩完在砖外面留一圈比壁纸更亮的白晕 —— 那正是「砖外面的阴影」的来源之一。
-    """
-    return _premult_resize(im, size)
+def pwa_icon(im, size, maskable=False):
+    """Edge 图标缓存刷新脚本（Local/Temp/refresh-pwa-icons.py）用的入口。"""
+    mark = mark_of(im)
+    if maskable:
+        return pen_plate(mark, size, SAFE_R, INK, WHITE)
+    return pen_plate(mark, size, ANY_R)
 
 
 def save_ico(im, path=ICO):
-    """手写 ICO 容器：每档尺寸都从 512 单独预乘缩放。
+    """手写 ICO 容器：每档尺寸都从蒙版单独缩放。
 
-    PIL 的 ICO 写入器只收一张基准图、内部自己 resize，那一步是直缩 alpha，
-    又会把光晕缩回来（正是这次要修的东西）。所以自己拼容器的头和数据。
+    PIL 的 ICO 写入器只收一张基准图、内部自己 resize，16px 那一档会糊成一片。
+    每档按自己的比例单独出图（小尺寸放大占宽），再自己拼容器的头和数据。
     """
-    brick = flat_brick(im)
-    frames = [(n, ico_frame(brick, n)) for n in ICO_SIZES]
+    mark = mark_of(im)
     blobs = []
-    for n, fr in frames:
+    for n in ICO_SIZES:
         buf = io.BytesIO()
-        fr.save(buf, "PNG", optimize=True)
+        pen_plate(mark, n, ICO_R[n]).save(buf, "PNG", optimize=True)
         blobs.append((n, buf.getvalue()))
 
     head = struct.pack("<HHH", 0, 1, len(blobs))
@@ -279,48 +228,39 @@ def save(img, folder, name):
 
 def main():
     im = load()
-    r = rose(im)
-
-    mark = brand_mark(im)
 
     # --only-mark：只重出品牌蒙版。改的是 mask 的裁剪比例，图标本体没动，
     # 全量重跑会把其余尺寸一并覆盖，白白制造一堆二进制 diff。
-    only_mark = "--only-mark" in sys.argv
-    if only_mark:
+    if "--only-mark" in sys.argv:
         for folder in (DESK, CLOUD):
-            save(mark, folder, "mark.png")
+            save(mark_of(im), folder, "mark.png")
         return
 
-    # --only-ico：只重出桌面快捷方式的透明底 ICO（母版没动时用，避免覆盖其余图标）
+    # --only-ico：只重出桌面快捷方式（母版没动时用，避免覆盖其余图标）
     if "--only-ico" in sys.argv:
         save_ico(im)
         return
 
+    mark = mark_of(im)
+
     for folder in (DESK, CLOUD):
-        save(im.copy(), folder, "icon-512.png")
-        save(any_size(im, 192), folder, "icon-192.png")
-        save(opaque_size(im, 512), folder, "icon-maskable-512.png")
-        save(opaque_size(im, 192), folder, "icon-maskable-192.png")
-        save(opaque_size(im, 180), folder, "apple-touch-icon.png")
-        save(any_size(im, 32), folder, "favicon-32.png")
-        save(any_size(im, 16), folder, "favicon-16.png")
-        # 品牌区的 alpha 蒙版（白 + alpha，CSS mask 上色）；不是可直接显示的图标
+        save(pen_plate(mark, 512, ANY_R), folder, "icon-512.png")
+        save(pen_plate(mark, 192, ANY_R), folder, "icon-192.png")
+        save(pen_plate(mark, 512, SAFE_R, INK, WHITE), folder, "icon-maskable-512.png")
+        save(pen_plate(mark, 192, SAFE_R, INK, WHITE), folder, "icon-maskable-192.png")
+        save(pen_plate(mark, 180, SAFE_R, INK, WHITE), folder, "apple-touch-icon.png")
+        save(pen_plate(mark, 32, 0.94), folder, "favicon-32.png")
+        save(pen_plate(mark, 16, 0.94), folder, "favicon-16.png")
+        # 品牌区的 alpha 蒙版（白 + alpha，CSS mask 上色），仍是同一份
         save(mark, folder, "mark.png")
 
-    # 随手记：同族玫瑰砖
-    save(any_size(r, 512), CLOUD, "icon-quick-512.png")
-    save(any_size(r, 192), CLOUD, "icon-quick-192.png")
-    save(opaque_size(r, 512), CLOUD, "icon-quick-maskable-512.png")
-    save(opaque_size(r, 192), CLOUD, "icon-quick-maskable-192.png")
+    # 随手记：同一支笔，色相转 170° 区分（与旧的紫砖图标同一色系）
+    save(pen_plate(mark, 512, ANY_R, ink=QUICK_INK), CLOUD, "icon-quick-512.png")
+    save(pen_plate(mark, 192, ANY_R, ink=QUICK_INK), CLOUD, "icon-quick-192.png")
+    save(pen_plate(mark, 512, SAFE_R, QUICK_INK, WHITE), CLOUD, "icon-quick-maskable-512.png")
+    save(pen_plate(mark, 192, SAFE_R, QUICK_INK, WHITE), CLOUD, "icon-quick-maskable-192.png")
 
-    # 放大镜专用：16px 只有 16 个像素，整块砖铺进去笔触只剩几个灰点。
-    # 裁掉 16% 让笔触占满画布（实测比裁 10% 干净、比裁 62% 完整——62% 会把笔尾切掉）。
-    d = int(512 * 0.16)
-    zoom = im.crop((d, d, 512 - d, 512 - d)).resize((16, 16), Image.LANCZOS)
-    save(zoom, DESK, "favicon-16.png")
-    save(zoom, CLOUD, "favicon-16.png")
-
-    # 桌面快捷方式：透明底笔触（全量重跑时一并更新）
+    # 桌面快捷方式
     save_ico(im)
 
 
