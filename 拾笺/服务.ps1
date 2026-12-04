@@ -1,4 +1,4 @@
-﻿# 拾笺 · 后台启动本地服务（供「开机自动启动」使用）
+﻿# 留白 · 后台启动本地服务（供「开机自动启动」使用）
 # 只拉起 node 服务，不开浏览器、不开应用窗口、不留黑框。
 # 手动停止：项目根目录的 停止.bat
 # 手动运行：powershell -NoProfile -ExecutionPolicy Bypass -File "服务.ps1"
@@ -44,7 +44,7 @@ foreach ($c in $cands) {
 
 $log = Join-Path $base '服务启动失败.log'
 if (-not $node) {
-    "找不到 node.exe，拾笺服务没能启动。" | Out-File -FilePath $log -Encoding utf8
+    "找不到 node.exe，留白服务没能启动。" | Out-File -FilePath $log -Encoding utf8
     exit 1
 }
 
