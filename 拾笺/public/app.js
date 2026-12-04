@@ -7,16 +7,6 @@
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 
-  /* 自绘标题栏（2026-12-04）。只有 Edge 安装版 PWA 且 manifest 的
-     display_override 真正被采纳时 visible 才为真；普通浏览器 / 手机端一律 false，
-     不显示 .titlebar、排版一点不变。系统标题栏那行用系统字体画的「留白」会消失，
-     改由 CSS 里的 PNG 铅印字标接管 —— CSS 的 font-family 本来管不到系统标题栏。 */
-  if ('windowControlsOverlay' in navigator) {
-    const syncWco = () => document.body.classList.toggle('wco', navigator.windowControlsOverlay.visible);
-    syncWco();
-    navigator.windowControlsOverlay.addEventListener('geometrychange', syncWco);
-  }
-
   /* ---------------------------------------------------------- 图标 */
   const I = {
     chevron: '<svg viewBox="0 0 24 24" class="ico"><path d="M6 9l6 6 6-6"/></svg>',

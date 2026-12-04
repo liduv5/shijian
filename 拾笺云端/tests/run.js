@@ -15,7 +15,7 @@ const crypto = require('crypto');
 
 const CLOUD = path.join(__dirname, '..');
 const DESKTOP = path.join(CLOUD, '..', '拾笺');
-const BUILD = '2026-12-04-018';
+const BUILD = '2026-12-04-019';
 const SC = 'X4WPKTHLIN';
 const SHARED = ['export.js', 'sjplus.js', 'sjplus.css', 'backlinks.js', 'conflict.js', 'diffview.js', 'fts.js',
   /* 2026-11-26：富文本⇄Markdown 的内核也收成两端一份，
@@ -1409,11 +1409,15 @@ ok('裁剪样式两端一致（z-index 高于宽度条、把手、比例按钮�
 ok('裁剪逻辑与样式两端逐字节一致', (() => {
   const localApp = fs.readFileSync(path.join(DESKTOP, 'public', 'app-media.js'), 'utf8');
   const localCss = fs.readFileSync(path.join(DESKTOP, 'public', 'style.css'), 'utf8');
+  // 桌面端文件是 CRLF、云端是 LF（Windows checkout 的行尾配置不同）。
+  // 逐字节比对逻辑内容时必须先归一，否则每一处换行都被误判成「两端不同」，
+  // 这个断言会一直红、却掩盖真正的代码漂移。
+  const lf = (s) => s.replace(/\r\n/g, '\n');
   const cut = (s, from, to) => { const a = s.indexOf(from), b = s.indexOf(to, a); return a >= 0 && b > a ? s.slice(a, b) : ''; };
-  const a1 = cut(uiSrc, '  /* ---------------------------------------------------------- 图片裁剪', '  function bindImgResize(container, mode) {');
-  const a2 = cut(localApp, '  /* ---------------------------------------------------------- 图片裁剪', '  function bindImgResize(container, mode) {');
-  const c1 = cut(styleSrc, '/* ============================================================ 图片裁剪 */', '/* ============================================================ 标签管理 */');
-  const c2 = cut(localCss, '/* ============================================================ 图片裁剪 */', '/* ============================================================ 标签管理 */');
+  const a1 = lf(cut(uiSrc, '  /* ---------------------------------------------------------- 图片裁剪', '  function bindImgResize(container, mode) {'));
+  const a2 = lf(cut(localApp, '  /* ---------------------------------------------------------- 图片裁剪', '  function bindImgResize(container, mode) {'));
+  const c1 = lf(cut(styleSrc, '/* ============================================================ 图片裁剪 */', '/* ============================================================ 标签管理 */'));
+  const c2 = lf(cut(localCss, '/* ============================================================ 图片裁剪 */', '/* ============================================================ 标签管理 */'));
   return !!a1 && a1 === a2 && !!c1 && c1 === c2;
 })());
 
@@ -2238,7 +2242,8 @@ if (fs.existsSync(REG_PATH)) {
     return out;
   };
   const deskJs = fs.readFileSync(path.join(DESKTOP, 'public', 'app.js'), 'utf8');
-  const dFns = grabFns(deskJs), cFns = grabFns(appSrc);
+  // 桌面 checkout 是 CRLF、云端是 LF；函数体逐字符比对前归一，否则恒红。
+  const dFns = grabFns(deskJs.replace(/\r\n/g, '\n')), cFns = grabFns(appSrc.replace(/\r\n/g, '\n'));
   const realDiff = [...dFns.keys()].filter((n) => cFns.has(n) && dFns.get(n) !== cFns.get(n)).sort();
   const listed = reg.functions.map((f) => f.name).sort();
   ok('登记表与实际同名不同实现函数一致（无遗漏、无幽灵项）',

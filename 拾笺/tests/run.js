@@ -551,7 +551,8 @@ ok('方框里的 A 回显光标处的背景色',
   /function paintBgMark\(\)[\s\S]{0,300}caretBgColor\(\)/.test(js)
   && /function syncUI\(\) \{[\s\S]{0,200}?paintBgMark\(\);/.test(js));
 ok('色板和段落菜单都不吃点击焦点（mousedown 被拦）',
-  /function toggleBlockPop\([\s\S]{0,900}pop\.addEventListener\('mousedown', \(e\) => e\.preventDefault\(\)\)/.test(js)
+  // CRLF 会让这段函数体的字符数多出一百多，撑爆 {0,900} 的上限；先归一。
+  /function toggleBlockPop\([\s\S]{0,900}pop\.addEventListener\('mousedown', \(e\) => e\.preventDefault\(\)\)/.test(js.replace(/\r\n/g, '\n'))
   && /\.tb-block-pop \{[\s\S]{0,60}position: fixed/.test(css));
 
 console.log('行内代码（2026-11-25）');
@@ -1374,7 +1375,9 @@ if (fs.existsSync(REG_PATH)) {
     return out;
   };
   const cloudJs = fs.readFileSync(path.join(CLOUD_DIR, 'app.js'), 'utf8');
-  const dFns = grabFns(js), cFns = grabFns(cloudJs);
+  // 桌面 checkout 是 CRLF、云端是 LF，函数体逐字符比对前必须归一，
+  // 否则所有同名函数都被当成「不同实现」，登记表断言恒红。
+  const dFns = grabFns(js.replace(/\r\n/g, '\n')), cFns = grabFns(cloudJs.replace(/\r\n/g, '\n'));
   const realDiff = [...dFns.keys()].filter((n) => cFns.has(n) && dFns.get(n) !== cFns.get(n)).sort();
   const listed = reg.functions.map((f) => f.name).sort();
   ok('登记表与实际同名不同实现函数一致（无遗漏、无幽灵项）',
@@ -1663,43 +1666,40 @@ function pngAlpha(buf) {
     vbs.includes('留白.ico') && !vbs.includes('拾笺.ico'));
 })();
 
-/* 自绘标题栏（2026-12-04）：系统标题栏的字体 CSS 管不到，
-   只有 manifest 开 window-controls-overlay + 网页自绘才能换成铅印字标。
-   这几条断的是「改回 standalone」「字标图片丢了」「drag 区域没了」三类回归。 */
-(function testTitlebar() {
+/* 品牌字标（2026-12-04）：WCO 自绘标题栏会把内容顶错位、窗口按钮浮层压住按钮，
+   已撤销。改回正常文档流：侧栏 brand 区放汇文明朝体的「留白」PNG 蒙版字标。
+   系统标题栏那行字 CSS 管不到，不再尝试接管。 */
+(function testBrandWord() {
   const mf = JSON.parse(read('manifest.webmanifest'));
-  ok('标题栏：manifest 启用 window-controls-overlay，standalone 作降级',
-    mf.display === 'standalone' &&
-    Array.isArray(mf.display_override) &&
-    mf.display_override[0] === 'window-controls-overlay' &&
-    mf.display_override.includes('standalone'));
+  ok('字标：manifest 回到 standalone，不再启用 window-controls-overlay',
+    mf.display === 'standalone' && !mf.display_override &&
+    !/titlebar/.test(JSON.stringify(mf)));
 
-  ok('标题栏：index.html 有自绘标题栏容器与字标节点',
-    /<div class="titlebar" id="titlebar" aria-hidden="true">/.test(html) &&
-    /<span class="titlebar-brand"><\/span>/.test(html));
+  ok('字标：index.html 的 brand 区有字标节点，没有自绘标题栏容器',
+    /<span class="logo" aria-hidden="true"><\/span>\s*<span class="brand-word"/.test(html) &&
+    !/class="titlebar"/.test(html));
 
-  ok('标题栏：CSS 只在 .wco 下接管，且整条可拖动、不被窗口按钮盖住',
-    /body\.wco \.titlebar \{/.test(css) &&
-    /app-region: drag/.test(css) &&
-    /env\(titlebar-area-width, 100%\)/.test(css) &&
-    /env\(titlebar-area-height, 32px\)/.test(css));
-
-  ok('标题栏：字标走 PNG 蒙版上色（深浅主题共用一张图，不嵌字体）',
+  ok('字标：CSS 走 PNG 蒙版上色、正常文档流（无 fixed / drag / env）',
+    /\.brand-word \{/.test(css) &&
     /url\('\/icons\/brand-word\.png'\)/.test(css) &&
     /background: var\(--text\)/.test(css) &&
-    !/@font-face/.test(css));
+    !/@font-face/.test(css) && !/app-region: drag/.test(css) && !/titlebar-area/.test(css));
 
-  ok('标题栏：app.js 检测 WCO 后才加 .wco，并跟随几何变化',
-    /'windowControlsOverlay' in navigator/.test(js) &&
-    /classList\.toggle\('wco', navigator\.windowControlsOverlay\.visible\)/.test(js) &&
-    /addEventListener\('geometrychange', syncWco\)/.test(js));
+  ok('字标：app.js 不再碰 windowControlsOverlay / .wco',
+    !/'windowControlsOverlay' in navigator/.test(js) &&
+    !/classList\.toggle\('wco'/.test(js));
 
   const p = path.join(ROOT, 'icons', 'brand-word.png');
   const b = fs.existsSync(p) ? fs.readFileSync(p) : Buffer.alloc(0);
   const isPng = b.toString('ascii', 1, 4) === 'PNG';
   const w = isPng ? b.readUInt32BE(16) : 0, h = isPng ? b.readUInt32BE(20) : 0;
-  ok('标题栏：铅印字标 brand-word.png 存在、是 RGBA 且横长',
+  ok('字标：汇文明朝体 brand-word.png 存在、是 RGBA 且横长',
     isPng && b[25] === 6 && w >= 120 && w <= 320 && h >= 50 && h <= 160 && w > h);
+
+  const src = fs.existsSync(path.join(__dirname, '..', '..', 'scripts', 'make-wordmark.py'))
+    ? fs.readFileSync(path.join(__dirname, '..', '..', 'scripts', 'make-wordmark.py'), 'utf8') : '';
+  ok('字标：生成脚本用汇文明朝体，不用思源宋体 Black',
+    /huiwen-liu\.ttf/.test(src) && /huiwen-bai\.ttf/.test(src) && !/NotoSerifSC/.test(src));
 })();
 
 console.log(`\n结果：${pass} 通过，${fail} 失败`);

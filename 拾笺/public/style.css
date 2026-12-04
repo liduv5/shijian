@@ -198,45 +198,12 @@ kbd {
 .hidden { display: none !important; }
 
 /* ============================================================ 骨架 */
-/* ---------------------------------------------------------------- 自绘标题栏
-   Edge 安装版 PWA 启用 window-controls-overlay 后，系统标题栏（含它用系统字体画的
-   「留白」二字）整条消失，网页接管这一块；字标是 PNG 蒙版，颜色走 --text，
-   深浅主题共用一张图。普通浏览器 / 手机端没有 .wco，这段样式完全不生效。
-   titlebar-area-width 已扣掉右上角窗口按钮的占位，按它取宽就不会被按钮盖住。 */
-.titlebar { display: none; }
-body.wco .titlebar {
-  display: flex;
-  position: fixed;
-  z-index: 90;
-  top: env(titlebar-area-y, 0px);
-  left: env(titlebar-area-x, 0px);
-  width: env(titlebar-area-width, 100%);
-  height: env(titlebar-area-height, 32px);
-  align-items: center;
-  padding-left: 14px;
-  box-sizing: border-box;
-  -webkit-app-region: drag;
-  app-region: drag;
-  user-select: none;
-}
-.titlebar-brand {
-  width: 55px; height: 29px;
-  flex: none;
-  background: var(--text);
-  -webkit-mask: url('/icons/brand-word.png') center / contain no-repeat;
-  mask: url('/icons/brand-word.png') center / contain no-repeat;
-}
-
 .app {
   display: grid;
   grid-template-columns: var(--sidebar-w) var(--div1) var(--list-w) var(--div2) 1fr;
   height: 100vh;
   height: 100dvh;
   transition: grid-template-columns .16s ease;
-}
-/* 宽屏才让出标题栏高度；窄屏 .app 是 fixed + top/bottom，另在媒体查询里处理。 */
-@media (min-width: 981px) {
-  body.wco .app { height: calc(100dvh - env(titlebar-area-height, 32px)); }
 }
 
 /* 收起态：用更高优先级的规则把对应轨道直接置 0。
@@ -418,9 +385,14 @@ html[data-theme="dark"] .rail-btn[data-tip]::after {
 .brand {
   display: flex;
   align-items: center;
-  gap: 11px;
+  gap: 8px;
   padding: 0 6px 4px;
 }
+/* 字标进来后收紧间距：笔触 + 字标 + 统计三者要挤进 320px 侧栏，
+   留 11px 会把「33 篇 · 7 个类别」折成三行。 */
+.brand .logo { width: 44px; }
+.brand .brand-text { min-width: 0; }
+.brand .brand-text #statText { font-size: 12px; white-space: nowrap; }
 
 /* 左上角品牌：只留那一笔，去掉玻璃砖底（2026-12-04 二次调整）。
    玻璃砖在浅色侧栏上是一块近白的板，砖边、内阴影、反光全都和底色打架，
@@ -447,6 +419,18 @@ html[data-theme="dark"] .rail-btn[data-tip]::after {
   -webkit-mask-position: center; mask-position: center;
 }
 html[data-theme="dark"] .logo { filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .55)); }
+
+/* 品牌字标：汇文明朝体（旧铅字印刷风格）渲染的「留白」二字，白 + alpha 蒙版，
+   颜色走 --text，深浅主题各一份墨色但共用同一张图。放在 brand 正常文档流里，
+   不用 fixed / WCO —— 那套自绘标题栏会把内容顶错位、窗口按钮浮层还会压住按钮。 */
+.brand-word {
+  width: 58px; height: 27px;
+  flex: none;
+  background: var(--text);
+  -webkit-mask: url('/icons/brand-word.png') center / contain no-repeat;
+  mask: url('/icons/brand-word.png') center / contain no-repeat;
+  user-select: none;
+}
 
 .icon-btn {
   width: 32px; height: 32px;
@@ -2610,8 +2594,6 @@ html[data-theme="dark"] .sj-tip {
     height: auto;
     margin-top: 0;
   }
-  /* 若 WCO 恰好在小窗口里生效，手机顶栏之上再让出一条自绘标题栏。 */
-  body.wco .app { top: calc(var(--m-bar-total) + env(titlebar-area-height, 32px)); }
 
   /* 底部安全区：全面屏的手势条/导航条会压住附件面板最后一行卡片，
      所以面板自己把安全区加进 padding，而不是靠父容器留白。 */
