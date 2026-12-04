@@ -15,7 +15,7 @@ const crypto = require('crypto');
 
 const CLOUD = path.join(__dirname, '..');
 const DESKTOP = path.join(CLOUD, '..', '拾笺');
-const BUILD = '2026-12-04-003';
+const BUILD = '2026-12-04-004';
 const SC = 'X4WPKTHLIN';
 const SHARED = ['export.js', 'sjplus.js', 'sjplus.css', 'backlinks.js', 'conflict.js', 'diffview.js', 'fts.js',
   /* 2026-11-26：富文本⇄Markdown 的内核也收成两端一份，
@@ -206,9 +206,10 @@ ok('底部双 tab 已移除（随手记并入加号菜单）',
 ok('随手记页有底部「笔记」tab 且绑定 goMain（q 参数不丢）',
   quickSrc.indexOf('id="qTabNotes"') >= 0 && quickSrc.indexOf("bindGo('qTabNotes')") >= 0);
 ok('随手记页配色/字体/主题与拾笺主程序统一',
-  /* 同一套本地字体（SJText 正文） */
+  /* 同一套本地字体：品牌字内联，正文走 fonts.css 分片（2026-12-04） */
   /@font-face \{\s*font-family: "SJBrand";/.test(quickSrc) &&
-  /@font-face \{\s*font-family: "SJText";/.test(quickSrc) &&
+  /<link rel="stylesheet" href="\/fonts\.css/.test(quickSrc) &&
+  !/src: url\("SJText-\d+\.woff2"\)/.test(quickSrc) &&
   /--font-ui: "SJText"/.test(quickSrc) &&
   /* 明暗两套色卡与主程序同色值 */
   /html\[data-theme="light"\] \{[\s\S]{0,200}--bg: #f4f3ef;[\s\S]{0,300}--accent: #2f6f5e;/.test(quickSrc) &&

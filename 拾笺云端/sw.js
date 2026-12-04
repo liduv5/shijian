@@ -11,7 +11,7 @@
            所有 js/css 全部 403 —— 表现为「界面在、进度条卡住、按钮点不动」。
            所以每个同源请求都由 SW 主动补上访问码，不依赖 cookie。
    ============================================================ */
-const VERSION = 'sj-2026-12-04-003';
+const VERSION = 'sj-2026-12-04-004';
 const CACHE = 'shijian-' + VERSION;
 
 const SC_KEY = 'sharecode';
@@ -39,11 +39,13 @@ const RAW_SHELL = [
   /* 品牌字子集（只含「拾」「笺」两字）：手机没有系统楷体，
      不预缓存时离线会掉回宋体，与电脑版看不齐。 */
   '/sj-brand.woff2',
-  /* 正文字体（Source Han Sans SC，字重 400/700）：离线可用，不依赖 CDN。
-     500 已从清单移除（style.css 也不再声明该字重）：单文件 2.0MB，
-     只服务分类树标签等小字，不值得让每个用户首装都拉。 */
-  '/SJText-400.woff2',
-  '/SJText-700.woff2',
+  /* 字体分片（scripts/split-font.py 生成）：只预缓存片 0。
+     片 0 = 符号 + UI 高频 400 字，约 110KB/份，首屏几乎只用它；
+     p01..p19 走 RUNTIME_ASSETS，读到哪片下哪片，下过就留缓存。
+     对比：整片 400/700 是 3.88MB，现在首装字体约 0.22MB。 */
+  '/fonts.css',
+  '/SJText-400-p00.woff2',
+  '/SJText-700-p00.woff2',
   '/sjplus.css',
   '/app.js',
   '/sjplus.js',
@@ -108,12 +110,17 @@ function shellUrls() { return RAW_SHELL.map((p) => p + scSuffix()); }
 const ASSET_PATHS = new Set(RAW_SHELL);
 
 /* 按需资产：不参与安装预缓存，但请求过一次就写进 CACHE。
-   目前只有 docx.umd.js（746KB，低频的 Word 导出）。
+   目前是 docx.umd.js（746KB，低频的 Word 导出）和字体分片 p01..p19。
    走 handleAsset 的 CODE_RE 分支：网络优先 + 回填缓存，
-   所以第一次联网导出之后，断网也能导出。 */
+   所以看过一次之后，断网也能用。 */
 const RUNTIME_ASSETS = new Set([
   '/vendor/docx.umd.js',
 ]);
+/* 字体分片有 38 个，逐个列进 Set 太脆（改片数就漏），用形状匹配。
+   p00 在 RAW_SHELL 里预缓存，这里只兜住 p01 之后。 */
+function isRuntimeAsset(path) {
+  return RUNTIME_ASSETS.has(path) || /^\/SJText-\d{3}-p\d{2}\.woff2$/.test(path);
+}
 
 function indexKey() { return '/index.html' + scSuffix(); }
 
@@ -345,7 +352,7 @@ if (typeof self !== 'undefined') self.addEventListener('fetch', (event) => {
   }
   /* 白名单之外一律直连：/.cloud/ 云端 API、/api/ 本地接口、将来新增的任何接口。
      绝不能让这些请求经过 netRequest 重建，鉴权头会全部丢失。 */
-  if (!ASSET_PATHS.has(url.pathname) && !RUNTIME_ASSETS.has(url.pathname)) return;
+  if (!ASSET_PATHS.has(url.pathname) && !isRuntimeAsset(url.pathname)) return;
   event.respondWith(handleAsset(req));
 });
 
