@@ -504,9 +504,15 @@
     const { total, own: ownCnt, sub: subCnt } = SJCats.catCounts(state.categories, state.notes, cat.id);
     const countText = subCnt > 0 ? `${ownCnt} + ${subCnt}` : String(total);
     const countTip = subCnt > 0 ? `本层 ${ownCnt} 篇、子分类 ${subCnt} 篇` : `${total} 篇笔记`;
+    /* 文件夹图标跟随分类颜色（实色，和卡片淡色同源）：侧栏是看得最多的地方，
+       改色若只影响卡片，菜单外就毫无反馈。未设色时 catColorIndex 仍按同级顺序
+       给出默认色，所以升级后每个分类自动有不同颜色，和手机端同一份算法。 */
+    const catColor = SJCats.catColorIndex(state.categories, cat.id);
+    const folderIco = I.folder.replace('class="ico"', 'class="ico tree-folder"'
+      + (catColor === null ? '' : ` style="color:${SJCats.CAT_PALETTE[catColor]}"`));
     row.innerHTML = `
       <span class="caret${kids.length ? '' : ' leaf'}" data-act="toggle">${I.chevron}</span>
-      <span class="tree-label">${I.folder.replace('class="ico"', 'class="ico tree-folder"')}${escapeHtml(cat.name)}</span>
+      <span class="tree-label">${folderIco}${escapeHtml(cat.name)}</span>
       <span class="tree-count" data-tip="${countTip}">${countText}</span>
       <span class="tree-acts">
         <button class="tree-act" data-act="add" aria-label="新建子类别" data-tip="新建子类别">${I.plus}</button>
@@ -4302,6 +4308,29 @@
     }
   }
 
+  /* 分类颜色（0-7 调色板索引）会随同步上云：server.js 的 catSig 含 color，
+     sync.js 的 catToRow/rowToCat 带 color（sj_categories.color）。
+     先乐观改本地再 PATCH，点色块立刻能看到侧栏图标和卡片底色变化；
+     失败就回滚成原值，避免界面停在没存住的颜色上。 */
+  async function setCategoryColor(cat, idx) {
+    const old = cat.color;
+    cat.color = idx;
+    renderTree();
+    renderList();
+    try {
+      const updated = await api(`/api/categories/${cat.id}`, { method: 'PATCH', body: { color: idx } });
+      Object.assign(cat, updated);
+      renderTree();
+      renderList();
+      toast('颜色已保存');
+    } catch (e) {
+      if (old === undefined) delete cat.color; else cat.color = old;
+      renderTree();
+      renderList();
+      toast(e.message);
+    }
+  }
+
   /* 两个分类菜单（右键、行内 ⋯）共用同一组排序项，位置和置灰规则才不会分叉 */
   function catOrderItems(cat) {
     return [
@@ -4761,6 +4790,29 @@
         ctx.appendChild(Object.assign(document.createElement('div'), { className: 'ctx-sep' }));
         return;
       }
+      /* 色板行：分类改色用。8 个实心圆点，当前色带外圈；
+         色值取自 SJCats.CAT_PALETTE，和手机端、卡片淡色是同一份，不另写一套。 */
+      if (it.swatches) {
+        const wrap = document.createElement('div');
+        wrap.className = 'ctx-swatches';
+        const cur = SJCats.catColorIndex(state.categories, it.catId);
+        SJCats.CAT_PALETTE.forEach((hex, i) => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'ctx-sw' + (i === cur ? ' on' : '');
+          b.style.background = hex;
+          b.title = `颜色 ${i + 1}`;
+          b.setAttribute('aria-label', `颜色 ${i + 1}`);
+          b.addEventListener('click', (e) => {
+            e.stopPropagation();
+            hideCtx();
+            it.onPick(i);
+          });
+          wrap.appendChild(b);
+        });
+        ctx.appendChild(wrap);
+        return;
+      }
       const el = document.createElement('div');
       /* disabled：置灰但留在原位。分类排序的「上移/下移」两项要一直可见，
          用户在第一个分类上也能看到「上移」，只是点不动 —— 比整项消失好找。 */
@@ -4868,6 +4920,8 @@
       { label: '在此新建笔记', icon: I.doc, onClick: () => createNote(cat.id) },
       { sep: true },
       { label: '重命名', icon: I.pencil, onClick: () => renameCategory(cat) },
+      { swatches: true, catId: cat.id, onPick: (i) => setCategoryColor(cat, i) },
+      { sep: true },
       ...catOrderItems(cat),
       { label: '移动到…', icon: I.folder, onClick: () => moveCategory(cat) },
       { label: '删除类别', icon: I.trash, danger: true, onClick: () => deleteCategory(cat) },
@@ -4904,6 +4958,8 @@
         const r = act.getBoundingClientRect();
         return showCtx(r.left, r.bottom + 4, [
           { label: '重命名', icon: I.pencil, onClick: () => renameCategory(cat) },
+          { swatches: true, catId: cat.id, onPick: (i) => setCategoryColor(cat, i) },
+          { sep: true },
           ...catOrderItems(cat),
           { label: '移动到…', icon: I.folder, onClick: () => moveCategory(cat) },
           { label: '新建子类别', icon: I.plus, onClick: () => askCreateCategory(cat.id) },

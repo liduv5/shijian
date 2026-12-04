@@ -719,6 +719,26 @@ ok('右键菜单支持置灰项：点了不关菜单、也不触发动作',
   && /if \(it\.disabled\) return;/.test(js));
 ok('置灰项不给 hover 反馈、光标不变手型',
   /\.ctx-item\.disabled,[\s\S]{0,140}cursor: default/.test(css));
+/* 分类颜色（2026-12-04）：以前 color 只存在本机，电脑端连改色入口都没有。
+   现在 color 随 sj_categories.color 上云，两端都能改。
+   索引 0 是红色 —— 必须用 Number.isInteger 判定，写 `c.color || null`
+   会把 0 吞成 null，这条断言同时守住两端。 */
+ok('分类行映射带 color 上传与还原（0-7，未设为 null）',
+  /color: \(Number\.isInteger\(c\.color\) && c\.color >= 0 && c\.color <= 7\) \? c\.color : null/.test(syncJs)
+  && /color: \(Number\.isInteger\(r\.color\) && r\.color >= 0 && r\.color <= 7\) \? r\.color : null/.test(syncJs));
+ok('改色会进分类签名，否则调完色不触发上传',
+  /function catSig\(c\)[\s\S]{0,300}Number\.isInteger\(c\.color\)/.test(serverJs)
+  && !/颜色没同步到云端/.test(serverJs));
+ok('右键与行内菜单都有色板，点色块直接 PATCH color',
+  (js.match(/swatches: true, catId: cat\.id/g) || []).length === 2
+  && /async function setCategoryColor\(cat, idx\)/.test(js)
+  && /body: \{ color: idx \}/.test(js)
+  && /SJCats\.CAT_PALETTE\.forEach\(\(hex, i\)/.test(js));
+ok('侧栏文件夹图标按分类色染色（改色在菜单外也有反馈）',
+  /const catColor = SJCats\.catColorIndex\(state\.categories, cat\.id\)/.test(js)
+  && /class="ico tree-folder"[\s\S]{0,120}style="color:\$\{SJCats\.CAT_PALETTE\[catColor\]\}"/.test(js));
+ok('色板有当前色外圈，不是一排看不出选中的圆点',
+  /\.ctx-swatches \{/.test(css) && /\.ctx-sw\.on \{/.test(css));
 /* 口径不写出来，用户只能靠试：目录标题旁放一个「?」，把归属规则讲清楚。 */
 ok('目录旁有「分类与归属说明」入口，讲清单归属与汇总视图',
   /id="helpBtn"/.test(html) && /function openHelp\(/.test(js)
@@ -1177,7 +1197,8 @@ ok('导出备份不带 journal（不属于用户数据）',
   /const \{ journal, \.\.\.rest \} = db;/.test(srvJs)
   && /JSON\.stringify\(\{ exportedAt: new Date\(\)\.toISOString\(\), \.\.\.rest \}/.test(srvJs));
 ok('只切展开/收起不算分类改动',
-  /return \[c\.name \|\| '', c\.parentId \|\| '', Number\(c\.order\) \|\| 0\]\.join/.test(srvJs));
+  /function catSig\(c\)[\s\S]{0,320}Number\.isInteger\(c\.color\)/.test(srvJs)
+  && !/function catSig\(c\)[\s\S]{0,320}expanded/.test(srvJs));
 ok('ack 只认本轮真的推上去的 rev，不吞掉期间的新改动',
   /if \(rev && rev > e\.rev\) continue;/.test(srvJs)
   && /if \(e\.pushed < rev\) \{ e\.pushed = rev; n\+\+; \}/.test(srvJs));

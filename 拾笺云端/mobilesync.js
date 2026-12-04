@@ -21,7 +21,7 @@
   const LS_LAST = 'sj_last_sync';
   const LS_LAST_PULL = 'sj_last_pull';
   /* 发布版本标记：与 index.html 的 SWV 等六处同步，供维护核对。 */
-  const BUILD = '2026-12-04-001';
+  const BUILD = '2026-12-04-002';
   let session = null;
   let pendingOtp = null;
   let cooldownTimer = null;
@@ -351,6 +351,9 @@
       parent_key: c.parentId || null,
       expanded: c.expanded !== false,
       sort_order: typeof c.order === 'number' ? c.order : 0,
+      /* 0-7 调色板索引，null = 跟随按序默认色。
+         必须用 Number.isInteger：`c.color || null` 会把红色（索引 0）吞成 null。 */
+      color: (Number.isInteger(c.color) && c.color >= 0 && c.color <= 7) ? c.color : null,
       created_at: new Date(Number(c.createdAt) || Date.now()).toISOString(),
       owner_id: owner,
     };
@@ -379,6 +382,7 @@
     return {
       id: r.id, name: r.name, parentId: r.parent_key || null,
       expanded: r.expanded !== false, order: r.sort_order || 0,
+      color: (Number.isInteger(r.color) && r.color >= 0 && r.color <= 7) ? r.color : null,
       createdAt: r.created_at ? Date.parse(r.created_at) : Date.now(),
     };
   }

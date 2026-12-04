@@ -15,7 +15,7 @@ const crypto = require('crypto');
 
 const CLOUD = path.join(__dirname, '..');
 const DESKTOP = path.join(CLOUD, '..', '拾笺');
-const BUILD = '2026-12-04-001';
+const BUILD = '2026-12-04-002';
 const SC = 'X4WPKTHLIN';
 const SHARED = ['export.js', 'sjplus.js', 'sjplus.css', 'backlinks.js', 'conflict.js', 'diffview.js', 'fts.js',
   /* 2026-11-26：富文本⇄Markdown 的内核也收成两端一份，
@@ -496,9 +496,12 @@ ok('根文件夹拖动整张卡片挪位（卡片即一棵子树），不靠 ele
   /card: row\.closest\('\.sj-mgr-card\[data-root\]'\)/.test(appSrc) &&
   /MGR_BODY\.insertBefore\(catDrag\.card, ref \|\| MGR_BODY\.querySelector\('\.sj-mgr-new-card'\)\)/.test(appSrc) &&
   /\.sj-mgr-card\.sj-mgr-dragging \{/.test(styleSrc));
-ok('根文件夹的编辑弹窗不摆色板：色条只对子分类有意义',
-  /ED_SW\.style\.display = cat\.parentId \? 'flex' : 'none'/.test(appSrc) &&
-  /ED_CHIP\.style\.display = cat\.parentId \? '' : 'none'/.test(appSrc));
+/* 2026-12-04 改口：根文件夹以前不摆色板，理由是「根行是灰图标，选了没反馈」。
+   现在根行图标也按分类色染色，色板对根分类同样有意义，两端也才对称
+   （电脑端根分类可以改色，手机端不能改会形成新的不一致）。 */
+ok('根文件夹的编辑弹窗也摆色板：根行图标已按分类色染色',
+  /ED_SW\.style\.display = 'flex'/.test(appSrc)
+  && !/ED_SW\.style\.display = cat\.parentId/.test(appSrc));
 
 /* ---- 分类去重：已改为全自动（2026-11-26）----
    重复应当被拦在源头（建类查重 / 同步合并 / 启动自愈），
@@ -1583,6 +1586,24 @@ ok('云端 app.js 不再内联 turndown 配置',
 
 console.log('分类自动去重（2026-11-26：全自动，无手动入口）');
 const mobileSrc = fs.readFileSync(path.join(CLOUD, 'mobilesync.js'), 'utf8');
+
+/* 分类颜色随同步上云（2026-12-04）：以前 catFp 把 color 剔除了，手机上染的色
+   永远到不了电脑端；本地已有的颜色也要补推一次，否则升级后仍然只有手机有。
+   索引 0 是红色 —— 判定必须用 Number.isInteger，不能用 `|| ''`。 */
+ok('手机端分类签名含 color，改色会进发件箱',
+  /function catFp\(c\)[\s\S]{0,320}Number\.isInteger\(c\.color\)/.test(localSrc));
+ok('手机端分类上传与拉取都带 color',
+  /color: \(Number\.isInteger\(c\.color\) && c\.color >= 0 && c\.color <= 7\) \? c\.color : null/.test(mobileSrc)
+  && /color: \(Number\.isInteger\(r\.color\) && r\.color >= 0 && r\.color <= 7\) \? r\.color : null/.test(mobileSrc));
+ok('升级后本地已有颜色补推一次，不会永远只留在手机上',
+  /sj_cat_color_sync/.test(localSrc)
+  && /if \(!e \|\| \(e\.pushed \|\| 0\) >= \(e\.rev \|\| 0\)\)/.test(localSrc));
+ok('根文件夹也能改色：色板不再按 parentId 隐藏',
+  !/ED_SW\.style\.display = cat\.parentId/.test(appSrc)
+  && /ED_SW\.style\.display = 'flex'/.test(appSrc));
+ok('根文件夹图标也按分类色染色（选完色面板里有反馈）',
+  /const ci = chipIndex\(cat\);/.test(appSrc)
+  && /ICON_FOLDER\.replace\('class="ico"', `class="ico" style="color:\$\{CAT_PALETTE\[ci\]\}"`\)/.test(appSrc));
 
 /* 判定逻辑已经收进共享内核 cat-core.js（与桌面端逐字相同），直接 require
    真跑，而不是从 IIFE 里切字符串。 */

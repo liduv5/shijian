@@ -3012,7 +3012,7 @@
 
   /* 发布版本标记：与 index.html 的 SWV 等六处同步，供维护核对，
      不参与界面，也不影响运行。 */
-  const APP_BUILD = '2026-12-04-001';
+  const APP_BUILD = '2026-12-04-002';
   /* 暴露给 index.html 的内联版本守卫：HTML 每次都是新的、脚本可能还是缓存里的旧版，
      内联脚本拿这个值一比就知道要不要弹「发现新版本」，不用等用户去点某个功能。 */
   window.__SJ_APP_BUILD__ = APP_BUILD;
@@ -6274,9 +6274,12 @@
       const kids = state.categories.filter((c) => c.parentId === cat.id);
       const active = String(state.selCat) === String(cat.id);
       const id = escapeHtml(cat.id);
+      /* 根文件夹也染上分类色：根分类同样能改色（编辑弹窗已放开色板），
+         不染的话选完色在面板里看不到任何变化，等于假按钮。 */
+      const ci = chipIndex(cat);
       const lead = isRoot
-        ? ICON_FOLDER
-        : `<span class="sj-cat-chip c${chipIndex(cat)}"></span>`;
+        ? ICON_FOLDER.replace('class="ico"', `class="ico" style="color:${CAT_PALETTE[ci]}"`)
+        : `<span class="sj-cat-chip c${ci}"></span>`;
       /* 计数拆成「本层 + 子分类」，与电脑端目录树同一口径（构建 193）。
          手机上以前：根文件夹只给一个 ⌄ 没有数字，「前端开发」这种中间层只给
          汇总数 3 —— 用户数分类树时同样对不上账（「学习素材 4 篇怎么来的」）。
@@ -6370,9 +6373,10 @@
       const id = escapeHtml(cat.id);
       const parent = escapeHtml(cat.parentId || '');
       const pad = isRoot ? 4 : 28 + depth * 20;
+      const ci = chipIndex(cat);
       const lead = isRoot
-        ? ICON_FOLDER
-        : `<span class="sj-mgr-chip c${chipIndex(cat)}"></span>`;
+        ? ICON_FOLDER.replace('class="ico"', `class="ico" style="color:${CAT_PALETTE[ci]}"`)
+        : `<span class="sj-mgr-chip c${ci}"></span>`;
       /* 一级分类以前留的是一块 aria-hidden 的空白占位，于是「学习素材」
          「工作记录」这些根文件夹在这一页里既不能改名也不能删除 —— 只有子分类有把手。
          这里统一成同一个把手：点子分类进编辑弹窗，点根文件夹同样进编辑弹窗，
@@ -6474,10 +6478,10 @@
       if (ED_NAME) ED_NAME.value = cat.name;
       paintEditorSwatches();
       paintEditorChip();
-      /* 根文件夹在列表里是一枚灰色文件夹图标，没有色条可染 —— 给它摆一排
-         选了也不会有任何变化的色块，等于假按钮。子分类才显示色板。 */
-      if (ED_SW) ED_SW.style.display = cat.parentId ? 'flex' : 'none';
-      if (ED_CHIP) ED_CHIP.style.display = cat.parentId ? '' : 'none';
+      /* 根文件夹同样能改色：分类面板给根行的文件夹图标染上了分类色，
+         选完色立刻能在面板里看到，不再是没有反馈的假按钮。 */
+      if (ED_SW) ED_SW.style.display = 'flex';
+      if (ED_CHIP) ED_CHIP.style.display = '';
       EDITOR.classList.remove('hidden');
       if (typeof hideCtx === 'function') hideCtx();
       /* 手机上不自动聚焦。这个面板第一行是色板、下面才是名称，软键盘一弹就把

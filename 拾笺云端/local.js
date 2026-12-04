@@ -67,10 +67,17 @@
       String(n.title || ''), String(n.categoryId || ''), n.starred ? '1' : '0',
       String(n.content || '').length, ids].join('|');
   }
-  /* 分类只认「会同步的字段」：切展开/收起不算改动，否则点一下箭头就推一次。 */
+  /* 分类只认「会同步的字段」：切展开/收起不算改动，否则点一下箭头就推一次。
+     color 现在也上云（sj_categories.color），改色必须进发件箱，
+     否则手机上染了色、电脑端永远看不到。Number.isInteger 判定：
+     索引 0 是红色，写 `c.color || ''` 会把它吞成空。 */
   function catFp(c) {
     if (!c || !c.id) return '';
-    return [String(c.name || ''), String(c.parentId || ''), typeof c.order === 'number' ? c.order : 0].join('|');
+    return [
+      String(c.name || ''), String(c.parentId || ''),
+      typeof c.order === 'number' ? c.order : 0,
+      (Number.isInteger(c.color) && c.color >= 0 && c.color <= 7) ? c.color : '',
+    ].join('|');
   }
 
   /* 把当前库当成「已知状态」，不产生任何待推条目。
@@ -219,6 +226,29 @@
        「本机改了全库」，一开机就整库推一遍。 */
     seedSeen();
     if (healed || dupCat) save();
+    /* 分类颜色以前只存在本机、不上云（catFp 剔除了 color）。现在两端都能改色，
+       本地已有的颜色必须补推一次，否则它永远到不了云端和另一台电脑。
+       只处理「有颜色、发件箱里还没有条目」的分类；标记只写一次，
+       之后改色走正常的 trackChanges，不会再从这里推。 */
+    let catColorMigrated = false;
+    try {
+      if (localStorage.getItem('sj_cat_color_sync') !== '1') {
+        for (const c of db.categories) {
+          if (!c || !c.id) continue;
+          if (!(Number.isInteger(c.color) && c.color >= 0 && c.color <= 7)) continue;
+          /* 发件箱里已有「还没推完」的条目就不用动它，那一条推上去就会带 color；
+             已推完（pushed 追平 rev）的必须再 bump 一次 —— 它上次推的还是
+             不带 color 的旧行，颜色会一直留在手机上。 */
+          const e = db.outbox.cats[c.id];
+          if (!e || (e.pushed || 0) >= (e.rev || 0)) {
+            bump('cats', c.id, 'put');
+            catColorMigrated = true;
+          }
+        }
+        localStorage.setItem('sj_cat_color_sync', '1');
+        if (catColorMigrated) save();
+      }
+    } catch (_) { /* 标记写不进去就下次启动再试；已有条目会被跳过，不会重复推 */ }
     purgeExpiredTrash();
     /* 标记「本分区跑过主程序」。quick.html 靠它区分「sj_mobile_v1 就是
        主库」与「旧版独立速记图标遗留的库」：前者绝不能当待迁移速记
@@ -226,6 +256,12 @@
     try { localStorage.setItem('sj_main_lib', '1'); } catch (_) {}
     /* 从这里开始，save() 才算「用户改了东西」，可以通知自动同步。 */
     saveReady = true;
+    /* 颜色补推是在 load 期间排进发件箱的，那时还没广播；这里补一次通知，
+       让自动上传尽快把颜色推上去。被 AUTO_PUSH_GAP 挡掉也不会丢 ——
+       条目还在发件箱里，下一次任意上传都会带上。 */
+    if (catColorMigrated) {
+      try { window.dispatchEvent(new Event('sj-local-saved')); } catch (_) {}
+    }
   }
 
   /* 二进制进 IndexedDB，localStorage 只留附件元信息：

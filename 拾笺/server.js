@@ -271,10 +271,14 @@ function normalizeJournal(raw) {
   return j;
 }
 
-/* 分类的变更签名：颜色没同步到云端（catToRow 不带 color），就不该因为调色
-   而 dirty；expanded 是折叠状态，属于本机显示偏好，同样排除。 */
+/* 分类的变更签名：名字、父级、顺序、颜色都会同步到云端（sj_categories.color），
+   任一项变了都要重推。expanded 是折叠状态，属于本机显示偏好，仍然排除。
+   color 用 Number.isInteger 判定：索引 0 是红色，写成 `c.color || ''` 会把它吞掉。 */
 function catSig(c) {
-  return [c.name || '', c.parentId || '', Number(c.order) || 0].join('\u0001');
+  return [
+    c.name || '', c.parentId || '', Number(c.order) || 0,
+    (Number.isInteger(c.color) && c.color >= 0 && c.color <= 7) ? c.color : '',
+  ].join('\u0001');
 }
 
 function syncJournal() {
