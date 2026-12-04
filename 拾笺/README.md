@@ -102,6 +102,22 @@ ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/ npm install
 npm run dist         # 当前系统；也可以 --win / --mac / --linux
 ```
 
+> **Windows 首次打包会卡在 winCodeSign**：报
+> `Cannot create symbolic link : A required privilege is not held by the client`，
+> 结果是 exe 用 Electron 默认图标（rcedit 没跑成）。
+> 这不是权限配置问题，是压缩包里 `darwin/` 带 macOS 的 dylib 符号链接，普通用户建不了。
+> 处理办法：先跑一次 `npm run dist`（会失败，但把 .7z 下到了缓存），再跑
+>
+> ```powershell
+> powershell -ExecutionPolicy Bypass -File scripts\fix-wincodesign.ps1
+> ```
+>
+> 脚本会把已解压的内容改名成 electron-builder 认的 `winCodeSign-2.6.0`，
+> 之后每次打包都正常、图标也正常。缓存位置：
+> `%LOCALAPPDATA%\electron-builder\Cache\winCodeSign\`。
+> 一次失败会留下一个随机数字目录（约 23MB），脚本正是复用它；
+> 多余的残留目录可以直接删，不影响。
+
 > 桌面版（Electron）数据存放在系统用户目录：
 > - Windows：`%APPDATA%/拾笺/data`
 > - macOS：`~/Library/Application Support/拾笺/data`

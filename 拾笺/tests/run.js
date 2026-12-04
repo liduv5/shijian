@@ -1578,6 +1578,27 @@ ok('打包配置：包含 nsis 目标与免管理员安装',
     !files.some((f) => /^(data|tests|scripts|release)\b/.test(f)));
 })();
 
+/* Windows 打包前置：winCodeSign 缓存修复脚本 -----------------------------
+   2026-12-04 实测：electron-builder 首次解压 winCodeSign 必定失败，
+   因为压缩包里 darwin/ 带 macOS 符号链接，普通用户没有建链接的权限。
+   app-builder 解压失败就不会改名成 winCodeSign-2.6.0，于是每次构建都
+   重下重解压、每次都失败，exe 只能退回 Electron 默认图标。
+   scripts/fix-wincodesign.ps1 是唯一解，钉住它别被清理掉；
+   顺带守 BOM —— 无 BOM 的 UTF-8 在 Windows PowerShell 5.1 下中文全是乱码。 */
+(function testWinCodeSignFix() {
+  const p = path.join(__dirname, '..', 'scripts', 'fix-wincodesign.ps1');
+  ok('打包前置：winCodeSign 修复脚本存在', fs.existsSync(p));
+  if (!fs.existsSync(p)) return;
+  const buf = fs.readFileSync(p);
+  ok('打包前置：修复脚本带 UTF-8 BOM（否则中文提示乱码）',
+    buf[0] === 0xef && buf[1] === 0xbb && buf[2] === 0xbf);
+  const src = buf.toString('utf8');
+  ok('打包前置：修复脚本仍然指向 winCodeSign-2.6.0 缓存目录',
+    /winCodeSign/.test(src) && /2\.6\.0/.test(src) && /rcedit-x64\.exe/.test(src));
+  ok('打包前置：修复脚本解压时排除 darwin（避开符号链接）',
+    /darwin/.test(src));
+})();
+
 /* ---------------- 停止服务必须先把防抖窗口里的改动落盘 ----------------
    背景：scheduleSave 有 120ms 防抖，而 Windows 的 Stop-Process -Force 是
    TerminateProcess —— 进程被直接摘掉，SIGTERM / beforeExit 都不会触发。
