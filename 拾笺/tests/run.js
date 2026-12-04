@@ -1523,6 +1523,22 @@ ok('数据目录可被 SHIJIAN_DATA_DIR 覆盖',
       const b = fs.readFileSync(path.join(pub, 'icons', 'icon-512.png'));
       return b.toString('ascii', 1, 4) === 'PNG' && b.readUInt32BE(16) === 512 && b[25] === 6;
     })());
+
+  /* 品牌区只显示「那一笔」：整块玻璃砖是应用图标，不该出现在侧栏里
+     （近白方砖贴在近白侧栏上，砖边/内阴影/反光全在和底色打架，看着像一块白斑）。
+     mark.png 是「白 + alpha」的蒙版图，靠 CSS mask 上色，所以必须：
+     ① 文件在、是 RGBA（有 alpha 才裁得出笔触），② 不许再出现 object-fit（说明又退回 <img>），
+     ③ 颜色来自 --accent（深色主题自动变浅，不用出第二份图）。 */
+  ok('品牌区是 mark.png 蒙版笔触：透明底、颜色跟随 --accent',
+    fs.existsSync(path.join(pub, 'icons', 'mark.png')) &&
+    (() => {
+      const b = fs.readFileSync(path.join(pub, 'icons', 'mark.png'));
+      return b.toString('ascii', 1, 4) === 'PNG' && b[25] === 6 && b.readUInt32BE(16) === 256;
+    })() &&
+    /\.logo::before \{[\s\S]{0,220}background: var\(--accent\)/.test(css) &&
+    /\.logo::before \{[\s\S]{0,420}mask-image: url\("\/icons\/mark\.png"\)/.test(css) &&
+    !/\.logo \{[^}]*object-fit/.test(css) &&
+    /<span class="logo" aria-hidden="true"><\/span>/.test(html));
 })();
 
 console.log(`\n结果：${pass} 通过，${fail} 失败`);

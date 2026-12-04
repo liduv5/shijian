@@ -17,7 +17,7 @@
     "Microsoft YaHei", "HarmonyOS Sans SC", "Noto Sans SC", "Source Han Sans CN",
     "Segoe UI", system-ui, Roboto, sans-serif;
   --font-read: "Georgia", "Songti SC", "Noto Serif SC", "Source Han Serif SC", serif;
-  /* --font-brand 已移除：左上角品牌是 /icons/brand-nobg.png 图标，不再有行楷「拾笺」字样。
+  /* --font-brand 已移除：左上角品牌是 /icons/mark.png 蒙版笔触，不再有行楷字样。
      云端 2026-12-04 也统一成同一枚图标，两端的品牌字体（含 sj-brand.woff2）全部下线。 */
   --font-mono: "JetBrains Mono", "SF Mono", "Cascadia Code", Consolas,
     "Liberation Mono", Menlo, monospace;
@@ -389,30 +389,31 @@ html[data-theme="dark"] .rail-btn[data-tip]::after {
   padding: 0 6px 4px;
 }
 
-/* 左上角品牌：留白「薄荷玻璃一笔」图标（满版裁切，圆角外透明）。
-   浅色侧栏上砖边几乎融进底色，所以下面用 drop-shadow 沿 alpha 形状描一道淡影。 */
+/* 左上角品牌：只留那一笔，去掉玻璃砖底（2026-12-04 二次调整）。
+   玻璃砖在浅色侧栏上是一块近白的板，砖边、内阴影、反光全都和底色打架，
+   看着像贴了个「白方块」。现在 PNG 只当 alpha 蒙版用（mark.png = 白 + alpha），
+   颜色由 --accent 决定 —— 深色主题自动变浅鼠尾草，不用再出第二份图；
+   顺带品牌区永远和主色同色，不会再出现「图标是绿的、强调色换了」的脱节。
+   阴影必须挂在父元素：CSS 里 filter 先于 mask 生效，同一元素上写 drop-shadow
+   会被自己的 mask 剪掉，只能让 ::before 承担 mask、父元素负责描影。 */
 .logo {
-  width: 44px; height: 44px;
-  object-fit: contain;
-  flex: none;
-  /* 新图标是满版裁切的玻璃砖（实测只有 4.4% 圆角透明），浅色侧栏上砖边几乎融进底色。
-     drop-shadow 沿 alpha 形状描影（不用 box-shadow，box-shadow 是方形，会绕着圆角砖画方框），
-     一道极淡投影就把它从底上「拎」起来。 */
-  filter: drop-shadow(0 1px 2px rgba(47, 58, 48, .16));
+  width: 56px; height: 44px;
+  flex: none; position: relative; display: block;
   user-select: none;
+  /* 双层影：1px 贴身 + 3px 柔散。单层 1.5px 在 44px 尺寸下几乎看不出，
+       笔触像「印」在底上；两层才有纸张压痕那种浮起感。 */
+  filter: drop-shadow(0 1px 1px rgba(47, 58, 48, .26)) drop-shadow(0 2px 4px rgba(47, 58, 48, .18));
 }
-
-.brand-text { flex: 1; min-width: 0; }
-/* 统计单行：恢复上一版字体字号，与图标垂直居中对齐 */
-.brand-text span {
-  display: block;
-  font-size: 11px;
-  color: var(--text-3);
-  letter-spacing: .1em;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.logo::before {
+  content: ''; position: absolute; inset: 0;
+  background: var(--accent);
+  -webkit-mask-image: url("/icons/mark.png");
+  mask-image: url("/icons/mark.png");
+  -webkit-mask-size: contain; mask-size: contain;
+  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+  -webkit-mask-position: center; mask-position: center;
 }
+html[data-theme="dark"] .logo { filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .55)); }
 
 .icon-btn {
   width: 32px; height: 32px;

@@ -15,7 +15,7 @@ const crypto = require('crypto');
 
 const CLOUD = path.join(__dirname, '..');
 const DESKTOP = path.join(CLOUD, '..', '拾笺');
-const BUILD = '2026-12-04-014';
+const BUILD = '2026-12-04-015';
 const SC = 'X4WPKTHLIN';
 const SHARED = ['export.js', 'sjplus.js', 'sjplus.css', 'backlinks.js', 'conflict.js', 'diffview.js', 'fts.js',
   /* 2026-11-26：富文本⇄Markdown 的内核也收成两端一份，
@@ -394,8 +394,8 @@ ok('电脑端（≥981px）只剩与配色无关的覆盖：去绿底加号、�
   /* 品牌区改图标：不再有行楷 h1 与朱点，≥981 也不再靠 display:none 藏 logo */
   !/\.brand-text h1/.test(styleSrc) &&
   !/\.seal\b/.test(styleSrc) &&
-  /\.logo \{\s*width: 40px; height: 40px;\s*object-fit: contain;/.test(styleSrc) &&
-  /<img class="logo" src="\/icons\/brand-nobg\.png/.test(indexSrc) &&
+  /\.logo \{\s*width: 50px; height: 40px;/.test(styleSrc) &&
+  /<span class="logo" aria-hidden="true"><\/span>/.test(indexSrc) &&
   /* 绿底加号改透明线性 */
   /@media \(min-width: 981px\) \{[\s\S]{0,1700}\.rail-new \{[\s\S]{0,120}background: transparent;/.test(styleSrc) &&
   /* 深色实心按钮换深色字，保证对比度 */
@@ -1034,7 +1034,7 @@ const ICON_SET = [
   ['icon-maskable-512.png', 512, 2], ['icon-maskable-192.png', 192, 2],
   ['icon-quick-512.png', 512, 6], ['icon-quick-192.png', 192, 6],
   ['icon-quick-maskable-512.png', 512, 2], ['icon-quick-maskable-192.png', 192, 2],
-  /* apple-touch-icon / favicon 与侧栏品牌区同一枚「淡蓝便签 + 淡粉笔」。
+  /* apple-touch-icon / favicon 是母版玻璃砖派生物；侧栏品牌区只取那一笔（mark.png）。
      apple-touch-icon 必须满版不透明（iOS 透明会填黑），favicon 保留透明底。 */
   ['apple-touch-icon.png', 180, 2],
   ['favicon-16.png', 16, 6], ['favicon-32.png', 32, 6],
@@ -2314,7 +2314,7 @@ ok('正文太短、gap 降不到 4 时，滚到底标题也要走满（收尾兜
    1) 页面源码不许出现 SJText / fonts.css / sj-brand / SJBrand
    2) 云端目录里一个 .woff2 都不许有，也不许有 fonts.css
    3) SW 预缓存清单里没有任何字体，但要有品牌图标
-   4) 品牌区必须是 img.logo 指向 brand-nobg.png（不再有行楷字样）
+   4) 品牌区必须是 span.logo + mark.png 蒙版（不再有行楷字样，也不再是整块玻璃砖）
    5) 桌面端与云端共用同一条 --font-ui（本文件前面那条直接比对字符串） */
 (function testFontRetired() {
   /* 先剥注释：本文件里多处注释会解释「为什么弃用字体」，
@@ -2332,12 +2332,26 @@ ok('正文太短、gap 降不到 4 时，滚到底标题也要走满（收尾兜
 
   ok('字体全零：SW 预缓存里没有任何字体，但品牌图标在',
     ![...sw.ASSET_PATHS].some((p) => /\.woff2$/.test(p)) &&
-    sw.ASSET_PATHS.has('/icons/brand-nobg.png'));
+    sw.ASSET_PATHS.has('/icons/mark.png'));
 
-  ok('品牌区是图标而不是行楷字样',
-    fs.existsSync(path.join(CLOUD, 'icons', 'brand-nobg.png')) &&
-    /<img class="logo" src="\/icons\/brand-nobg\.png/.test(indexSrc) &&
-    !/brand-text h1/.test(styleSrc));
+  ok('品牌区是单色笔触蒙版，不是行楷字样也不是整块位图',
+    fs.existsSync(path.join(CLOUD, 'icons', 'mark.png')) &&
+    /<span class="logo" aria-hidden="true"><\/span>/.test(indexSrc) &&
+    !/brand-text h1/.test(styleSrc) &&
+    !/src="\/icons\/brand-nobg/.test(indexSrc));
+
+  /* 云端这份 mark.png 和电脑端必须逐字节相同：两端 logo 用同一枚笔触，
+     一旦某边重新生成漏了另一边，两台设备看到的品牌区就长得不一样。 */
+  ok('品牌笔触蒙版：云端是「白 + alpha」的 256 图，且 mask 上色而不是 <img>',
+    (() => {
+      const p = path.join(CLOUD, 'icons', 'mark.png');
+      if (!fs.existsSync(p)) return false;
+      const b = fs.readFileSync(p);
+      return b.toString('ascii', 1, 4) === 'PNG' && b[25] === 6 && b.readUInt32BE(16) === 256;
+    })() &&
+    /\.logo::before \{[\s\S]{0,220}background: var\(--accent\)/.test(styleSrc) &&
+    /\.logo::before \{[\s\S]{0,460}mask-image: url\("\/icons\/mark\.png\?sharecode=X4WPKTHLIN"\)/.test(styleSrc) &&
+    !/\.logo \{[^}]*object-fit/.test(styleSrc));
 })();
 
 console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败');

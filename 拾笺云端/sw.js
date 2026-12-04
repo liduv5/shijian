@@ -11,7 +11,7 @@
            所有 js/css 全部 403 —— 表现为「界面在、进度条卡住、按钮点不动」。
            所以每个同源请求都由 SW 主动补上访问码，不依赖 cookie。
    ============================================================ */
-const VERSION = 'sj-2026-12-04-014';
+const VERSION = 'sj-2026-12-04-015';
 const CACHE = 'shijian-' + VERSION;
 
 const SC_KEY = 'sharecode';
@@ -36,9 +36,10 @@ const RAW_SHELL = [
   '/manifest.webmanifest',
   '/quick.webmanifest',
   '/style.css',
-  /* 品牌图标（淡蓝便签 + 淡粉笔）：侧栏顶部与离线首屏都要它。
-     原先这里预缓存的是 1KB 品牌字体子集，2026-12-04 换图标后改预缓存这张图。 */
-  '/icons/brand-nobg.png',
+  /* 品牌笔触的 alpha 蒙版（mark.png）：侧栏顶部那个 logo 靠它做 mask，
+     图不在就是一片空白 —— 离线必须命中，否则首屏品牌区直接消失。
+     注意这是「白 + alpha」的蒙版图，不是可直接显示的图标，别当 <img> 用。 */
+  '/icons/mark.png',
   '/sjplus.css',
   '/app.js',
   '/sjplus.js',
@@ -76,7 +77,7 @@ const RAW_SHELL = [
   '/icons/apple-touch-icon.png',
   '/icons/favicon-16.png',
   '/icons/favicon-32.png',
-  /* 「随手记」的 manifest 图标（绿色铅笔）仍独立，桌面快捷方式要用。
+  /* 「随手记」的图标（玫瑰玻璃一笔）仍独立，桌面快捷方式要用。
      但它的 favicon / apple-touch-icon 已与主程序合并成同一枚蓝粉图标
      （2026-12-04），那两个 quick 专用文件已删，别再加回来。 */
   '/icons/icon-quick-192.png',
