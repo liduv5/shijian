@@ -13,15 +13,14 @@
   unicode-range: U+0020-007E, U+00A0-00FF, U+2000-206F, U+20A0-20CF,
     U+2100-214F, U+2190-21FF, U+2200-22FF, U+3000-303F, U+4E00-9FA5, U+FF00-FFEF;
 }
-@font-face {
-  font-family: "SJText";
-  src: url("SJText-500.woff2") format("woff2");
-  font-style: normal;
-  font-weight: 500;
-  font-display: swap;
-  unicode-range: U+0020-007E, U+00A0-00FF, U+2000-206F, U+20A0-20CF,
-    U+2100-214F, U+2190-21FF, U+2200-22FF, U+3000-303F, U+4E00-9FA5, U+FF00-FFEF;
-}
+/* 500 字重（Source Han Sans SC Medium，单文件 2.0MB）不再声明 —— 2026-12-04。
+   首装要预缓存 400/500/700 共 6MB，而 500 只用在分类树标签 / placeholder /
+   h6 这类小字上。删掉这条声明后，CSS 里所有 font-weight: 500 会按字重匹配
+   规则自动落到 400（视觉上细一档，13~14px 下差异很小）。
+   文件仍留在线上，要恢复只需把下面这段 @font-face 加回来：
+     @font-face { font-family:"SJText"; src:url("SJText-500.woff2") format("woff2");
+                  font-style:normal; font-weight:500; font-display:swap; unicode-range:...; }
+   同时把 sw.js 的 RAW_SHELL 里加回 '/SJText-500.woff2'。 */
 @font-face {
   font-family: "SJText";
   src: url("SJText-700.woff2") format("woff2");

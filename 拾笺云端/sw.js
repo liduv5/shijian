@@ -11,7 +11,7 @@
            所有 js/css 全部 403 —— 表现为「界面在、进度条卡住、按钮点不动」。
            所以每个同源请求都由 SW 主动补上访问码，不依赖 cookie。
    ============================================================ */
-const VERSION = 'sj-2026-12-04-002';
+const VERSION = 'sj-2026-12-04-003';
 const CACHE = 'shijian-' + VERSION;
 
 const SC_KEY = 'sharecode';
@@ -39,9 +39,10 @@ const RAW_SHELL = [
   /* 品牌字子集（只含「拾」「笺」两字）：手机没有系统楷体，
      不预缓存时离线会掉回宋体，与电脑版看不齐。 */
   '/sj-brand.woff2',
-  /* 正文字体（Noto Sans SC 子集，字重 400/700）：离线可用，不依赖 CDN。 */
+  /* 正文字体（Source Han Sans SC，字重 400/700）：离线可用，不依赖 CDN。
+     500 已从清单移除（style.css 也不再声明该字重）：单文件 2.0MB，
+     只服务分类树标签等小字，不值得让每个用户首装都拉。 */
   '/SJText-400.woff2',
-  '/SJText-500.woff2',
   '/SJText-700.woff2',
   '/sjplus.css',
   '/app.js',
@@ -88,7 +89,9 @@ const RAW_SHELL = [
   '/icons/apple-touch-icon-quick.png',
   '/icons/favicon-quick-32.png',
   '/vendor/workbuddy-cloud-sdk.js',
-  '/vendor/docx.umd.js',
+  /* docx.umd.js 不在这里：746KB，只在导出 Word 时用得到，
+     放进安装清单会让每个用户首装都白拉一次。它走下面的 RUNTIME_ASSETS，
+     第一次导出时下载并回填缓存，之后离线也能导出。 */
   '/vendor/marked.min.js',
   '/vendor/purify.min.js',
   '/vendor/turndown.js',
@@ -103,6 +106,14 @@ function shellUrls() { return RAW_SHELL.map((p) => p + scSuffix()); }
    重建 Request 就会丢光鉴权头，还会被补上 sharecode（PostgREST 当成过滤器 → 400）。
    表现就是「从云端拉取失败：操作失败，请稍后再试」。 */
 const ASSET_PATHS = new Set(RAW_SHELL);
+
+/* 按需资产：不参与安装预缓存，但请求过一次就写进 CACHE。
+   目前只有 docx.umd.js（746KB，低频的 Word 导出）。
+   走 handleAsset 的 CODE_RE 分支：网络优先 + 回填缓存，
+   所以第一次联网导出之后，断网也能导出。 */
+const RUNTIME_ASSETS = new Set([
+  '/vendor/docx.umd.js',
+]);
 
 function indexKey() { return '/index.html' + scSuffix(); }
 
@@ -334,7 +345,7 @@ if (typeof self !== 'undefined') self.addEventListener('fetch', (event) => {
   }
   /* 白名单之外一律直连：/.cloud/ 云端 API、/api/ 本地接口、将来新增的任何接口。
      绝不能让这些请求经过 netRequest 重建，鉴权头会全部丢失。 */
-  if (!ASSET_PATHS.has(url.pathname)) return;
+  if (!ASSET_PATHS.has(url.pathname) && !RUNTIME_ASSETS.has(url.pathname)) return;
   event.respondWith(handleAsset(req));
 });
 

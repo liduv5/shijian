@@ -19,7 +19,7 @@
      内联兜底注册必须和 pwa.js / 速记页用**完全相同**的脚本 URL：两个不同
      v= 会互相顶替安装，每次启动都触发 controllerchange → 整页自动刷新，
      刚点开的列表抽屉被刷掉，看起来就是「闪一下又回到笔记」。 */
-  var SWV = '2026-12-04-002';
+  var SWV = '2026-12-04-003';
   window.__SJ_SWV__ = SWV;
   try {
     var saved = localStorage.getItem(SC_LS) || '';
@@ -952,7 +952,9 @@
 <div class="print-area" id="printArea"></div>
 
 <script src="/vendor/workbuddy-cloud-sdk.js?sharecode=X4WPKTHLIN"></script>
-<script src="/vendor/docx.umd.js?sharecode=X4WPKTHLIN"></script>
+<!-- docx.umd.js 不再首屏加载（746KB，Word 导出是低频动作）。
+     export.js 里 toWord() 会在真正导出时用 ensureDocx() 动态注入；
+     sw.js 把它放在 RUNTIME_ASSETS：安装时不预缓存，第一次用到才下载并回填缓存。 -->
 <script src="/vendor/marked.min.js?sharecode=X4WPKTHLIN"></script>
 <script src="/vendor/purify.min.js?sharecode=X4WPKTHLIN"></script>
 <script src="/vendor/turndown.js?sharecode=X4WPKTHLIN"></script>

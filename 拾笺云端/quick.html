@@ -32,13 +32,8 @@
     unicode-range: U+0020-007E, U+00A0-00FF, U+2000-206F, U+20A0-20CF,
       U+2100-214F, U+2190-21FF, U+2200-22FF, U+3000-303F, U+4E00-9FA5, U+FF00-FFEF;
   }
-  @font-face {
-    font-family: "SJText";
-    src: url("SJText-500.woff2") format("woff2");
-    font-style: normal; font-weight: 500; font-display: swap;
-    unicode-range: U+0020-007E, U+00A0-00FF, U+2000-206F, U+20A0-20CF,
-      U+2100-214F, U+2190-21FF, U+2200-22FF, U+3000-303F, U+4E00-9FA5, U+FF00-FFEF;
-  }
+  /* 500 字重（单文件 2.0MB）不声明：速记页只有输入框和几个按钮，用不到中等字重；
+     CSS 里的 font-weight: 500 会按字重匹配落到 400。下面是 700。 */
   @font-face {
     font-family: "SJText";
     src: url("SJText-700.woff2") format("woff2");
@@ -534,7 +529,7 @@
    安装，每次打开主程序都触发 controllerchange → 整页自动刷新。 */
 (function () {
   if (!('serviceWorker' in navigator) || location.protocol !== 'https:') return;
-  var SWV = '2026-12-04-002';   /* 发布清单第五处，与 index.html 的 SWV 一致 */
+  var SWV = '2026-12-04-003';   /* 发布清单第五处，与 index.html 的 SWV 一致 */
   var sc = new URLSearchParams(location.search).get('sharecode') || 'X4WPKTHLIN';
   var url = '/sw.js?sharecode=' + encodeURIComponent(sc) + '&v=' + SWV;
   navigator.serviceWorker.getRegistration().then(function (reg) {

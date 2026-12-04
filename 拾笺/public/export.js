@@ -4,7 +4,38 @@
 (() => {
   'use strict';
 
-  const D = window.docx || {};
+  /* docx.umd.js（746KB）不再由 index.html 首屏加载 —— Word 导出是低频动作。
+     代价是这里拿到的可能是空对象，所以 toWord() 入口先 ensureDocx() 补齐。
+     注意：D 会被 inlineRuns / paragraphFrom / blocksFrom 等共用，
+     那些函数只在 toWord 的调用链里跑，所以 toWord 里赋一次值就全局生效。 */
+  let D = window.docx || {};
+
+  let docxPromise = null;
+  /* 按需注入 docx。访问码必须自己拼：静态托管对不带 sharecode 的资源直接 403，
+     而 PWA 启动后 location.search 可能已经没有参数，所以再从 localStorage 兜底。 */
+  function ensureDocx() {
+    if (window.docx) { D = window.docx; return Promise.resolve(window.docx); }
+    if (docxPromise) return docxPromise;
+    docxPromise = new Promise((resolve, reject) => {
+      let sc = '';
+      try { sc = new URLSearchParams(location.search).get('sharecode') || ''; } catch (_) {}
+      try { sc = sc || localStorage.getItem('sj_sharecode') || ''; } catch (_) {}
+      const s = document.createElement('script');
+      s.src = '/vendor/docx.umd.js' + (sc ? '?sharecode=' + encodeURIComponent(sc) : '');
+      s.onload = () => {
+        if (window.docx && window.docx.Document) { D = window.docx; resolve(D); }
+        else { docxPromise = null; reject(new Error('Word 导出组件不可用')); }
+      };
+      s.onerror = () => {
+        docxPromise = null;
+        reject(new Error(navigator.onLine === false
+          ? '离线且还没缓存 Word 导出组件，联网后再点一次导出即可'
+          : 'Word 导出组件加载失败，请检查网络后重试'));
+      };
+      document.head.appendChild(s);
+    });
+    return docxPromise;
+  }
   const MONO = 'Consolas';
   const BODY_FONT = 'Microsoft YaHei';
 
@@ -368,6 +399,10 @@
 
   /* ---------------------------------------------- Word */
   async function toWord({ title, html, tags, updatedAt }) {
+    if (!D.Document) {
+      try { await ensureDocx(); }
+      catch (e) { throw e; }
+    }
     if (!D.Document || !window.docx.Packer) {
       throw new Error('Word 导出组件未加载');
     }

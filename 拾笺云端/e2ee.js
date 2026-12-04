@@ -1,9 +1,16 @@
 /* ============================================================
-   拾笺 · 可选端到端加密（P2-5）
+   拾笺 · 可选加密备份（P2-5）
    透明加密本地存储需要把同步的 getState/save 改成异步，风险高。
    因此落地为「口令保护的加密备份（.vault）」：整库导出为一个
    必须输入口令才能解开的加密文件，可安全放到网盘 / 邮件。
    导入时本地用口令解密后还原为普通备份再汇入。不触碰任何实时数据，零风险。
+   ------------------------------------------------------------
+   ★ 口径（2026-12-04 校正）：这个 .vault 文件确实是端到端加密的
+     （口令在本地 PBKDF2 派生，服务商拿不到密钥），但「云同步」不是——
+     实时同步走 plaintext upsert + RLS 隔离，服务商可读。
+     所以 UI 只许写「加密备份」，不许写「端到端加密」，
+     否则用户会以为同步上云的笔记服务商也看不到。
+   ------------------------------------------------------------
    用法（-72 校正）：两端侧栏图标栏都有 🔒 按钮（导入 / 导出 / 同步下方），
    笔记右上角导出菜单里也有同一入口——手机端因此既能导出也能导入。
    早先注释写「侧栏品牌行右侧的 🔒 按钮」，云端从来没有那个按钮，-72 已补齐。
@@ -99,8 +106,9 @@
 
   function openPanel() {
     var m = window.openModal(`
-      <div class="hist-head"><div><h3>🔒 加密备份（端到端加密）</h3>
-        <p>导出的 .vault 文件需口令才能解开，可安全存到网盘 / 邮件</p></div>
+      <div class="hist-head"><div><h3>🔒 加密备份</h3>
+        <p>导出的 .vault 文件在本地用口令加密，服务商解不开，可安全存到网盘 / 邮件</p>
+        <p style="color:var(--text-3);font-size:12.5px;margin-top:-2px">云同步是传输加密 + 服务端隔离，不是端到端加密</p></div>
         <button class="icon-btn" data-act="close" title="关闭">✕</button></div>
       <div class="e2ee-body">
         <p class="e2ee-warn">⚠️ 口令不会被保存，忘记将无法恢复。建议先做一次普通备份再启用。</p>
@@ -153,7 +161,7 @@
       b.className = 'rail-btn';
       /* 图标栏的提示统一走 data-tip（原生 title 是带边框白框，改不了样式） */
       b.dataset.tip = '加密备份';
-      b.setAttribute('aria-label', '加密备份（端到端加密）');
+      b.setAttribute('aria-label', '加密备份');
       var sync = rail.querySelector('#syncBtn');
       if (sync) rail.insertBefore(b, sync.nextSibling);
       else rail.insertBefore(b, theme || null);
@@ -161,7 +169,7 @@
       var brand = document.querySelector('.brand');
       if (!brand) return;
       b.className = 'icon-btn';
-      b.title = '加密备份（端到端加密）';
+      b.title = '加密备份';
       if (theme && theme.parentNode === brand) brand.insertBefore(b, theme);
       else brand.appendChild(b);
     }
