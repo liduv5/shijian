@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "留白",
-  "short_name": "留白",
+  "name": "\u200b",
+  "short_name": "\u200b",
   "description": "本地优先的笔记软件",
   "start_url": "/",
   "scope": "/",

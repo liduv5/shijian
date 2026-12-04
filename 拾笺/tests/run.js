@@ -461,7 +461,12 @@ ok('下拉宽度自己量（不依赖 field-sizing）',
   && /fitSel\(tbLhSel\)/.test(js));
 
 console.log('\n导出、标题与平台提示（2026-11-22）');
-ok('窗口标题就是「留白」', /<title>留白<\/title>/.test(html));
+/* 系统标题栏（2026-12-04）：用户要求去掉那行图标与「留白」二字。
+   图标来自 PWA 缓存，已经改透明；文字由 manifest name + 网页 title 拼成，
+   两处都要空 —— title 置空立即生效，name 用零宽字符（空串过不了 PWA 安装校验），
+   重装后才生效。普通浏览器里 <title> 空标签不会显示任何东西。 */
+ok('系统标题栏：网页 title 置空，不再给系统标题栏贡献文字',
+  /<title><\/title>/.test(html) && !/<title>留白<\/title>/.test(html));
 /* 图片在 Word 里丢掉的两个原因：data: 图 fetch 不出来、<div> 里单独一张图
    走了 paragraphFrom（只吐一行「［图片］」文字）。 */
 ok('导出 Word：data: 图片自己解 base64，不走 fetch',
@@ -1562,6 +1567,9 @@ function pngAlpha(buf) {
   const pub = path.join(__dirname, '..', 'public');
   let mf = null;
   try { mf = JSON.parse(fs.readFileSync(path.join(pub, 'manifest.webmanifest'), 'utf8')); } catch (_) {}
+  ok('manifest：应用名是零宽字符，系统标题栏不显示文字',
+    mf && mf.name === '\u200b' && mf.short_name === '\u200b');
+
   ok('manifest：能解析且声明了 any / maskable 两组图标',
     !!mf && Array.isArray(mf.icons) && mf.icons.length >= 4 &&
     mf.icons.some((i) => i.purpose === 'any') && mf.icons.some((i) => i.purpose === 'maskable'));
