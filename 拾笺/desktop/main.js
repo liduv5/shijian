@@ -7,6 +7,24 @@ const path = require('path');
 const net = require('net');
 const fsp = require('fs').promises;
 
+/* 启动耗时诊断：只有设了 SJ_TRACE=1 才输出，正常双击启动零日志。
+   用 process.uptime() 而不是 Date.now()——后者会被系统校时带偏，
+   而这里关心的是「从进程起来到现在过了多久」。
+   用途：分清「Electron 框架本身慢」和「我们的服务端/页面慢」，
+   否则优化只能靠猜。 */
+const TRACE_ON = !!process.env.SJ_TRACE;
+const TRACE_FILE = process.env.SJ_TRACE_FILE || '';
+const upMs = () => Math.round(process.uptime() * 1000);
+const trace = (label) => {
+  if (!TRACE_ON) return;
+  const line = `[trace] ${label} +${upMs()}ms`;
+  console.log(line);
+  /* Windows 的 GUI 子系统进程 stdout 不可靠（从资源管理器启动时根本没有
+     控制台），所以再写一份到文件。测启动耗时时靠这个文件取数。 */
+  if (TRACE_FILE) { try { require('fs').appendFileSync(TRACE_FILE, line + '\n'); } catch (_) {} }
+};
+trace('main.js 载入');
+
 // 数据目录放到用户目录（macOS: ~/Library/Application Support/拾笺/data）
 process.env.SHIJIAN_DATA_DIR = process.env.SHIJIAN_DATA_DIR
   || path.join(app.getPath('userData'), 'data');
@@ -32,6 +50,7 @@ function waitForPort(port, timeout = 10000) {
 }
 
 async function createWindow() {
+  trace('createWindow 开始');
   mainWindow = new BrowserWindow({
     width: 1380,
     height: 900,
@@ -61,6 +80,10 @@ async function createWindow() {
 
   const realPort = serverHandle.address().port;
   await waitForPort(realPort);
+  trace('端口就绪');
+  /* 首屏可交互(非 load)通常早于 did-finish-load，两个都记，
+     差值就是「脚本跑完到最后一个资源到位」的尾巴。 */
+  mainWindow.webContents.once('did-finish-load', () => trace('页面 load 完成'));
   await mainWindow.loadURL(`http://127.0.0.1:${realPort}`);
   mainWindow.on('closed', () => { mainWindow = null; });
 }
@@ -142,10 +165,14 @@ function buildMenu() {
 }
 
 app.whenReady().then(async () => {
+  trace('app ready（Electron 框架就绪）');
   try {
     const mod = require('../server.js');
+    trace('server.js 载入完成');
     serverHandle = await mod.start(PORT, '127.0.0.1');
+    trace('服务端 listen 完成');
     buildMenu();
+    trace('菜单构建完成');
     await createWindow();
   } catch (e) {
     dialog.showErrorBox('启动失败', e.message);
