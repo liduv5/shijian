@@ -19,7 +19,7 @@
      内联兜底注册必须和 pwa.js / 速记页用**完全相同**的脚本 URL：两个不同
      v= 会互相顶替安装，每次启动都触发 controllerchange → 整页自动刷新，
      刚点开的列表抽屉被刷掉，看起来就是「闪一下又回到笔记」。 */
-  var SWV = '2026-12-04-006';
+  var SWV = '2026-12-04-007';
   window.__SJ_SWV__ = SWV;
   try {
     var saved = localStorage.getItem(SC_LS) || '';
@@ -423,9 +423,8 @@
 
     <div class="sb-main">
     <header class="brand">
-      <div class="logo" aria-hidden="true">拾</div>
+      <img class="logo" src="/icons/brand-nobg.png?sharecode=X4WPKTHLIN" alt="" aria-hidden="true">
       <div class="brand-text">
-        <h1>拾笺<i class="seal" aria-hidden="true"></i></h1>
         <span id="statText">云端笔记库</span>
       </div>
     </header>

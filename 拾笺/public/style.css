@@ -17,7 +17,8 @@
     "Microsoft YaHei", "HarmonyOS Sans SC", "Noto Sans SC", "Source Han Sans CN",
     "Segoe UI", system-ui, Roboto, sans-serif;
   --font-read: "Georgia", "Songti SC", "Noto Serif SC", "Source Han Serif SC", serif;
-  --font-brand: "STXingkai", "华文行楷", "KaiTi", "楷体", "STKaiti", "Kaiti SC", "Songti SC", "SimSun", serif;
+  /* --font-brand 已移除：左上角品牌是 /icons/brand-nobg.png 图标，不再有行楷「拾笺」字样。
+     云端 2026-12-04 也统一成同一枚图标，两端的品牌字体（含 sj-brand.woff2）全部下线。 */
   --font-mono: "JetBrains Mono", "SF Mono", "Cascadia Code", Consolas,
     "Liberation Mono", Menlo, monospace;
 

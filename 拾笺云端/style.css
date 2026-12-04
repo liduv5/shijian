@@ -1,21 +1,12 @@
 /* ============================================================
    拾笺 · 本地笔记库
    ============================================================ */
-/* 品牌字体：只含「拾」「笺」两字的 KaiTi 子集（1036 B，fsType=8 允许嵌入）。
-   Android 没有系统行楷/楷体，只靠字体栈会 fallback 成宋体，与电脑版看不齐。
-   unicode-range 限定两字，不影响正文；加载失败时继续走后面的系统字体栈。 */
-@font-face {
-  font-family: "SJBrand";
-  src: url("sj-brand.woff2") format("woff2");
-  font-style: normal;
-  font-weight: normal;
-  font-display: swap;
-  unicode-range: U+62FE, U+7B3A;
-}
+/* 品牌改为图标（/icons/brand-nobg.png），不再需要只含「拾」「笺」的品牌字体子集。
+   2026-12-04 删除 sj-brand.woff2 后，全站 woff2 归零，首装预缓存不再含任何字体。 */
 /* 正文字体走系统栈（2026-12-04 起弃用 SJText 分片字体）：
    Windows → 微软雅黑 UI；iOS/macOS → 苹方；Android → HarmonyOS Sans / Noto Sans CJK。
    弃用前云端是 20 片 × 400/700 共 4.18MB（片 0 预缓存 0.36MB）；
-   弃用后首装字体预缓存降到 0，只剩下面 1KB 的品牌字。
+   弃用后首装字体预缓存降到 0。
    栈顺序是刻意的：微软雅黑 UI 排在 Noto 前面 —— 主力机装着 Noto Sans SC，
    若按 Noto 优先，本机会看不出变化、办公电脑却是雅黑，两台 Windows 长得不一样。
    与桌面端 style.css 保持同一条栈，改一处就要同步另一处。 */
@@ -24,7 +15,6 @@
     "Microsoft YaHei", "HarmonyOS Sans SC", "Noto Sans SC", "Source Han Sans CN",
     "Segoe UI", system-ui, Roboto, sans-serif;
   --font-read: "Georgia", "Songti SC", "Noto Serif SC", "Source Han Serif SC", serif;
-  --font-brand: "SJBrand", "STXingkai", "华文行楷", "KaiTi", "楷体", "STKaiti", "Kaiti SC", "Songti SC", "SimSun", serif;
   --font-mono: "JetBrains Mono", "SF Mono", "Cascadia Code", Consolas,
     "Liberation Mono", Menlo, monospace;
 
@@ -297,58 +287,22 @@ html[data-theme="dark"] .rail-btn[data-tip]::after {
   padding: 2px 6px 10px;
 }
 
-/* 朱砂小印：比原来的渐变色块更贴合「笺」的气质 */
+/* 品牌图标：与电脑端同一枚「淡蓝便签 + 淡粉笔」（transparent PNG）。
+   2026-12-04 起不再用朱砂方块 + 行楷「拾笺」字样，两端品牌区彻底一致：
+   只留图标 + 一行小字统计。连带好处是云端最后一个 woff2（sj-brand 1KB）也能删掉，
+   全站字体 100% 走系统栈，离线打开不依赖任何字体文件。 */
 .logo {
-  width: 32px; height: 32px;
-  border-radius: 8px;
-  background: linear-gradient(150deg, #c25b41, #a8412c);
-  color: #fff;
-  display: grid;
-  place-items: center;
-  font-family: var(--font-brand);
-  font-size: 20px;
-  line-height: 1;
-  padding-bottom: 2px;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .38),
-              0 3px 10px -4px rgba(168, 65, 44, .7);
+  width: 40px; height: 40px;
+  object-fit: contain;
   flex: none;
   user-select: none;
 }
-html[data-theme="dark"] .logo {
-  background: linear-gradient(150deg, #cd6a50, #ad4630);
-}
 
 .brand-text { flex: 1; min-width: 0; }
-.brand-text h1 {
-  margin: 0;
-  display: flex;
-  align-items: flex-start;
-  gap: 6px;
-  font-family: var(--font-brand);
-  font-size: 21px;
-  font-weight: 700;
-  line-height: 1.2;
-  letter-spacing: .16em;
-  color: var(--text);
-  white-space: nowrap;
-}
-/* 落款：一枚极小的朱点 */
-.brand-text h1 .seal {
-  display: block;
-  width: 5px; height: 5px;
-  margin-top: 8px;
-  border-radius: 1px;
-  background: #b04932;
-  transform: rotate(-10deg);
-  opacity: .9;
-  flex: none;
-}
-html[data-theme="dark"] .brand-text h1 .seal { background: #cf6549; }
 .brand-text span {
   display: block;
   font-size: 11px;
   color: var(--text-3);
-  margin-top: 4px;
   letter-spacing: .1em;
   white-space: nowrap;
   overflow: hidden;
@@ -4538,15 +4492,8 @@ html[data-theme="dark"] .pwd-tip button { color: #1c1a17; }
   html[data-theme="dark"] .btn.danger,
   html[data-theme="dark"] .btn.danger:hover { color: #1c1a17; }
 
-  /* 品牌区：去朱砂印章与朱点，行楷改无衬线纯文字，和手机顶栏一个观感 */
-  .brand .logo,
-  .brand-text h1 .seal { display: none; }
-  .brand-text h1 {
-    font-family: var(--font-ui);
-    font-size: 20px;
-    font-weight: 700;
-    letter-spacing: .1em;
-  }
+  /* 品牌区：≥981 现在也用同一枚图标（原先这里把朱砂印章藏掉、只留行楷文字）
+     —— 2026-12-04 两端统一成蓝粉图标，这条覆盖整体删除，交给基础规则。 */
 
   /* 图标栏新建：去绿底实心块与红投影，改成与其余 rail-btn 一致的线性图标 */
   .rail-new {

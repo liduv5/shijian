@@ -15,7 +15,7 @@ const crypto = require('crypto');
 
 const CLOUD = path.join(__dirname, '..');
 const DESKTOP = path.join(CLOUD, '..', '拾笺');
-const BUILD = '2026-12-04-006';
+const BUILD = '2026-12-04-007';
 const SC = 'X4WPKTHLIN';
 const SHARED = ['export.js', 'sjplus.js', 'sjplus.css', 'backlinks.js', 'conflict.js', 'diffview.js', 'fts.js',
   /* 2026-11-26：富文本⇄Markdown 的内核也收成两端一份，
@@ -206,9 +206,9 @@ ok('底部双 tab 已移除（随手记并入加号菜单）',
 ok('随手记页有底部「笔记」tab 且绑定 goMain（q 参数不丢）',
   quickSrc.indexOf('id="qTabNotes"') >= 0 && quickSrc.indexOf("bindGo('qTabNotes')") >= 0);
 ok('随手记页配色/字体/主题与拾笺主程序统一',
-  /* 同一套系统字体栈（2026-12-04 弃用 SJText 分片）：品牌字仍在 quick 内联，
-     正文不引 fonts.css，两条 --font-ui 必须逐字相同。 */
-  /@font-face \{\s*font-family: "SJBrand";/.test(quickSrc) &&
+  /* 品牌改图标后 quick 页**一个 @font-face 都没有**了，正文与主程序同一条系统栈。
+     两条 --font-ui 必须逐字相同，改一处忘了另一处会红。 */
+  !/@font-face/.test(quickSrc) &&
   quickSrc.indexOf('fonts.css') < 0 &&
   /--font-ui: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei UI"/.test(quickSrc) &&
   quickSrc.match(/--font-ui:([^;]+);/)[1].replace(/\s+/g, ' ') ===
@@ -374,9 +374,11 @@ ok('电脑端（≥981px）中性简约风：去印章朱点/行楷/绿底，强
   /* 整块限定在 min-width:981px，手机端用独立的蓝色变量作用域 */
   /@media \(min-width: 981px\) \{[\s\S]{0,900}html\[data-theme="light"\] \{[\s\S]{0,200}--accent: #43403a;/.test(styleSrc) &&
   /@media \(min-width: 981px\) \{[\s\S]{0,900}html\[data-theme="dark"\] \{[\s\S]{0,200}--accent: #d5d0c7;/.test(styleSrc) &&
-  /* 去朱砂印章与朱点、行楷改无衬线 */
-  /@media \(min-width: 981px\) \{[\s\S]{0,1400}\.brand \.logo,[\s\S]{0,120}\.brand-text h1 \.seal \{ display: none; \}/.test(styleSrc) &&
-  /@media \(min-width: 981px\) \{[\s\S]{0,1400}\.brand-text h1 \{[\s\S]{0,120}font-family: var\(--font-ui\);/.test(styleSrc) &&
+  /* 品牌区改蓝粉图标：不再有行楷 h1 与朱点，≥981 也不再靠 display:none 藏 logo */
+  !/\.brand-text h1/.test(styleSrc) &&
+  !/\.seal\b/.test(styleSrc) &&
+  /\.logo \{\s*width: 40px; height: 40px;\s*object-fit: contain;/.test(styleSrc) &&
+  /<img class="logo" src="\/icons\/brand-nobg\.png/.test(indexSrc) &&
   /* 绿底加号改透明线性 */
   /@media \(min-width: 981px\) \{[\s\S]{0,1700}\.rail-new \{[\s\S]{0,120}background: transparent;/.test(styleSrc) &&
   /* 深色实心按钮换深色字，保证对比度 */
@@ -2252,34 +2254,38 @@ ok('短正文滚到底时顶栏标题走到实色（两处窗口都按剩余可�
 ok('正文太短、gap 降不到 4 时，滚到底标题也要走满（收尾兜底）',
   /const maxS = BODY_BOX \? \(BODY_BOX\.scrollHeight - BODY_BOX\.clientHeight\) : 0;[\s\S]{0,600}const TAIL = Math\.min\(56, maxS\);[\s\S]{0,200}p = Math\.max\(p, 1 - remain \/ TAIL\)/.test(appSrc));
 
-/* ---------------- 弃用 SJText：全站只剩 1KB 品牌字 ----------------
-   2026-12-04 决定不再内嵌正文黑体（原来是 20 片 × 400/700 共 4.18MB），
-   改走系统字体栈。四条断言钉住「彻底不留残迹」，防止以后又悄悄引回：
-   1) 三个页面源码不许再出现 SJText / fonts.css
-   2) 云端目录里不许再有 SJText-*.woff2 与 fonts.css 实体文件
-   3) SW 预缓存清单只留 sj-brand.woff2，不再有分片
-   4) 品牌字必须还在（安卓没有系统楷体，丢了 logo 会掉成宋体） */
+/* ---------------- 字体全零：一个 woff2 都不许留 ----------------
+   2026-12-04 分两步走完：先弃用正文黑体（原 20 片 × 400/700 共 4.18MB），
+   再把品牌区从「朱砂方块 + 行楷拾笺」换成蓝粉图标，连 1KB 的 sj-brand 也删掉。
+   现在全站字体 100% 走系统栈，离线打开不依赖任何字体文件。
+   五条断言钉住「彻底不留残迹」，防止以后又悄悄引回：
+   1) 页面源码不许出现 SJText / fonts.css / sj-brand / SJBrand
+   2) 云端目录里一个 .woff2 都不许有，也不许有 fonts.css
+   3) SW 预缓存清单里没有任何字体，但要有品牌图标
+   4) 品牌区必须是 img.logo 指向 brand-nobg.png（不再有行楷字样）
+   5) 桌面端与云端共用同一条 --font-ui（本文件前面那条直接比对字符串） */
 (function testFontRetired() {
-  /* 先剥注释：本文件里多处注释会解释「为什么弃用 SJText」，
+  /* 先剥注释：本文件里多处注释会解释「为什么弃用字体」，
      那是文档不是引用。只查真代码里的 url()/link/预缓存项。 */
   const strip = (s) => s
     .replace(/\/\*[\s\S]*?\*\//g, '')
     .replace(/<!--[\s\S]*?-->/g, '')
     .replace(/(^|[^:])\/\/[^\n]*/g, '$1');
   const pages = { 'index.html': indexSrc, 'quick.html': quickSrc, 'style.css': styleSrc, 'sw.js': swSrc };
-  const dirty = Object.keys(pages).filter((k) => /SJText|fonts\.css/.test(strip(pages[k])));
-  ok('弃用 SJText：页面与 SW 源码里没有任何 SJText / fonts.css 引用', dirty.length === 0);
+  const dirty = Object.keys(pages).filter((k) => /SJText|fonts\.css|SJBrand|sj-brand/.test(strip(pages[k])));
+  ok('字体全零：页面与 SW 源码里没有任何 SJText / fonts.css / SJBrand 引用', dirty.length === 0);
 
-  const leftovers = fs.readdirSync(CLOUD).filter((f) => /^SJText-.*\.woff2$/.test(f) || f === 'fonts.css');
-  ok('弃用 SJText：云端目录没有残留分片文件或 fonts.css', leftovers.length === 0);
+  const leftovers = fs.readdirSync(CLOUD).filter((f) => /\.woff2$/.test(f) || f === 'fonts.css');
+  ok('字体全零：云端目录一个 .woff2 都没有了', leftovers.length === 0);
 
-  ok('弃用 SJText：SW 只预缓存品牌字，不再预缓存任何正文字体',
-    sw.ASSET_PATHS.has('/sj-brand.woff2') &&
-    ![...sw.ASSET_PATHS].some((p) => /woff2$/.test(p) && p !== '/sj-brand.woff2'));
+  ok('字体全零：SW 预缓存里没有任何字体，但品牌图标在',
+    ![...sw.ASSET_PATHS].some((p) => /\.woff2$/.test(p)) &&
+    sw.ASSET_PATHS.has('/icons/brand-nobg.png'));
 
-  ok('弃用 SJText：品牌字仍在（安卓无系统楷体，logo 靠它）',
-    fs.existsSync(path.join(CLOUD, 'sj-brand.woff2')) &&
-    /src: url\("sj-brand\.woff2"\)/.test(styleSrc));
+  ok('品牌区是图标而不是行楷字样',
+    fs.existsSync(path.join(CLOUD, 'icons', 'brand-nobg.png')) &&
+    /<img class="logo" src="\/icons\/brand-nobg\.png/.test(indexSrc) &&
+    !/brand-text h1/.test(styleSrc));
 })();
 
 console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败');
