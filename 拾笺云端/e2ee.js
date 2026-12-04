@@ -71,7 +71,7 @@
     };
     var blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
     var d = new Date();
-    var name = '拾笺加密备份-' + d.getFullYear() + ('' + (d.getMonth() + 1)).padStart(2, '0') + ('' + d.getDate()).padStart(2, '0') + '.vault';
+    var name = '留白加密备份-' + d.getFullYear() + ('' + (d.getMonth() + 1)).padStart(2, '0') + ('' + d.getDate()).padStart(2, '0') + '.vault';
     /* -72：手机上裸 <a download> 在 WebAPK 里会被内核静默丢弃（附件下载踩过 9 轮）。
        改走 app.js 暴露的 -67 三级通道；没有该钩子时保留原来的锚点下载。 */
     if (window.SJSaveBlobFile) {

@@ -54,7 +54,7 @@
          发布清单五处同步改：index.html 的 SWV、sw.js 的 VERSION、
          mobilesync.js 的 BUILD、quick.html 末尾注册脚本的 SWV、这里的兜底值。
          优先读内联脚本给的 SWV，保证各处 register() 用同一个脚本 URL。 */
-      const SW_BUILD = window.__SJ_SWV__ || '2026-12-04-012';
+      const SW_BUILD = window.__SJ_SWV__ || '2026-12-04-013';
       navigator.serviceWorker.register('/sw.js?sharecode=' + encodeURIComponent(sc) + '&v=' + SW_BUILD, { scope: '/' })
         .then((reg) => {
           pushCode(reg);
@@ -124,7 +124,7 @@
     if (installed || tipEl) return;
     tipEl = el(`
       <div class="pwa-tip" role="dialog" aria-label="添加到桌面">
-        <div class="pwa-ico">拾</div>
+        <div class="pwa-ico">留</div>
         <div class="pwa-txt">
           <strong>把留白放到桌面</strong>
           <span>像 App 一样全屏打开，点一下就到</span>

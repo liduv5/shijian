@@ -2813,7 +2813,7 @@ body.crop-open { overflow: hidden; }
     flex: 0 0 auto;
     width: 34px; height: 34px; border-radius: 9px;
     /* 上一代是墨绿渐变 + 衬线「拾」字，等于把旧品牌又摆回界面里。
-       2026-12-04 改跟随强调色（手机端华为蓝），字形走正文字体。 */
+       现在跟随强调色（留白鼠尾草绿），字形走正文字体，字也换成「留」。 */
     background: var(--accent);
     color: #fff;
     font-family: var(--font-ui);

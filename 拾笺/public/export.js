@@ -455,7 +455,7 @@
         <div class="print-meta">${escapeHtml(metaLine(tags, updatedAt))}</div>
       </div>
       <div class="markdown-body">${stripLeadingTitle(html, title).innerHTML}</div>
-      <div class="print-foot">拾笺</div>`;
+      <div class="print-foot">留白</div>`;
     document.body.classList.add('printing');
     const cleanup = () => {
       document.body.classList.remove('printing');
