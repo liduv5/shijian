@@ -15,7 +15,7 @@ const crypto = require('crypto');
 
 const CLOUD = path.join(__dirname, '..');
 const DESKTOP = path.join(CLOUD, '..', '拾笺');
-const BUILD = '2026-12-04-017';
+const BUILD = '2026-12-04-018';
 const SC = 'X4WPKTHLIN';
 const SHARED = ['export.js', 'sjplus.js', 'sjplus.css', 'backlinks.js', 'conflict.js', 'diffview.js', 'fts.js',
   /* 2026-11-26：富文本⇄Markdown 的内核也收成两端一份，
@@ -342,6 +342,13 @@ ok('手机分类页的计数也拆成「本层 + 子分类」，与电脑端目�
   /const \{ total, own, sub \} = SJCats\.catCounts\(state\.categories, state\.notes, cat\.id\);/.test(appSrc) &&
   /const countText = sub > 0 \? `\$\{own\} \+ \$\{sub\}` : String\(total\);/.test(appSrc) &&
   /data-tip="本层 \$\{own\} 篇、子分类 \$\{sub\} 篇"/.test(appSrc));
+/* 侧栏目录树（手机抽屉里也是这一棵）的箭头不能只看子分类：
+   只有笔记、没有子分类的分类点过一次就 expanded=true 铺开笔记，
+   但箭头被 leaf 藏掉，于是再也收不起来（2026-12-04 真机反馈「唐诗宋词」）。 */
+ok('目录树：只有笔记、没有子分类的分类也有折叠箭头',
+  /const own = notesUnder\(cat\.id\);/.test(appSrc) &&
+  /caret\$\{kids\.length \|\| own\.length \? '' : ' leaf'\}/.test(appSrc) &&
+  /own\.forEach\(\(n\) => box\.appendChild\(noteRow/.test(appSrc));
 ok('根文件夹既有数字又有展开箭头（以前一颗 ⌄ 顶掉了数字）',
   /countHtml \+ `<button type="button" class="sj-cat-toggle/.test(appSrc));
 ok('数字与箭头之间的间距收窄，长名字仍可省略',

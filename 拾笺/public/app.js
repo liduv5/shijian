@@ -491,6 +491,12 @@
   function catNode(cat, depth) {
     const frag = document.createDocumentFragment();
     const kids = state.categories.filter((c) => c.parentId === cat.id).sort(byOrder);
+    /* 本级笔记也要算进「这行能不能收」。
+       原来 leaf 判据只看子分类，于是「只有笔记、没有子分类」的分类拿不到箭头；
+       而点一次分类行就会 openOnly(id, true) 把它 expanded 置真、笔记铺开 ——
+       展开之后既没有箭头可点，就再也收不回去（2026-12-04 真机反馈：唐诗宋词）。
+       箭头表达的是「这行下面有没有东西」，不是「有没有子分类」。 */
+    const own = notesUnder(cat.id);
     const collapsed = !cat.expanded;
     const open = !collapsed;
 
@@ -511,7 +517,7 @@
     const folderIco = I.folder.replace('class="ico"', 'class="ico tree-folder"'
       + (catColor === null ? '' : ` style="color:${SJCats.CAT_PALETTE[catColor]}"`));
     row.innerHTML = `
-      <span class="caret${kids.length ? '' : ' leaf'}" data-act="toggle">${I.chevron}</span>
+      <span class="caret${kids.length || own.length ? '' : ' leaf'}" data-act="toggle">${I.chevron}</span>
       <span class="tree-label">${folderIco}${escapeHtml(cat.name)}</span>
       <span class="tree-count" data-tip="${countTip}">${countText}</span>
       <span class="tree-acts">
@@ -524,7 +530,7 @@
       const box = document.createElement('div');
       box.className = 'tree-children';
       kids.forEach((k) => box.appendChild(catNode(k, depth + 1)));
-      notesUnder(cat.id).forEach((n) => box.appendChild(noteRow(n, depth, cat.id)));
+      own.forEach((n) => box.appendChild(noteRow(n, depth, cat.id)));
       frag.appendChild(box);
     }
     return frag;

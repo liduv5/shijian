@@ -883,6 +883,16 @@ ok('app.js 里不再留自己的转义表与排序比较函数',
   !/'&': '&amp;'/.test(js) && !/return list\.slice\(\)\.sort\(/.test(js)
   && /function escapeHtml\(s\) \{\s*return SJNotesCore\.escapeHtml\(s\);/.test(js)
   && /return SJNotesCore\.sortNotes\(list, mode, new Set\(pinnedIds\(\)\)\)/.test(js));
+
+/* 目录树的折叠箭头不能只看子分类（2026-12-04 真机反馈「唐诗宋词展开后无法收回」）。
+   分类里只放笔记、没有子分类时，leaf 判据若只看 kids.length 就不给箭头；
+   而点一次分类行会 openOnly(id, true) 把 expanded 置真、笔记铺开 ——
+   于是这行永远展开、永远收不起来，因为唯一能折叠的地方被 visibility:hidden 藏掉了。
+   箭头表达的是「这行下面有没有东西」，笔记也算东西。 */
+ok('目录树：只有笔记、没有子分类的分类也有折叠箭头',
+  /const own = notesUnder\(cat\.id\);/.test(js) &&
+  /caret\$\{kids\.length \|\| own\.length \? '' : ' leaf'\}/.test(js) &&
+  /own\.forEach\(\(n\) => box\.appendChild\(noteRow/.test(js));
 ok('notes-core 在 app.js 之前加载',
   html.indexOf('src="/notes-core.js"') > 0
   && html.indexOf('src="/notes-core.js"') < html.indexOf('src="/app.js"'));
