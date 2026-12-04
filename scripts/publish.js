@@ -200,12 +200,29 @@ function commitAndPush(ws, build) {
   step('5/6  提交与推送');
 
   if (!ws.dirty) {
-    /* 干净工作区：只确认本地与远端是否一致 */
+    /* 干净工作区：确认本地与远端是否一致；有未推送提交就补推 */
     git(['fetch', 'origin', ws.branch], { timeout: 60000 });
-    const ahead = git(['rev-list', '--count', 'origin/' + ws.branch + '..HEAD']).out || '?';
-    const behind = git(['rev-list', '--count', 'HEAD..origin/' + ws.branch]).out || '?';
-    if (ahead === '0' && behind === '0') ok('本地与远端一致（' + ws.head + '），无需推送');
-    else bad('未推送：领先远端 ' + ahead + ' 个提交，落后 ' + behind + ' 个');
+    const ahead = Number(git(['rev-list', '--count', 'origin/' + ws.branch + '..HEAD']).out || 0);
+    const behind = Number(git(['rev-list', '--count', 'HEAD..origin/' + ws.branch]).out || 0);
+    if (ahead === 0 && behind === 0) { ok('本地与远端一致（' + ws.head + '），无需推送'); return true; }
+    if (behind > 0) {
+      bad('落后远端 ' + behind + ' 个提交，先 git pull 再发布');
+      return false;
+    }
+    if (OPT.check) { info('体检模式：有 ' + ahead + ' 个提交未推送（不代你推）'); return true; }
+    info('工作区干净，但有 ' + ahead + ' 个提交未推送，补推');
+    const ps = git(['push', 'origin', ws.branch], { timeout: 120000 });
+    if (ps.code !== 0) {
+      bad('推送失败：' + (ps.err || ps.out));
+      warn('GitHub 443 偶尔会被切断，可稍后重试；或检查 SSH 22 是否可用（git@github.com:liduv5/shijian.git）');
+      return false;
+    }
+    ok('已推送到 origin/' + ws.branch);
+    git(['fetch', 'origin', ws.branch], { timeout: 60000 });
+    const a2 = git(['rev-list', '--count', 'origin/' + ws.branch + '..HEAD']).out || '?';
+    const b2 = git(['rev-list', '--count', 'HEAD..origin/' + ws.branch]).out || '?';
+    if (a2 === '0' && b2 === '0') ok('本地与远端一致');
+    else warn('本地与远端不完全一致：领先 ' + a2 + '，落后 ' + b2);
     return true;
   }
 
