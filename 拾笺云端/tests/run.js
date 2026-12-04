@@ -15,7 +15,7 @@ const crypto = require('crypto');
 
 const CLOUD = path.join(__dirname, '..');
 const DESKTOP = path.join(CLOUD, '..', '拾笺');
-const BUILD = '2026-12-04-015';
+const BUILD = '2026-12-04-016';
 const SC = 'X4WPKTHLIN';
 const SHARED = ['export.js', 'sjplus.js', 'sjplus.css', 'backlinks.js', 'conflict.js', 'diffview.js', 'fts.js',
   /* 2026-11-26：富文本⇄Markdown 的内核也收成两端一份，
@@ -2342,16 +2342,42 @@ ok('正文太短、gap 降不到 4 时，滚到底标题也要走满（收尾兜
 
   /* 云端这份 mark.png 和电脑端必须逐字节相同：两端 logo 用同一枚笔触，
      一旦某边重新生成漏了另一边，两台设备看到的品牌区就长得不一样。 */
-  ok('品牌笔触蒙版：云端是「白 + alpha」的 256 图，且 mask 上色而不是 <img>',
+  ok('品牌笔触蒙版：云端是「白 + alpha」的横长 256 图，且 mask 上色而不是 <img>',
     (() => {
       const p = path.join(CLOUD, 'icons', 'mark.png');
       if (!fs.existsSync(p)) return false;
       const b = fs.readFileSync(p);
-      return b.toString('ascii', 1, 4) === 'PNG' && b[25] === 6 && b.readUInt32BE(16) === 256;
+      const w = b.readUInt32BE(16), h = b.readUInt32BE(20);
+      /* 画布必须跟笔触同比例（约 2.06:1）。补成正方形后 contain 会按正方形算，
+         笔触只画到框高的 0.43 倍宽 —— 提示条和访问码页当初就是被这个坑坑到的。 */
+      return b.toString('ascii', 1, 4) === 'PNG' && b[25] === 6 &&
+        w === 256 && h > 80 && h < 180 && w / h > 1.9 && w / h < 2.3;
     })() &&
     /\.logo::before \{[\s\S]{0,220}background: var\(--accent\)/.test(styleSrc) &&
     /\.logo::before \{[\s\S]{0,460}mask-image: url\("\/icons\/mark\.png\?sharecode=X4WPKTHLIN"\)/.test(styleSrc) &&
     !/\.logo \{[^}]*object-fit/.test(styleSrc));
+})();
+
+/* ---------------------------------------------------------------
+   品牌笔触的三个落点（2026-12-04）
+   上一代是「accent 实心圆角块 + 白字」画法，散在侧栏、安装提示条、手机访问码页三处。
+   侧栏已改成单色蒙版，另外两处必须跟上 —— 否则同一个 App 里并存三种图标。
+   访问码页那份只能 base64 内联：未登录时 guardAccess 会把 /icons/* 也拦成登录页
+   HTML，mask 拿到的不是图 → 元素整体消失（不是「不遮罩」），这是踩过的坑。
+   --------------------------------------------------------------- */
+(function testBrandMarkEverywhere() {
+  ok('安装提示条图标是同一枚笔触蒙版，不再是 accent 方块 + 白字「留」',
+    /<div class="pwa-ico" aria-hidden="true"><\/div>/.test(pwaSrc) &&
+    /\.pwa-ico::before \{[\s\S]{0,260}background: var\(--accent\)/.test(styleSrc) &&
+    /\.pwa-ico::before \{[\s\S]{0,520}mask-image: url\("\/icons\/mark\.png\?sharecode=X4WPKTHLIN"\)/.test(styleSrc) &&
+    !/\.pwa-ico \{[^}]*border-radius/.test(styleSrc) &&
+    !/>留<\/div>/.test(pwaSrc));
+
+  ok('手机访问码页的品牌区也是笔触，且 base64 内联（未登录时 /icons/* 取不到图）',
+    /const MARK_PNG = 'data:image\/png;base64,[A-Za-z0-9+/=]{4000,}';/.test(serverSrc) &&
+    /\.logo::before\{content:"";position:absolute;inset:0;background:#6a8a6d;[\s\S]{0,320}url\("\$\{MARK_PNG\}"\) center\/contain no-repeat/.test(serverSrc) &&
+    /<div class="logo" aria-hidden="true"><\/div>/.test(serverSrc) &&
+    !/<div class="logo">拾<\/div>/.test(serverSrc));
 })();
 
 console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败');

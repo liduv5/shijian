@@ -54,7 +54,7 @@
          发布清单五处同步改：index.html 的 SWV、sw.js 的 VERSION、
          mobilesync.js 的 BUILD、quick.html 末尾注册脚本的 SWV、这里的兜底值。
          优先读内联脚本给的 SWV，保证各处 register() 用同一个脚本 URL。 */
-      const SW_BUILD = window.__SJ_SWV__ || '2026-12-04-015';
+      const SW_BUILD = window.__SJ_SWV__ || '2026-12-04-016';
       navigator.serviceWorker.register('/sw.js?sharecode=' + encodeURIComponent(sc) + '&v=' + SW_BUILD, { scope: '/' })
         .then((reg) => {
           pushCode(reg);
@@ -124,10 +124,10 @@
     if (installed || tipEl) return;
     tipEl = el(`
       <div class="pwa-tip" role="dialog" aria-label="添加到桌面">
-        <div class="pwa-ico">留</div>
+        <div class="pwa-ico" aria-hidden="true"></div>
         <div class="pwa-txt">
           <strong>把留白放到桌面</strong>
-          <span>像 App 一样全屏打开，点一下就到</span>
+          <span>全屏打开，点一下就到</span>
         </div>
         <button class="pwa-go" type="button">添加</button>
         <button class="pwa-close" type="button" aria-label="以后再说">${'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>'}</button>
@@ -212,7 +212,7 @@
     if (isAndroid) {
       return {
         title: '添加到安卓桌面',
-        sub: '手机自带浏览器即可；长按没有「随手记」时，用 App 内的按钮或绿色铅笔图标。',
+        sub: '手机自带浏览器即可；没弹出安装提示时，从浏览器菜单里找「添加到主屏幕」。',
         steps: [
           { icon: ICON_DOTS, text: '点右上角的 <b>⋮</b> 菜单' },
           { icon: ICON_PLUS, text: '选择 <b>添加到主屏幕</b> 或 <b>安装应用</b>' },

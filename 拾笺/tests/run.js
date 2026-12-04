@@ -1529,11 +1529,15 @@ ok('数据目录可被 SHIJIAN_DATA_DIR 覆盖',
      mark.png 是「白 + alpha」的蒙版图，靠 CSS mask 上色，所以必须：
      ① 文件在、是 RGBA（有 alpha 才裁得出笔触），② 不许再出现 object-fit（说明又退回 <img>），
      ③ 颜色来自 --accent（深色主题自动变浅，不用出第二份图）。 */
-  ok('品牌区是 mark.png 蒙版笔触：透明底、颜色跟随 --accent',
+  ok('品牌区是 mark.png 蒙版笔触：透明底、横长画布、颜色跟随 --accent',
     fs.existsSync(path.join(pub, 'icons', 'mark.png')) &&
     (() => {
       const b = fs.readFileSync(path.join(pub, 'icons', 'mark.png'));
-      return b.toString('ascii', 1, 4) === 'PNG' && b[25] === 6 && b.readUInt32BE(16) === 256;
+      const w = b.readUInt32BE(16), h = b.readUInt32BE(20);
+      /* 画布必须是笔触自身的横长比例（约 2.06:1），不能补成正方形：
+         补方后 mask-size:contain 按正方形算，笔触永远只画到框高的 0.43 倍宽。 */
+      return b.toString('ascii', 1, 4) === 'PNG' && b[25] === 6 &&
+        w === 256 && h > 80 && h < 180 && w / h > 1.9 && w / h < 2.3;
     })() &&
     /\.logo::before \{[\s\S]{0,220}background: var\(--accent\)/.test(css) &&
     /\.logo::before \{[\s\S]{0,420}mask-image: url\("\/icons\/mark\.png"\)/.test(css) &&
