@@ -15,7 +15,7 @@ const crypto = require('crypto');
 
 const CLOUD = path.join(__dirname, '..');
 const DESKTOP = path.join(CLOUD, '..', '拾笺');
-const BUILD = '2026-12-04-007';
+const BUILD = '2026-12-04-008';
 const SC = 'X4WPKTHLIN';
 const SHARED = ['export.js', 'sjplus.js', 'sjplus.css', 'backlinks.js', 'conflict.js', 'diffview.js', 'fts.js',
   /* 2026-11-26：富文本⇄Markdown 的内核也收成两端一份，
@@ -1019,12 +1019,14 @@ const ICON_SET = [
   ['icon-maskable-512.png', 512, 2], ['icon-maskable-192.png', 192, 2],
   ['icon-quick-512.png', 512, 6], ['icon-quick-192.png', 192, 6],
   ['icon-quick-maskable-512.png', 512, 2], ['icon-quick-maskable-192.png', 192, 2],
-  ['apple-touch-icon.png', 180, 2], ['apple-touch-icon-quick.png', 180, 2],
-  ['favicon-32.png', 32, 6], ['favicon-quick-32.png', 32, 6],
+  /* apple-touch-icon / favicon 与侧栏品牌区同一枚「淡蓝便签 + 淡粉笔」。
+     apple-touch-icon 必须满版不透明（iOS 透明会填黑），favicon 保留透明底。 */
+  ['apple-touch-icon.png', 180, 2],
+  ['favicon-16.png', 16, 6], ['favicon-32.png', 32, 6],
 ];
 const manifestSrc = fs.readFileSync(path.join(CLOUD, 'manifest.webmanifest'), 'utf8');
 const quickManifestSrc = fs.readFileSync(path.join(CLOUD, 'quick.webmanifest'), 'utf8');
-ok('图标换新：暖橙「笔记」+ 墨绿「随手记」，12 个尺寸齐全且透明/满版各就各位',
+ok('图标换新：暖橙「笔记」+ 墨绿「随手记」，11 个尺寸齐全且透明/满版各就各位',
   ICON_SET.every(([n, w, c]) => {
     const p = path.join(CLOUD, 'icons', n);
     if (!fs.existsSync(p)) return false;
@@ -1034,6 +1036,16 @@ ok('图标换新：暖橙「笔记」+ 墨绿「随手记」，12 个尺寸齐�
   /"purpose": "any"/.test(manifestSrc) && /"purpose": "maskable"/.test(manifestSrc) &&
   /"purpose": "any"/.test(quickManifestSrc) && /"purpose": "maskable"/.test(quickManifestSrc) &&
   /'\/icons\/icon-192\.png'/.test(swSrc) && /'\/icons\/icon-512\.png'/.test(swSrc));
+
+/* 品牌统一守卫：favicon 曾经是一条 data-URI SVG，朱砂底 + 楷体「拾」
+   （font-family='KaiTi,STKaiti,serif'）。那是全站最后一处楷体字样，
+   2026-12-04 随品牌区一起换成蓝粉便签笔。这条防止它再被写回去。 */
+ok('图标：favicon 不再有楷体「拾」的 data-URI，指向蓝粉图标',
+  !/data:image\/svg\+xml/i.test(indexSrc) &&
+  /icons\/favicon-32\.png/.test(indexSrc) &&
+  /icons\/favicon-32\.png/.test(quickSrc) &&
+  !fs.existsSync(path.join(CLOUD, 'icons', 'favicon-quick-32.png')) &&
+  !fs.existsSync(path.join(CLOUD, 'icons', 'apple-touch-icon-quick.png')));
 
 ok('首页大标题原地缩小并钉在顶部：不再「先飞出屏幕再由细栏接管」',
   /* 大标题就在 sticky 顶栏里，是唯一的标题来源；条数/搜索框是后面一段，

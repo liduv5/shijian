@@ -9,8 +9,8 @@
 <link rel="manifest" href="/quick.webmanifest?sharecode=X4WPKTHLIN">
 <!-- 速记专用图标：绿色铅笔，和朱红「拾」字主图标区分开。
      这个站点裸静态路径一律 403，所有图标 / manifest 都必须自带访问码。 -->
-<link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-quick-32.png?sharecode=X4WPKTHLIN">
-<link rel="apple-touch-icon" href="/icons/apple-touch-icon-quick.png?sharecode=X4WPKTHLIN">
+<link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png?sharecode=X4WPKTHLIN">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?sharecode=X4WPKTHLIN">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -508,7 +508,7 @@
    安装，每次打开主程序都触发 controllerchange → 整页自动刷新。 */
 (function () {
   if (!('serviceWorker' in navigator) || location.protocol !== 'https:') return;
-  var SWV = '2026-12-04-007';   /* 发布清单第五处，与 index.html 的 SWV 一致 */
+  var SWV = '2026-12-04-008';   /* 发布清单第五处，与 index.html 的 SWV 一致 */
   var sc = new URLSearchParams(location.search).get('sharecode') || 'X4WPKTHLIN';
   var url = '/sw.js?sharecode=' + encodeURIComponent(sc) + '&v=' + SWV;
   navigator.serviceWorker.getRegistration().then(function (reg) {

@@ -11,7 +11,7 @@
            所有 js/css 全部 403 —— 表现为「界面在、进度条卡住、按钮点不动」。
            所以每个同源请求都由 SW 主动补上访问码，不依赖 cookie。
    ============================================================ */
-const VERSION = 'sj-2026-12-04-007';
+const VERSION = 'sj-2026-12-04-008';
 const CACHE = 'shijian-' + VERSION;
 
 const SC_KEY = 'sharecode';
@@ -74,15 +74,15 @@ const RAW_SHELL = [
   '/icons/icon-maskable-192.png',
   '/icons/icon-maskable-512.png',
   '/icons/apple-touch-icon.png',
+  '/icons/favicon-16.png',
   '/icons/favicon-32.png',
-  /* 速记专用图标（绿色铅笔）：桌面快捷方式 / manifest 解析都要用，
-     必须一起预缓存，否则离线或换版时又变回默认的红色「拾」图标。 */
+  /* 「随手记」的 manifest 图标（绿色铅笔）仍独立，桌面快捷方式要用。
+     但它的 favicon / apple-touch-icon 已与主程序合并成同一枚蓝粉图标
+     （2026-12-04），那两个 quick 专用文件已删，别再加回来。 */
   '/icons/icon-quick-192.png',
   '/icons/icon-quick-512.png',
   '/icons/icon-quick-maskable-192.png',
   '/icons/icon-quick-maskable-512.png',
-  '/icons/apple-touch-icon-quick.png',
-  '/icons/favicon-quick-32.png',
   '/vendor/workbuddy-cloud-sdk.js',
   /* docx.umd.js 不在这里：746KB，只在导出 Word 时用得到，
      放进安装清单会让每个用户首装都白拉一次。它走下面的 RUNTIME_ASSETS，
