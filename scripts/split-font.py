@@ -31,19 +31,28 @@ CLOUD = os.path.join(ROOT, '拾笺云端')
 # 整片源字体放在这里而不是部署目录：线上只留分片，仓库里保留源文件以便重切
 FONT_SRC = os.path.join(ROOT, 'scripts', 'fonts')
 WEIGHTS = (400, 700)
-# UI 文案来源：这几处的字就是首屏会显示的字
+# UI 文案来源：这几处的字就是首屏会显示的字。
+# 只管云端：桌面端**不用分片**（本地读盘，整片 2 个请求比 30+ 个请求更划算，
+# 且分片合计 4.18MB 反而比整片 3.88MB 大）。见 拾笺/public/style.css 顶部注释。
 UI_FILES = ['index.html', 'app.js', 'style.css', 'quick.html', 'sjplus.js', 'sjplus.css']
+
+_COMMENT_RE = re.compile(r'/\*[\s\S]*?\*/|//[^\n]*')
 
 
 def ui_freq():
-    """统计 UI 源码里汉字的出现频次，用于挑出片 0 的高频字。"""
+    """统计 UI 源码里汉字的出现频次，用于挑出片 0 的高频字。
+
+    注释里的字不会渲染，先剥掉再统计 —— 否则片 0 为注释白白变胖，
+    每个用户首装都要多付这份流量（实测剥注释后片 0 从 285KB 降到 256KB）。
+    """
     cnt = Counter()
     for name in UI_FILES:
         p = os.path.join(CLOUD, name)
         if not os.path.exists(p):
             continue
         txt = open(p, encoding='utf-8', errors='ignore').read()
-        # 去掉注释里的英文噪声无意义，直接按汉字统计
+        if name.endswith('.js'):
+            txt = _COMMENT_RE.sub('', txt)
         for ch in txt:
             if '\u4e00' <= ch <= '\u9fff':
                 cnt[ch] += 1
@@ -124,7 +133,8 @@ def main():
         for i, cps in enumerate(chunks):
             cps = sorted(set(cps) | (set(other) if i == 0 else set()))
             name = 'SJText-%d-p%02d.woff2' % (w, i)
-            size = make_subset(src, cps, os.path.join(CLOUD, name))
+            dst = os.path.join(CLOUD, name)
+            size = make_subset(src, cps, dst)
             total += size
             if i == 0 or i % 5 == 0:
                 print('  %s  %5.0f KB  %4d 字' % (name, size / 1024, len(cps)))

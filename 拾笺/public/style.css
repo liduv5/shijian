@@ -3,7 +3,10 @@
    ============================================================ */
 /* 本地嵌入无衬线正文字体（思源黑体 Source Han Sans SC，SIL OFL 1.1 可商用）。
    仅含 GB2312 常用字；unicode-range 限定到子集范围，生僻字自动回退到
-   字体栈里的系统字体。字重 400/500/700 三个文件，离线可用、不依赖 CDN。 */
+   字体栈里的系统字体。离线可用、不依赖 CDN。
+   —— 桌面端**故意不分片**（2026-12-04 实测结论）：本地读盘不花流量，
+   整片是 2 个请求，分片会变成 30+ 个请求拿同样多的字节（分片合计 4.18MB
+   反而比整片 3.88MB 略大），纯亏。云端分片是因为它要减少首装预缓存。 */
 @font-face {
   font-family: "SJText";
   src: url("SJText-400.woff2") format("woff2");
@@ -14,13 +17,9 @@
     U+2100-214F, U+2190-21FF, U+2200-22FF, U+3000-303F, U+4E00-9FA5, U+FF00-FFEF;
 }
 /* 500 字重（Source Han Sans SC Medium，单文件 2.0MB）不再声明 —— 2026-12-04。
-   首装要预缓存 400/500/700 共 6MB，而 500 只用在分类树标签 / placeholder /
-   h6 这类小字上。删掉这条声明后，CSS 里所有 font-weight: 500 会按字重匹配
-   规则自动落到 400（视觉上细一档，13~14px 下差异很小）。
-   文件仍留在线上，要恢复只需把下面这段 @font-face 加回来：
-     @font-face { font-family:"SJText"; src:url("SJText-500.woff2") format("woff2");
-                  font-style:normal; font-weight:500; font-display:swap; unicode-range:...; }
-   同时把 sw.js 的 RAW_SHELL 里加回 '/SJText-500.woff2'。 */
+   它只用在分类树标签 / placeholder / h6 这类小字上，删掉声明后
+   CSS 里所有 font-weight: 500 会按字重匹配规则自动落到 400。
+   要恢复只需把 @font-face（font-weight:500）加回来。 */
 @font-face {
   font-family: "SJText";
   src: url("SJText-700.woff2") format("woff2");

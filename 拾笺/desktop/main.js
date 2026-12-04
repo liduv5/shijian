@@ -6,6 +6,7 @@ const { app, BrowserWindow, Menu, shell, dialog, ipcMain } = require('electron')
 const path = require('path');
 const net = require('net');
 const fsp = require('fs').promises;
+const MIG = require('./migrate.js');
 
 /* 启动耗时诊断：只有设了 SJ_TRACE=1 才输出，正常双击启动零日志。
    用 process.uptime() 而不是 Date.now()——后者会被系统校时带偏，
@@ -164,9 +165,95 @@ function buildMenu() {
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
 
+/* 首次启动时把老「解压即用」版的数据接过来。
+   必须在 require('../server.js') 之前跑完：server.js 在 require 那一刻
+   就把 DATA_DIR 定死了，之后再改环境变量不会生效。
+
+   只在新位置还没有库时才问，已有库一律静默放行——否则用户第二次启动
+   又被弹一次对话框，会以为程序坏了。 */
+async function ensureLibrary() {
+  const dataDir = process.env.SHIJIAN_DATA_DIR;
+  if (MIG.hasLibrary(dataDir)) return;
+
+  const moveIn = async (src) => {
+    const n = MIG.countNotes(src);
+    const r = await dialog.showMessageBox({
+      type: 'question',
+      buttons: ['迁移过来', '不迁移，用空白库', '选择其他位置…'],
+      defaultId: 0,
+      cancelId: 1,
+      noLink: true,
+      message: `检测到已有的笔记库（${n} 篇）`,
+      detail: `位置：${src}\n\n`
+        + '迁移会把笔记复制到新位置，原文件夹保持不动，随时可以回退。',
+    });
+    if (r.response === 1) return;
+    if (r.response === 2) {
+      const pick = await dialog.showOpenDialog({
+        title: '选择旧版拾笺的 data 文件夹',
+        properties: ['openDirectory'],
+        message: '选中那个含 db.json 的 data 文件夹',
+      });
+      if (pick.canceled || !pick.filePaths[0]) return;
+      const alt = pick.filePaths[0];
+      if (!MIG.hasLibrary(alt)) {
+        await dialog.showMessageBox({ type: 'warning', message: '这个文件夹里没有 db.json', detail: alt });
+        return;
+      }
+      return moveIn(alt);
+    }
+    const res = MIG.migrate(src, dataDir);
+    if (res.ok) {
+      trace(`已迁移旧库（${n} 篇）`);
+      return;
+    }
+    await dialog.showMessageBox({
+      type: 'error',
+      message: '迁移没有完成',
+      detail: (res.error || '未知原因') + '\n\n程序会用空白库启动，原来的笔记没有受影响。',
+    });
+  };
+
+  const found = MIG.pickLegacy(MIG.legacyCandidates({
+    exeDir: path.dirname(app.getPath('exe')),
+    appData: app.getPath('appData'),
+    home: app.getPath('home'),
+  }));
+  if (found) { await moveIn(found); return; }
+
+  /* 一个候选都没命中：问要不要手动指路。
+     故意默认选「空白库」——用户第一次装、本来就没有旧数据时，
+     不该被一个必选对话框挡住。 */
+  const r = await dialog.showMessageBox({
+    type: 'question',
+    buttons: ['选择旧的 data 文件夹…', '直接用空白库'],
+    defaultId: 1,
+    cancelId: 1,
+    noLink: true,
+    message: '这是第一次启动',
+    detail: '如果之前用的是解压版拾笺，可以选中它里面的 data 文件夹，笔记会复制过来（原文件夹不动）。\n\n'
+      + `新数据将保存在：\n${dataDir}`,
+  });
+  if (r.response !== 0) return;
+  const pick = await dialog.showOpenDialog({
+    title: '选择旧版拾笺的 data 文件夹',
+    properties: ['openDirectory'],
+    message: '选中那个含 db.json 的 data 文件夹',
+  });
+  if (pick.canceled || !pick.filePaths[0]) return;
+  const alt = pick.filePaths[0];
+  if (!MIG.hasLibrary(alt)) {
+    await dialog.showMessageBox({ type: 'warning', message: '这个文件夹里没有 db.json', detail: alt });
+    return;
+  }
+  return moveIn(alt);
+}
+
 app.whenReady().then(async () => {
   trace('app ready（Electron 框架就绪）');
   try {
+    await ensureLibrary();
+    trace('数据目录就绪');
     const mod = require('../server.js');
     trace('server.js 载入完成');
     serverHandle = await mod.start(PORT, '127.0.0.1');

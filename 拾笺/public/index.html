@@ -282,7 +282,8 @@
 
 <div class="print-area" id="printArea"></div>
 
-<script src="/vendor/docx.umd.js"></script>
+<!-- docx.umd.js（746KB）不在这里：Word 导出是低频动作，由 export.js 的
+     ensureDocx() 在第一次导出时动态注入。两端同一个策略，别再加回来。 -->
 <script src="/vendor/marked.min.js"></script>
 <script src="/vendor/purify.min.js"></script>
 <script src="/vendor/turndown.js"></script>

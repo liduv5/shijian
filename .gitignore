@@ -1,6 +1,8 @@
 # runtime / user data must not be committed
 拾笺/runtime/
 拾笺/data/
+# electron-builder 产物（几百 MB，绝不能进 git）
+拾笺/release*/
 *.genie
 
 # workbuddy internal memory

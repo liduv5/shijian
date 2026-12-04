@@ -1526,6 +1526,7 @@ const server = http.createServer(async (req, res) => {
     if (pathname === '/api/import' && req.method === 'POST') return await importAll(req, res, url.searchParams);
     if (pathname === '/api/cloud-att' && req.method === 'POST') return await importCloudAtt(req, res);
     if (pathname === '/api/restart' && req.method === 'POST') return await restartService(req, res);
+    if (pathname === '/api/shutdown' && req.method === 'POST') return await shutdownService(req, res);
     if (pathname.startsWith('/api/files/')) return serveFile(req, res, pathname.split('/').pop());
     if (pathname.startsWith('/api/')) return await handleApi(req, res, pathname, url.searchParams);
     return serveStatic(req, res, pathname);
@@ -1617,6 +1618,34 @@ async function restartService(req, res) {
     setTimeout(() => process.exit(0), 200);
   }, 250);
 }
+
+/* POST /api/shutdown —— 优雅停止，专供 停止.ps1 调用。
+   为什么必须走 HTTP 而不是信号：
+   Windows 上 Stop-Process -Force 走的是 TerminateProcess，进程被直接摘掉，
+   SIGTERM / beforeExit 一个都不会触发；而 saveTimer 有 120ms 防抖，
+   用户点完最后一个 ✅ 立刻关窗口，那 120ms 内的改动就永久丢了。
+   只有「进程自己收到请求 → 先 persistNow() → 再退出」这条路真的能兜住。
+   仅本机可调；Electron 模式下只落盘不退出（退出交给关窗口）。 */
+async function shutdownService(req, res) {
+  if (!isLocalRequest(req)) return sendError(res, 403, '仅本机可以停止服务');
+  let saved = false;
+  try { persistNow(); saved = true; } catch (e) { console.error('停止前保存失败', e); }
+  sendJSON(res, 200, { ok: true, saved });
+  if (process.versions.electron) return;
+  setTimeout(() => {
+    try { server.close(); } catch (e) { /* ignore */ }
+    process.exit(0);
+  }, 150);
+}
+
+/* 兜底：终端里 Ctrl+C（SIGINT）或别处发 SIGTERM 时也先落盘。
+   注意这条路在 Stop-Process -Force 下不生效，真正的兜底是上面那个接口。 */
+['SIGINT', 'SIGTERM', 'SIGHUP'].forEach((sig) => {
+  process.on(sig, () => {
+    try { persistNow(); } catch (e) { /* 退出路径上不再抛 */ }
+    process.exit(0);
+  });
+});
 
 /** 等待端口空闲（供 --restarted 新进程用），返回 Promise<boolean>：true=已空闲 */
 function waitPortFree(port, timeoutMs = 20000) {
