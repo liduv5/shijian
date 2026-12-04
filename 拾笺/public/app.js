@@ -11,6 +11,9 @@
   const I = {
     chevron: '<svg viewBox="0 0 24 24" class="ico"><path d="M6 9l6 6 6-6"/></svg>',
     plus: '<svg viewBox="0 0 24 24" class="ico"><path d="M12 5v14M5 12h14"/></svg>',
+    /* 分类上移/下移：竖直箭头，和 indentInc/indentDec 的水平方向箭头区分开 */
+    up: '<svg viewBox="0 0 24 24" class="ico"><path d="M12 19V5M5 12l7-7 7 7"/></svg>',
+    down: '<svg viewBox="0 0 24 24" class="ico"><path d="M12 5v14M5 12l7 7 7-7"/></svg>',
     dots: '<svg viewBox="0 0 24 24" class="ico"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>',
     pencil: '<svg viewBox="0 0 24 24" class="ico"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4z"/></svg>',
     trash: '<svg viewBox="0 0 24 24" class="ico"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg>',
@@ -4249,6 +4252,64 @@
     });
   }
 
+  /* ---------------------------------------------------------- 分类排序
+     电脑端原来完全没法调分类顺序（只能去手机上拖，或者删掉重建）。
+     这里只做「同级上移 / 下移」，和手机端分类管理页的拖动排序语义一致：
+     跨层换父级是「移动到…」的事，不要混在一个动作里。
+
+     order 会进分类签名（server.js 的 catSig 含 order）随同步上云，
+     所以这里调完，另一台电脑和手机看到的树顺序是同一个。
+
+     写回的是同级全量 index，不是「只换两个值」：历史数据里同级 order
+     可能撞值（都从 0 起、或导入时没写），只改两个会把第三项挤乱。 */
+  function catSiblings(cat) {
+    const pid = cat.parentId || null;
+    return state.categories.filter((c) => (c.parentId || null) === pid).sort(byOrder);
+  }
+
+  function canShiftCategory(cat, dir) {
+    const sibs = catSiblings(cat);
+    const i = sibs.indexOf(cat);
+    const j = i + dir;
+    return i >= 0 && j >= 0 && j < sibs.length;
+  }
+
+  async function shiftCategory(cat, dir) {
+    if (!canShiftCategory(cat, dir)) return;
+    const sibs = catSiblings(cat);
+    const i = sibs.indexOf(cat);
+    /* 用「移动」而不是「交换两个的位置」：同级 order 撞值时，
+       交换再写全量 index 的结果和移动不同，移动才是用户看到的「上移一位」。 */
+    sibs.splice(i + dir, 0, sibs.splice(i, 1)[0]);
+    const jobs = [];
+    sibs.forEach((c, k) => {
+      if (c.order === k) return;
+      c.order = k;
+      jobs.push(api(`/api/categories/${c.id}`, { method: 'PATCH', body: { order: k } }));
+    });
+    renderTree();
+    try {
+      await Promise.all(jobs);
+      toast('顺序已保存');
+    } catch (e) {
+      /* 没存住就别让界面停在假顺序上：把分类表重新拉一遍再重画 */
+      toast('顺序没保存成功，已还原');
+      try {
+        const data = await api('/api/state');
+        setState({ categories: data.categories || [] });
+        renderTree();
+      } catch (_) { /* 连状态都拉不到就保持现状，下一次操作会再试 */ }
+    }
+  }
+
+  /* 两个分类菜单（右键、行内 ⋯）共用同一组排序项，位置和置灰规则才不会分叉 */
+  function catOrderItems(cat) {
+    return [
+      { label: '上移', icon: I.up, disabled: !canShiftCategory(cat, -1), onClick: () => shiftCategory(cat, -1) },
+      { label: '下移', icon: I.down, disabled: !canShiftCategory(cat, 1), onClick: () => shiftCategory(cat, 1) },
+    ];
+  }
+
   /* 单选弹层：给「必须由用户明确选一条路」的操作（如删除有内容的分类）用。
      每项一行、带一句后果说明，比一串 toast 更容易看清代价。 */
   function openChoice({ title, message, options = [] }) {
@@ -4701,9 +4762,16 @@
         return;
       }
       const el = document.createElement('div');
-      el.className = 'ctx-item' + (it.danger ? ' danger' : '');
+      /* disabled：置灰但留在原位。分类排序的「上移/下移」两项要一直可见，
+         用户在第一个分类上也能看到「上移」，只是点不动 —— 比整项消失好找。 */
+      el.className = 'ctx-item' + (it.danger ? ' danger' : '') + (it.disabled ? ' disabled' : '');
       el.innerHTML = (it.icon || '') + `<span>${escapeHtml(it.label)}</span>`;
-      el.addEventListener('click', () => { hideCtx(); it.onClick(); });
+      if (it.disabled) el.setAttribute('aria-disabled', 'true');
+      el.addEventListener('click', () => {
+        if (it.disabled) return;   // 置灰项点了不关菜单，和系统右键菜单一致
+        hideCtx();
+        it.onClick();
+      });
       ctx.appendChild(el);
     });
     ctx.classList.remove('hidden');
@@ -4800,6 +4868,7 @@
       { label: '在此新建笔记', icon: I.doc, onClick: () => createNote(cat.id) },
       { sep: true },
       { label: '重命名', icon: I.pencil, onClick: () => renameCategory(cat) },
+      ...catOrderItems(cat),
       { label: '移动到…', icon: I.folder, onClick: () => moveCategory(cat) },
       { label: '删除类别', icon: I.trash, danger: true, onClick: () => deleteCategory(cat) },
     ]);
@@ -4835,6 +4904,7 @@
         const r = act.getBoundingClientRect();
         return showCtx(r.left, r.bottom + 4, [
           { label: '重命名', icon: I.pencil, onClick: () => renameCategory(cat) },
+          ...catOrderItems(cat),
           { label: '移动到…', icon: I.folder, onClick: () => moveCategory(cat) },
           { label: '新建子类别', icon: I.plus, onClick: () => askCreateCategory(cat.id) },
           { sep: true },

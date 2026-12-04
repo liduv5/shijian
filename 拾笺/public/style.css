@@ -1954,6 +1954,9 @@ html[data-theme="dark"] .sj-tip {
 .ctx-item:hover { background: var(--surface-2); color: var(--text); }
 .ctx-item.danger { color: var(--danger); }
 .ctx-item.danger:hover { background: rgba(192,68,47,.09); }
+/* 置灰项（分类排序到顶/到底时）：留着占位，但不给 hover 反馈，光标也不变手型 */
+.ctx-item.disabled,
+.ctx-item.disabled:hover { background: none; color: var(--text-3); opacity: .55; cursor: default; }
 .ctx-item svg { width: 14px; height: 14px; }
 .ctx-sep { height: 1px; background: var(--border); margin: 4px 6px; }
 

@@ -700,6 +700,25 @@ ok('分类可以「移动到…」：候选里排除自身与后代，避免成�
   && /parentId = sel\.value \|\| null/.test(js));
 ok('移动后在树上就地更新，并把新父级展开',
   /if \(p\) p\.expanded = true;/.test(js) && /toast\(parentId \? `已移到/.test(js));
+/* 分类顺序以前只能在手机上拖，电脑端完全没有入口（2026-12-04 用户提出补上）。
+   order 会进 catSig 随同步上云，所以补完两端看到的是同一个顺序。 */
+ok('分类支持同级上移/下移，且只动同级（不跨层换父级）',
+  /async function shiftCategory\(cat, dir\)/.test(js)
+  && /function catSiblings\(cat\)[\s\S]{0,200}\(c\.parentId \|\| null\) === pid/.test(js));
+ok('排序写回同级全量 order（同级撞值也能排正），不是只换两个值',
+  /sibs\.forEach\(\(c, k\) => \{[\s\S]{0,180}body: \{ order: k \}/.test(js)
+  && /c\.order = k;/.test(js));
+ok('到顶/到底时对应项置灰，不是点了没反应',
+  /function canShiftCategory\(cat, dir\)[\s\S]{0,180}j < sibs\.length/.test(js)
+  && /disabled: !canShiftCategory\(cat, -1\)/.test(js)
+  && /disabled: !canShiftCategory\(cat, 1\)/.test(js));
+ok('右键菜单与行内 ⋯ 菜单共用同一组排序项，位置不会分叉',
+  (js.match(/\.\.\.catOrderItems\(cat\)/g) || []).length === 2);
+ok('右键菜单支持置灰项：点了不关菜单、也不触发动作',
+  /\+ \(it\.disabled \? ' disabled' : ''\)/.test(js)
+  && /if \(it\.disabled\) return;/.test(js));
+ok('置灰项不给 hover 反馈、光标不变手型',
+  /\.ctx-item\.disabled,[\s\S]{0,140}cursor: default/.test(css));
 /* 口径不写出来，用户只能靠试：目录标题旁放一个「?」，把归属规则讲清楚。 */
 ok('目录旁有「分类与归属说明」入口，讲清单归属与汇总视图',
   /id="helpBtn"/.test(html) && /function openHelp\(/.test(js)
