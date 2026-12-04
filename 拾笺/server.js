@@ -1554,15 +1554,10 @@ function openBrowser(url) {
 /**
  * 重启本地服务（设置面板的「重启服务」按钮调用）。
  *
- * 两种运行形态必须区别对待：
- *  1) 独立进程（启动.bat / 启动.vbs，也是 Edge 应用用的方式）：
- *     落盘 → 回包 → spawn 一个全新的 detached node server.js → 旧进程退出。
- *     因为 server.js 用同一个端口，新进程要带 --restarted 标记，
- *     启动时先等旧进程真正释放端口，否则会被 start() 的 ALREADY_RUNNING
- *     保护误判成「重复启动」而自杀，结果两边都没了。
- *  2) Electron 内嵌（desktop/main.js 直接 require 本文件，同进程）：
- *     不能 process.exit —— 那会把整个应用窗口一起干掉。走 Electron 的
- *     relaunch：退出应用后由 Electron 重新启动，服务随之重启。
+ * 落盘 → 回包 → spawn 一个全新的 detached node server.js → 旧进程退出。
+ * 因为 server.js 用同一个端口，新进程要带 --restarted 标记，
+ * 启动时先等旧进程真正释放端口，否则会被 start() 的 ALREADY_RUNNING
+ * 保护误判成「重复启动」而自杀，结果两边都没了。
  *
  * 只接受本机调用；LAN 模式还要访问码。整段不 await 外部 IO，回包后延时执行，
  * 保证 HTTP 响应先到前端，前端才能进入「等待新进程」的轮询。
@@ -1574,26 +1569,11 @@ async function restartService(req, res) {
 
   // 重启前的最后一道保险：把还在防抖窗口里的改动立即写盘。
   try { persistNow(); } catch (e) { console.error('重启前保存失败', e); }
-  sendJSON(res, 200, { ok: true, bootId: BOOT_ID, mode: process.versions.electron ? 'electron' : 'process' });
+  sendJSON(res, 200, { ok: true, bootId: BOOT_ID, mode: 'process' });
 
   setTimeout(() => {
     const { spawn } = require('child_process');
-    if (process.versions.electron) {
-      try {
-        const electron = require('electron');
-        const app = (electron && electron.app) || null;
-        if (app && typeof app.relaunch === 'function') {
-          app.relaunch();
-          setTimeout(() => app.exit(0), 150);
-          return;
-        }
-      } catch (e) { console.error('Electron 重启失败，回退为退出', e); }
-      // 拿不到 Electron app 就只能退出，让用户手动重开（不会误杀别的进程）
-      setTimeout(() => process.exit(0), 150);
-      return;
-    }
-
-    // 独立进程：透传原始命令行参数（去掉 --open 避免又弹一个浏览器），
+    // 透传原始命令行参数（去掉 --open 避免又弹一个浏览器），
     // 加 --restarted 让新进程进入「等端口释放」分支。cwd 必须保留，
     // 否则 server.js 里所有相对 __dirname 的路径都会错。
     const rawArgs = process.argv.slice(2).filter((a) => a !== '--open' && a !== '--restarted');
@@ -1625,13 +1605,12 @@ async function restartService(req, res) {
    SIGTERM / beforeExit 一个都不会触发；而 saveTimer 有 120ms 防抖，
    用户点完最后一个 ✅ 立刻关窗口，那 120ms 内的改动就永久丢了。
    只有「进程自己收到请求 → 先 persistNow() → 再退出」这条路真的能兜住。
-   仅本机可调；Electron 模式下只落盘不退出（退出交给关窗口）。 */
+   仅本机可调。 */
 async function shutdownService(req, res) {
   if (!isLocalRequest(req)) return sendError(res, 403, '仅本机可以停止服务');
   let saved = false;
   try { persistNow(); saved = true; } catch (e) { console.error('停止前保存失败', e); }
   sendJSON(res, 200, { ok: true, saved });
-  if (process.versions.electron) return;
   setTimeout(() => {
     try { server.close(); } catch (e) { /* ignore */ }
     process.exit(0);

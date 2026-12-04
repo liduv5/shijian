@@ -1461,158 +1461,31 @@ ok('短正文滚到底时顶栏标题走到实色（窗口按剩余可滚收紧�
 ok('正文太短、gap 降不到 4 时，滚到底标题也要走满（收尾兜底）',
   /const maxS = box \? \(box\.scrollHeight - box\.clientHeight\) : 0;[\s\S]{0,600}const TAIL = Math\.min\(56, maxS\);[\s\S]{0,200}p = Math\.max\(p, 1 - remain \/ TAIL\)/.test(js));
 
-/* ---------------- 老「解压即用」版 → 安装版 的数据迁移 ----------------
-   这段是唯一可能毁掉用户数据的代码路径，所以用真实临时目录跑行为测试，
-   不只做静态断言：真建库、真复制、真检查有没有被覆盖。 */
-const os = require('os');
-const MIG = require(path.join(__dirname, '..', 'desktop', 'migrate.js'));
 
-(function testMigrate() {
-  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'sj-mig-'));
-  const mkLib = (dir, n) => {
-    fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(path.join(dir, 'db.json'), JSON.stringify({
-      notes: Array.from({ length: n }, (_, i) => ({ id: 'n' + i, content: 'x' })),
-      categories: [],
-    }));
-  };
-
-  /* 1. 认库：有 db.json 且能解析出 notes 才算 */
-  const good = path.join(base, 'good');
-  mkLib(good, 3);
-  ok('迁移：能识别合法的笔记库', MIG.hasLibrary(good) === true);
-  ok('迁移：读得出笔记篇数', MIG.countNotes(good) === 3);
-
-  /* 2. 坏文件 / 空目录不能误判成「有库」——否则会跳过迁移，
-        用户打开是空库还不知道为什么 */
-  const broken = path.join(base, 'broken');
-  fs.mkdirSync(broken, { recursive: true });
-  fs.writeFileSync(path.join(broken, 'db.json'), '{ 这不是 JSON');
-  ok('迁移：db.json 损坏时不认作有效库', MIG.hasLibrary(broken) === false);
-  ok('迁移：空目录不认作有效库', MIG.hasLibrary(path.join(base, 'nope')) === false);
-
-  /* 3. 正常迁移：库 + 附件一起过来 */
-  const src = path.join(base, 'src');
-  mkLib(src, 5);
-  fs.mkdirSync(path.join(src, 'files'), { recursive: true });
-  fs.writeFileSync(path.join(src, 'files', 'att_abc.png'), 'PNGDATA');
-  const dst = path.join(base, 'dst');
-  const r1 = MIG.migrate(src, dst);
-  ok('迁移：返回成功', r1.ok === true && !r1.error);
-  ok('迁移：db.json 到位', fs.existsSync(path.join(dst, 'db.json')));
-  ok('迁移：笔记内容一致', MIG.countNotes(dst) === 5);
-  ok('迁移：附件目录一起复制', fs.readFileSync(path.join(dst, 'files', 'att_abc.png'), 'utf8') === 'PNGDATA');
-  ok('迁移：源库原样保留（只复制不移动）', MIG.hasLibrary(src) && fs.existsSync(path.join(src, 'files', 'att_abc.png')));
-
-  /* 4. 最重要的一条：目标已有库时绝不覆盖。
-        重复点「迁移」、或者用户已经在用安装版了，都不能把现有数据冲掉。 */
-  const occupied = path.join(base, 'occupied');
-  mkLib(occupied, 99);
-  const r2 = MIG.migrate(src, occupied);
-  ok('迁移：目标已有库时拒绝覆盖', r2.ok === false && /已有笔记库/.test(r2.error || ''));
-  ok('迁移：拒绝后目标数据一个字节没动', MIG.countNotes(occupied) === 99);
-
-  /* 5. 源目录不像库时明确报错，不静默建空库 */
-  const r3 = MIG.migrate(path.join(base, 'nope'), path.join(base, 'dst2'));
-  ok('迁移：源没有 db.json 时明确失败', r3.ok === false && /db\.json/.test(r3.error || ''));
-
-  /* 6. 候选探测：跳过无效路径，选中第一个真的有库的 */
-  const c1 = path.join(base, 'c1');
-  const c2 = path.join(base, 'c2');
-  mkLib(c2, 2);
-  ok('迁移：候选列表能跳过空路径选中有效库', MIG.pickLegacy([c1, c2]) === c2);
-  ok('迁移：候选全无效时返回 null', MIG.pickLegacy([c1, path.join(base, 'c3')]) === null);
-
-  /* 7. 候选顺序：exe 同目录的 data 排在最前（解压版最常见形态） */
-  const cands = MIG.legacyCandidates({ exeDir: 'D:/app/拾笺', appData: 'C:/AppData', home: 'C:/Users/u' });
-  ok('迁移：优先探测 exe 同目录的 data', cands[0] === path.join('D:/app/拾笺', 'data'));
-  ok('迁移：也探测旧 appdata 位置', cands.some((c) => /shijian-notes/.test(c)));
-
-  try { fs.rmSync(base, { recursive: true, force: true }); } catch (_) {}
-})();
-
-/* 安装版必须能读到打包进 asar 的静态资源 ----------------
-   server.js 用 __dirname 定位 public，打包后是 app.asar/public。
-   这里只校验「路径是基于 __dirname 而非 process.cwd()」，
-   因为 cwd 在快捷方式启动时可能是任意目录，用 cwd 会 404。
+/* ---------------- 静态资源与数据目录的定位方式 ----------------
+   server.js 用 __dirname 定位 public。cwd 在从快捷方式启动时可能是任意目录，
+   用 cwd 会 404；数据目录允许环境变量覆盖，测试和临时库靠它隔离。
    复用文件上方已读好的 serverSrc，不重复声明。 */
-ok('打包兼容：静态目录基于 __dirname，不依赖工作目录',
+ok('静态目录基于 __dirname，不依赖启动时的工作目录',
   /const ROOT = __dirname;/.test(serverSrc) && /const PUBLIC_DIR = path\.join\(ROOT, 'public'\)/.test(serverSrc));
-ok('打包兼容：数据目录可被环境变量覆盖（安装版指向 AppData）',
+ok('数据目录可被 SHIJIAN_DATA_DIR 覆盖',
   /const DATA_DIR = process\.env\.SHIJIAN_DATA_DIR \|\|/.test(serverSrc));
 
-const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8'));
-ok('打包配置：顶层 productName 已设置（决定 userData 路径，缺了会和安装版分叉）',
-  pkg.productName === '拾笺');
-ok('打包配置：包含 nsis 目标与免管理员安装',
-  pkg.build && pkg.build.win && pkg.build.win.target.includes('nsis') && pkg.build.nsis.perMachine === false);
-
-/* 打包完整性的硬守卫 ----------------------------------------------------
-   2026-12-04 实测踩到：build.files 漏了 lib/ 目录，`node server.js` 开发
-   运行一切正常，打出来的 exe 一启动就 MODULE_NOT_FOUND，主进程弹错误框
-   卡死。这类问题只有真装一次才暴露，所以必须用测试钉住：
-   server.js / main.js 里每一个相对 require，都要被 build.files 覆盖。 */
-(function testPackFiles() {
-  const mainSrc = fs.readFileSync(path.join(__dirname, '..', 'desktop', 'main.js'), 'utf8');
-  /* require 的相对路径是相对「引用它的文件所在目录」，不是 app 根。
-     server.js 在根目录（base='.'），main.js 在 desktop/（base='desktop'），
-     不消解这一步就会得出「漏了 desktop/migrate.js」这种假警报。 */
-  const collect = (src, base) => [...src.matchAll(/require\((['"])(\.\.?\/[^'"]+)\1\)/g)]
-    .map((m) => path.posix.normalize(path.posix.join(base, m[2].replace(/\\/g, '/'))));
-  const need = collect(serverSrc, '.').concat(collect(mainSrc, 'desktop'));
-
-  const files = (pkg.build && pkg.build.files) || [];
-  const covered = (p) => {
-    const top = p.split('/')[0];
-    return files.some((f) => {
-      const n = f.replace(/\\/g, '/');
-      return n === p || n === top || n === top + '/**/*' || n === '**/*';
-    });
-  };
-  const missing = need.filter((r) => !covered(r));
-  ok('打包完整：所有相对 require 都被 build.files 覆盖' + (missing.length ? '（漏：' + missing.join(', ') + '）' : ''),
-    missing.length === 0);
-
-  /* 反向守卫：数据目录绝不能被打进安装包，否则升级会覆盖用户笔记 */
-  ok('打包完整：data/ 与 tests/ 没有被打进安装包',
-    !files.some((f) => /^(data|tests|scripts|release)\b/.test(f)));
-})();
-
-/* Windows 打包前置：winCodeSign 缓存修复脚本 -----------------------------
-   2026-12-04 实测：electron-builder 首次解压 winCodeSign 必定失败，
-   因为压缩包里 darwin/ 带 macOS 符号链接，普通用户没有建链接的权限。
-   app-builder 解压失败就不会改名成 winCodeSign-2.6.0，于是每次构建都
-   重下重解压、每次都失败，exe 只能退回 Electron 默认图标。
-   scripts/fix-wincodesign.ps1 是唯一解，钉住它别被清理掉；
-   顺带守 BOM —— 无 BOM 的 UTF-8 在 Windows PowerShell 5.1 下中文全是乱码。 */
-(function testWinCodeSignFix() {
-  const p = path.join(__dirname, '..', 'scripts', 'fix-wincodesign.ps1');
-  ok('打包前置：winCodeSign 修复脚本存在', fs.existsSync(p));
-  if (!fs.existsSync(p)) return;
-  const buf = fs.readFileSync(p);
-  ok('打包前置：修复脚本带 UTF-8 BOM（否则中文提示乱码）',
-    buf[0] === 0xef && buf[1] === 0xbb && buf[2] === 0xbf);
-  const src = buf.toString('utf8');
-  ok('打包前置：修复脚本仍然指向 winCodeSign-2.6.0 缓存目录',
-    /winCodeSign/.test(src) && /2\.6\.0/.test(src) && /rcedit-x64\.exe/.test(src));
-  ok('打包前置：修复脚本解压时排除 darwin（避开符号链接）',
-    /darwin/.test(src));
-})();
 
 /* ---------------- 停止服务必须先把防抖窗口里的改动落盘 ----------------
    背景：scheduleSave 有 120ms 防抖，而 Windows 的 Stop-Process -Force 是
    TerminateProcess —— 进程被直接摘掉，SIGTERM / beforeExit 都不会触发。
    所以「点完最后一个 ✅ 立刻关窗口」会丢掉最后 120ms 的改动。
    唯一的解是让服务自己收到 HTTP 请求后先 persistNow 再退。
-   这三条断言就是防止以后有人把它「简化」掉。 */
+   下面的断言就是防止以后有人把它「简化」掉。 */
 (function testGracefulShutdown() {
   ok('停止服务：有 /api/shutdown 路由且要求本机来源',
     /pathname === '\/api\/shutdown'/.test(serverSrc) &&
     /function shutdownService[\s\S]{0,200}isLocalRequest/.test(serverSrc));
   ok('停止服务：先 persistNow 落盘再退出',
     /function shutdownService[\s\S]{0,400}persistNow[\s\S]{0,400}process\.exit/.test(serverSrc));
-  ok('停止服务：Electron 模式下只落盘不自杀进程',
-    /function shutdownService[\s\S]{0,600}process\.versions\.electron\)\s*return/.test(serverSrc));
+  ok('停止服务：不再残留 Electron 分支（打包已下线）',
+    !/process\.versions\.electron/.test(serverSrc));
 
   let stopPs1 = '';
   try { stopPs1 = fs.readFileSync(path.join(__dirname, '..', '停止.ps1'), 'utf8'); } catch (_) {}

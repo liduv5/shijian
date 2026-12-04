@@ -26,14 +26,14 @@
 - **清理**：导入备份只留最近 30 份；彻底删除笔记后，同步面板会出现「清理云端无用附件」，一键删掉云端残留文件
 - **其他**：深浅色主题、自动保存、全量 JSON 备份
 
-## 三种用法
+## 两种用法
 
 ### 一、浏览器版（最轻）
 
 需要 Node.js 18 或更高版本，**不需要安装任何依赖**：
 
 ```bash
-cd note-app
+cd 拾笺
 node server.js
 ```
 
@@ -76,54 +76,15 @@ node server.js
 
 > 局域网临时方案（同一 WiFi、无需账号）仍保留在代码里：`node server.js --lan` 会监听 `0.0.0.0` 并打印局域网地址 + 6 位访问码。已不再提供 `.bat` 入口。
 
-### 三、桌面版（独立窗口）
-
-```bash
-cd note-app
-npm install          # 首次会下载 Electron，约 110MB
-npm run desktop      # 启动桌面客户端
-```
-
-`node_modules/` 不入库，每台电脑各自装一次。国内网络若卡在 Electron 下载，用镜像：
-
-```bash
-ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/ npm install
-```
-
-只用 `启动.bat` / `启动.vbs` 的浏览器版不需要 Electron，系统有 Node 18+ 即可。
-
 > 维护注意：`启动.vbs` 含中文，必须保存为 **UTF-16 LE（带 BOM）** 或纯 ASCII。若被编辑器另存为 UTF-8 无 BOM，Windows Script Host 会按系统 ANSI 解码，把全角冒号后的引号吞掉，双击时报 `800A0409 未结束的字符串常量`（第 30 行）。`node 拾笺云端/tests/run.js` 已加编码守卫。
 >
 > Node 查找顺序（`.bat` 与 `.vbs` 一致）：项目内 `runtime\win\node.exe` → 系统 PATH → `Program Files\nodejs` → `%LOCALAPPDATA%\Programs\nodejs` → `%USERPROFILE%\.workbuddy\binaries\node\versions\*\node.exe`。WorkBuddy 自带 Node 不在系统 PATH 中，双击启动靠这条兜底；找不到时会给出明确提示，不再弹空错误。
 
-打包成安装包（产物在 `release/`）：
+> **打包已下线**（2026-12-04）。软件还在优化测试阶段，Electron 桌面端与安装包一并移除：
+> `desktop/`、`package.json` 的 `build` 段与 Electron 依赖、图标、打包脚本都已删除，
+> 现在是纯粹的「浏览器打开 `node server.js`」形态，零依赖。
+> 等产品成熟再重新引入，历史实现在 git 里（`git log -- desktop/`）。
 
-```bash
-npm run dist         # 当前系统；也可以 --win / --mac / --linux
-```
-
-> **Windows 首次打包会卡在 winCodeSign**：报
-> `Cannot create symbolic link : A required privilege is not held by the client`，
-> 结果是 exe 用 Electron 默认图标（rcedit 没跑成）。
-> 这不是权限配置问题，是压缩包里 `darwin/` 带 macOS 的 dylib 符号链接，普通用户建不了。
-> 处理办法：先跑一次 `npm run dist`（会失败，但把 .7z 下到了缓存），再跑
->
-> ```powershell
-> powershell -ExecutionPolicy Bypass -File scripts\fix-wincodesign.ps1
-> ```
->
-> 脚本会把已解压的内容改名成 electron-builder 认的 `winCodeSign-2.6.0`，
-> 之后每次打包都正常、图标也正常。缓存位置：
-> `%LOCALAPPDATA%\electron-builder\Cache\winCodeSign\`。
-> 一次失败会留下一个随机数字目录（约 23MB），脚本正是复用它；
-> 多余的残留目录可以直接删，不影响。
-
-> 桌面版（Electron）数据存放在系统用户目录：
-> - Windows：`%APPDATA%/拾笺/data`
-> - macOS：`~/Library/Application Support/拾笺/data`
-> - Linux：`~/.config/拾笺/data`
->
-> 直接双击 `启动.bat` / `启动.vbs` 时不走 Electron，数据在项目内的 `拾笺/data/`。两种启动方式的数据目录不同，别混用；迁移时按实际使用的那份拷贝。
 
 ## 数据在哪
 
