@@ -15,6 +15,13 @@
 <link rel="manifest" href="/manifest.webmanifest">
 </head>
 <body>
+<!-- 自绘标题栏：只有 Edge 安装版 PWA 真正启用了 window-controls-overlay 时，
+     app.js 才给 body 加 .wco；普通浏览器 / 手机端完全不显示，原来的排版一点不动。
+     系统标题栏那行用系统字体画的「留白」随之消失，改由这里的 PNG 铅印字标接管。 -->
+<div class="titlebar" id="titlebar" aria-hidden="true">
+  <span class="titlebar-brand"></span>
+</div>
+
 <!-- ============ 手机端顶栏（仅窄屏显示） ============ -->
 <header class="m-bar" id="mBar">
   <button class="icon-btn" id="mTreeBtn" aria-label="打开目录" data-tip="目录">

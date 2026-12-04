@@ -1663,5 +1663,44 @@ function pngAlpha(buf) {
     vbs.includes('留白.ico') && !vbs.includes('拾笺.ico'));
 })();
 
+/* 自绘标题栏（2026-12-04）：系统标题栏的字体 CSS 管不到，
+   只有 manifest 开 window-controls-overlay + 网页自绘才能换成铅印字标。
+   这几条断的是「改回 standalone」「字标图片丢了」「drag 区域没了」三类回归。 */
+(function testTitlebar() {
+  const mf = JSON.parse(read('manifest.webmanifest'));
+  ok('标题栏：manifest 启用 window-controls-overlay，standalone 作降级',
+    mf.display === 'standalone' &&
+    Array.isArray(mf.display_override) &&
+    mf.display_override[0] === 'window-controls-overlay' &&
+    mf.display_override.includes('standalone'));
+
+  ok('标题栏：index.html 有自绘标题栏容器与字标节点',
+    /<div class="titlebar" id="titlebar" aria-hidden="true">/.test(html) &&
+    /<span class="titlebar-brand"><\/span>/.test(html));
+
+  ok('标题栏：CSS 只在 .wco 下接管，且整条可拖动、不被窗口按钮盖住',
+    /body\.wco \.titlebar \{/.test(css) &&
+    /app-region: drag/.test(css) &&
+    /env\(titlebar-area-width, 100%\)/.test(css) &&
+    /env\(titlebar-area-height, 32px\)/.test(css));
+
+  ok('标题栏：字标走 PNG 蒙版上色（深浅主题共用一张图，不嵌字体）',
+    /url\('\/icons\/brand-word\.png'\)/.test(css) &&
+    /background: var\(--text\)/.test(css) &&
+    !/@font-face/.test(css));
+
+  ok('标题栏：app.js 检测 WCO 后才加 .wco，并跟随几何变化',
+    /'windowControlsOverlay' in navigator/.test(js) &&
+    /classList\.toggle\('wco', navigator\.windowControlsOverlay\.visible\)/.test(js) &&
+    /addEventListener\('geometrychange', syncWco\)/.test(js));
+
+  const p = path.join(ROOT, 'icons', 'brand-word.png');
+  const b = fs.existsSync(p) ? fs.readFileSync(p) : Buffer.alloc(0);
+  const isPng = b.toString('ascii', 1, 4) === 'PNG';
+  const w = isPng ? b.readUInt32BE(16) : 0, h = isPng ? b.readUInt32BE(20) : 0;
+  ok('标题栏：铅印字标 brand-word.png 存在、是 RGBA 且横长',
+    isPng && b[25] === 6 && w >= 120 && w <= 320 && h >= 50 && h <= 160 && w > h);
+})();
+
 console.log(`\n结果：${pass} 通过，${fail} 失败`);
 process.exit(fail ? 1 : 0);
