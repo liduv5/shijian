@@ -1546,10 +1546,12 @@ ok('数据目录可被 SHIJIAN_DATA_DIR 覆盖',
     /<span class="logo" aria-hidden="true"><\/span>/.test(html));
 })();
 
-/* 桌面快捷方式的 留白.ico：外层那块玻璃砖要去掉，只留一笔（2026-12-04）。
-   为什么单独钉这一条：ICO 换成纯透明笔触后，如果哪天又拿母版整块砖生成，
-   外观就退回「浅色方板」，而尺寸、格式、文件名全都对得上，光看目录发现不了。
-   所以直接解 PNG 帧数像素：透明艺术 10%~20% 覆盖，整块砖会到 80% 以上。 */
+/* 桌面快捷方式的 留白.ico：整块玻璃砖，圆角以外必须透明（2026-12-04 用户两次澄清）。
+   第一个版本是「只留一笔、去砖」，被否掉了；最终定的是砖保留、四角 alpha=0。
+   光看文件名和尺寸发现不了这件事 —— 四角被补成实心方块时，尺寸格式全对，只是桌面上
+   多出四个白角。所以这里直接解 256px 帧数像素：
+   ① 四角 alpha 必须是 0；② 四边中点的 alpha 必须是 255（说明是圆角，不是整体缩小留白）；
+   ③ 全透明面积 2%~10%（母版 4.4%）。 */
 (function testShortcutIco() {
   const p = path.join(__dirname, '..', '留白.ico');
   if (!fs.existsSync(p)) { ok('快捷方式图标：留白.ico 在库', false); return; }
@@ -1565,9 +1567,9 @@ ok('数据目录可被 SHIJIAN_DATA_DIR 覆盖',
     count === 7 && [16, 24, 32, 48, 64, 128, 256].every((n) => frames.some((f) => f.w === n)) &&
     frames.every((f) => b.toString('hex', f.off, f.off + 8) === '89504e470d0a1a0a' && b[f.off + 25] === 6));
 
-  // 取 16px 帧解出 alpha：够小（1KB）能现场解，又足以区分「一笔」和「一块砖」
-  const f16 = frames.find((f) => f.w === 16);
-  const png = b.subarray(f16.off, f16.off + f16.bytes);
+  // 解 256px 帧的 alpha（10KB，zlib 现场解；16px 太小，圆角只占 1.6% 看不准）
+  const big = frames.find((f) => f.w === 256);
+  const png = b.subarray(big.off, big.off + big.bytes);
   const w = png.readUInt32BE(16), h = png.readUInt32BE(20);
   let off = 8;
   const idat = [];
@@ -1580,7 +1582,8 @@ ok('数据目录可被 SHIJIAN_DATA_DIR 覆盖',
   }
   const raw = zlib.inflateSync(Buffer.concat(idat));
   const bpp = 4, stride = w * bpp;
-  let prev = Buffer.alloc(stride), hit = 0, corner = -1;
+  let prev = Buffer.alloc(stride), hit = 0;
+  const px = (row, x) => row[x * bpp + 3];        // 只看 alpha
   for (let y = 0; y < h; y++) {
     const ft = raw[y * (stride + 1)];
     const cur = Buffer.from(raw.subarray(y * (stride + 1) + 1, y * (stride + 1) + 1 + stride));
@@ -1597,15 +1600,17 @@ ok('数据目录可被 SHIJIAN_DATA_DIR 覆盖',
         cur[x] = (cur[x] + (pa <= pb && pa <= pc ? a : pb <= pc ? bb : c)) & 255;
       }
     }
-    for (let x = 0; x < w; x++) {
-      if (cur[x * bpp + 3] > 8) hit++;
+    for (let x = 0; x < w; x++) if (px(cur, x) > 8) hit++;
+    if (y === 0) {
+      var tl = px(cur, 0), tr = px(cur, w - 1), topMid = px(cur, w >> 1);
     }
-    if (y === 0) corner = cur[3];
+    if (y === h - 1) { var bl = px(cur, 0), br = px(cur, w - 1); }
     prev = cur;
   }
-  const cover = hit / (w * h);
-  ok('快捷方式图标：透明底只留笔触（角落全透明、覆盖 5%~40%，不是整块玻璃砖）',
-    corner === 0 && cover > 0.05 && cover < 0.40);
+  const clear = 1 - hit / (w * h);               // 全透明面积占比
+  ok('快捷方式图标：整块玻璃砖 + 圆角外透明（四角 alpha=0、四边中点不透明、透明面 2%~10%）',
+    tl === 0 && tr === 0 && bl === 0 && br === 0 &&
+    topMid === 255 && clear > 0.02 && clear < 0.10);
 
   // 安装脚本必须指向这个文件；上一轮就是脚本里写着已删的 拾笺.ico、且缺图静默跳过
   const vbsPath = path.join(__dirname, '..', '安装快捷方式.vbs');

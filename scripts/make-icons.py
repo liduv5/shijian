@@ -11,7 +11,7 @@
 三种版式（测试有 format / color type 断言，存错格式会直接红）：
 - any / favicon / brand  → RGBA（color type 6），保留圆角透明
 - maskable / apple-touch → RGB （color type 2），满版不透明
-- 快捷方式 .ico          → RGBA 纯透明，只留笔触（见 stroke_icon）
+- 快捷方式 .ico          → RGBA 整块玻璃砖，圆角外透明（见 plate_icon）
 
 maskable 用淡薄荷满版垫底再把玻璃砖铺满：
 Android 的圆形／方形遮罩会裁掉砖自己的圆角，垫底色与砖边缘同族，裁完看不出接缝。
@@ -133,41 +133,24 @@ def brand_mark(im, size=256):
     return out
 
 
-ICO_INK = (0x55, 0x73, 0x5a)   # 比 --accent(#6a8a6d) 深一档：桌面壁纸不可控，留足对比
-ICO_GAMMA = 0.72               # alpha 提亮指数：母版笔尾近乎透明，原样缩到 48px 会断尾
 ICO_SIZES = (16, 24, 32, 48, 64, 128, 256)
 
 
-def stroke_icon(im, size, ratio=1.0):
-    """纯透明底的笔触图标：去掉外层那块玻璃砖，只留一笔。
+def plate_icon(im, size):
+    """桌面快捷方式的图标：整块玻璃砖，圆角以外全透明。
 
-    为什么桌面快捷方式要这么做：砖是近白色的板，桌面上等于一块发灰的方片，
-    比笔触本身更抢眼；去掉后与侧栏品牌区一致，笔触单独立住。
+    2026-12-04 用户明确要求：「只保留这个，圆角部分以外做成透明，玻璃的质感还是要有，
+    不能只有个笔触」—— 前一版曾把砖去掉只留一笔，被否掉了。
 
-    两个与品牌蒙版不同的处理：
-      ① 上色，而不是留白给 CSS —— ICO 里没有 CSS，必须烧进颜色；
-      ② alpha 做 gamma 提亮（ICO_GAMMA），母版的笔尾本来就近乎透明，
-         直接缩到 48px 会在浅色壁纸上断尾，提一档后尾部还连着。
-    实测（贴真实壁纸 + 相邻图标对比）定了 1.0 占宽 / #55735a / gamma .72：
-    0.92 显得比邻居小一圈，0.62 又重得像块墨斑。
-
-    尺寸越小给的比例反而略收（16px 用 0.96），否则笔尖顶到边、没有呼吸。
+    母版本身就是「满版裁切 + 圆角 alpha=0」，所以这里只做等比缩放，不裁不垫：
+    圆角外那 4.4% 面积（半径约 23% 边长）始终是 alpha=0，桌面上直接透出壁纸。
+    千万不要为了「看起来更满」去放大或补方 —— 那会把圆角顶出画布，四角变成实心方块。
     """
-    mark = brand_mark(im, 256)
-    r = 0.96 if size <= 24 else ratio
-    tw = max(1, int(round(size * r)))
-    th = max(1, int(round(tw * mark.size[1] / mark.size[0])))
-    a = mark.resize((tw, th), Image.LANCZOS).getchannel("A").point(
-        lambda v: int(round(255 * (v / 255.0) ** ICO_GAMMA)))
-    out = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-    layer = Image.new("RGBA", (tw, th), ICO_INK + (0,))
-    layer.putalpha(a)
-    out.alpha_composite(layer, ((size - tw) // 2, (size - th) // 2))
-    return out
+    return im.resize((size, size), Image.LANCZOS)
 
 
 def save_ico(im, path=ICO):
-    base = stroke_icon(im, 256)
+    base = plate_icon(im, 256)
     base.save(path, format="ICO", sizes=[(n, n) for n in ICO_SIZES])
     print("%-28s %s %d KB" % (os.path.basename(path), ICO_SIZES,
                               os.path.getsize(path) // 1024))
