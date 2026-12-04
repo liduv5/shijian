@@ -329,6 +329,23 @@ async function verifyOnline() {
   else ok('线上与本地完全一致');
 }
 
+/* ---------- 用法 ---------- */
+
+if (flag('--help') || flag('-h')) {
+  console.log(`拾笺 · 一键发布
+
+  node scripts/publish.js             全流程：检查 → 测试 → 契约 → 进位 → 提交 → 推送
+  node scripts/publish.js --check     只体检，不改文件、不提交、不推送
+  node scripts/publish.js --verify    发布后线上核验（16 文件 md5 + 版本位 + 旧版残留）
+
+  --skip-tests   跳过两端测试（仅紧急时用）
+  --no-bump      不进位构建号
+  -m "说明"      自定义提交说明，默认「发布 <构建号>」
+
+  部署本身没有本地 CLI，脚本跑完会打印「待部署」，由助手调用发布工具完成。`);
+  process.exit(0);
+}
+
 /* ---------- 主流程 ---------- */
 
 (async () => {
