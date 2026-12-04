@@ -37,10 +37,12 @@
 
   <!-- ============ 侧边栏 ============ -->
   <aside class="sidebar">
-    <!-- 图标栏：新建 / 导入 / 导出 / 同步 / 主题。原来这五个按钮占着侧栏底部
+    <!-- 图标栏：笔触字标 / 新建 / 导入 / 导出 / 同步 / 主题。原来这五个按钮占着侧栏底部
          两行（91px 高），竖排成一条 52px 的窄栏后，省下的高度全给了目录树。
-         窄屏（≤980px）会变成抽屉底部的一横条，见 style.css 的媒体查询。 -->
+         窄屏（≤980px）会变成抽屉底部的一横条，笔触不跟过去，见 style.css 的媒体查询。 -->
     <div class="sb-rail">
+      <span class="logo" aria-hidden="true"></span>
+      <div class="rail-sep" aria-hidden="true"></div>
       <button class="rail-btn rail-new" id="newNoteBtn" data-tip="新建笔记" aria-label="新建笔记">
         <svg viewBox="0 0 24 24" class="ico"><path d="M12 5v14M5 12h14"/></svg>
         <span class="rail-label">新建</span>
@@ -64,7 +66,6 @@
 
     <div class="sb-main">
     <header class="brand">
-      <span class="logo" aria-hidden="true"></span>
       <span class="brand-word" aria-label="留白"></span>
       <div class="brand-text">
         <span id="statText">本地笔记库</span>

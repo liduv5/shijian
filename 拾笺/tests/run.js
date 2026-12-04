@@ -1675,17 +1675,26 @@ function pngAlpha(buf) {
 })();
 
 /* 品牌字标（2026-12-04）：WCO 自绘标题栏会把内容顶错位、窗口按钮浮层压住按钮，
-   已撤销。改回正常文档流：侧栏 brand 区放汇文明朝体的「留白」PNG 蒙版字标。
-   系统标题栏那行字 CSS 管不到，不再尝试接管。 */
+   已撤销。改回正常文档流：笔触移到左侧图标栏最上方，「留白」PNG 蒙版字标
+   留在 brand 行并占回原来笔触的位置。系统标题栏那行字 CSS 管不到，不再尝试接管。 */
 (function testBrandWord() {
   const mf = JSON.parse(read('manifest.webmanifest'));
   ok('字标：manifest 回到 standalone，不再启用 window-controls-overlay',
     mf.display === 'standalone' && !mf.display_override &&
     !/titlebar/.test(JSON.stringify(mf)));
 
-  ok('字标：index.html 的 brand 区有字标节点，没有自绘标题栏容器',
-    /<span class="logo" aria-hidden="true"><\/span>\s*<span class="brand-word"/.test(html) &&
+  ok('字标：笔触在图标栏最上方、留白占回原位置，没有自绘标题栏容器',
+    /<div class="sb-rail">\s*<span class="logo" aria-hidden="true"><\/span>/.test(html) &&
+    /<header class="brand">\s*<span class="brand-word"/.test(html) &&
+    !/<header class="brand">\s*<span class="logo"/.test(html) &&
     !/class="titlebar"/.test(html));
+
+  ok('字标：桌面竖栏显示笔触，窄屏抽屉底部不再重复显示',
+    /\.sb-rail > \.logo \{[^}]*width: 44px;[^}]*height: 34px;/.test(css) &&
+    /\.sb-rail > \.logo \{ display: none; \}/.test(css));
+
+  ok('字标：brand 行保留 44px 行高，字标落在原图标那一格而不是上移',
+    /\.brand \{[^}]*min-height: 44px;/.test(css));
 
   ok('字标：CSS 走 PNG 蒙版上色、正常文档流（无 fixed / drag / env）',
     /\.brand-word \{/.test(css) &&

@@ -293,7 +293,7 @@ body:not(.nav-sb-collapse):not(.nav-list-collapse) .nav-resume { display: none; 
   padding: 12px 10px 8px;
 }
 
-/* 图标栏：新建在最上（唯一带底色的主按钮），工具组次之，主题沉底。
+/* 图标栏：笔触字标在最上，新建次之，工具组居中，主题沉底。
    原来这五个按钮在侧栏底部占两行 91px，竖排后全部还给了目录树。 */
 .sb-rail {
   flex: none;
@@ -307,6 +307,8 @@ body:not(.nav-sb-collapse):not(.nav-list-collapse) .nav-resume { display: none; 
   /* 图标栏自己不铺底：透出侧栏那层玻璃，两块才是一整片，不会出现一道色差。 */
   background: transparent;
 }
+/* 笔触从 brand 行移到这里，占最上方一格；不是按钮，不响应点击。 */
+.sb-rail > .logo { width: 44px; height: 34px; flex: none; }
 .rail-btn {
   position: relative;
   width: 32px; height: 32px;
@@ -386,11 +388,12 @@ html[data-theme="dark"] .rail-btn[data-tip]::after {
   display: flex;
   align-items: center;
   gap: 8px;
+  /* 笔触搬走后仍留原来的 44px 行高：字标要落在它原先那一格，不能整体上移。 */
+  min-height: 44px;
   padding: 0 6px 4px;
 }
-/* 字标进来后收紧间距：笔触 + 字标 + 统计三者要挤进 320px 侧栏，
+/* 字标进来后收紧间距：字标 + 统计要挤进 320px 侧栏，
    留 11px 会把「33 篇 · 7 个类别」折成三行。 */
-.brand .logo { width: 44px; }
 .brand .brand-text { min-width: 0; }
 .brand .brand-text #statText { font-size: 12px; white-space: nowrap; }
 
@@ -2631,6 +2634,8 @@ html[data-theme="dark"] .sj-tip {
     border-top: 1px solid var(--border);
   }
   .rail-sep, .rail-grow { display: none; }
+  /* 抽屉底部那一横条只放按钮；笔触留在桌面竖栏，窄屏不重复出现。 */
+  .sb-rail > .logo { display: none; }
   .rail-btn { flex: 1; width: auto; height: 40px; }
   .rail-btn[data-tip]::after { display: none; }
   /* 底部横条是「一排同规格图标」，不是「一个主按钮 + 若干附属图标」。
