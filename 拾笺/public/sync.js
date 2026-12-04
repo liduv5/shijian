@@ -265,6 +265,19 @@
     return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   }
 
+  /* fetch 在「连不上」时只给一句 TypeError: Failed to fetch，既不说连哪、
+     也不说为什么，用户只能来问。这里把它翻成人话并带上域名，好判断是
+     网络/代理的问题还是别的问题。其他错误原样透出，不做猜测。 */
+  function netHint(e) {
+    const raw = String((e && e.message) || e || '');
+    if (/Failed to fetch|NetworkError|Load failed|fetch failed|net::ERR/i.test(raw)) {
+      const host = String(CONFIG.endpoint || '').replace(/^https?:\/\//, '').split('/')[0];
+      return '连不上云端（' + host + '）—— 请先确认浏览器能打开这个网址，'
+        + '再检查代理/防火墙；换手机热点试一次就能分清是本机网络还是站点问题';
+    }
+    return raw;
+  }
+
   /* ---------------------------------------------------------- 登录 OTP */
   async function sendCode(email, btn) {
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return syncMsg('请填写正确的邮箱');
@@ -770,8 +783,9 @@
       return true;
     } catch (e) {
       if (silent) { console.warn('[同步] 自动推送跳过：', e.message); return false; }
-      syncMsg('上传失败：' + e.message);
-      toast('上传失败：' + e.message);
+      const msgText = netHint(e);
+      syncMsg('上传失败：' + msgText);
+      toast('上传失败：' + msgText);
       scheduleClose(3500);
       return false;
     } finally {
