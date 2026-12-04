@@ -1,7 +1,7 @@
 {
   "name": "shijian-notes",
   "version": "1.1.0",
-  "description": "拾笺 · 本地笔记库：树状目录、Markdown / 富文本双模式、标签、历史版本、附件与导出",
+  "description": "留白 · 本地笔记库：树状目录、Markdown / 富文本双模式、标签、历史版本、附件与导出",
   "scripts": {
     "start": "node server.js"
   },

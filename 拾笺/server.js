@@ -1,5 +1,5 @@
 /**
- * 拾笺 · 本地笔记库
+ * 留白 · 本地笔记库
  * 零依赖 Node 服务：静态资源 + JSON 持久化 + 附件存储
  * 启动：node server.js  然后访问 http://localhost:5173
  */
@@ -110,7 +110,7 @@ function seed() {
 
 两件值得先知道的事：
 
-- 鼠标移到左上角「拾笺」两个字上，会出现**收起侧栏**的按钮；收起后左缘留一条「展开导航」，点它就回来。键盘上按 Ctrl / Cmd 加反斜杠键也能开关
+- 鼠标移到左上角「留白」两个字上，会出现**收起侧栏**的按钮；收起后左缘留一条「展开导航」，点它就回来。键盘上按 Ctrl / Cmd 加反斜杠键也能开关
 - 侧栏收起后，正文那一列会自动放宽一档，不会孤零零挤在窗口中间
 
 ## 写字用得上的
@@ -139,7 +139,7 @@ function seed() {
 
 ## 手机端
 
-点图标栏的「同步到云端」，登录之后再在手机上打开拾笺云端，就能看到同一份笔记。不点同步，桌面上的内容不会自己跑出去。
+点图标栏的「同步到云端」，登录之后再在手机上打开留白云端，就能看到同一份笔记。不点同步，桌面上的内容不会自己跑出去。
 
 ---
 
@@ -185,7 +185,7 @@ const debounce = (fn, wait = 300) => {
 
   const notes = [
     {
-      id: uid(), categoryId: cStudy.id, title: '欢迎使用拾笺',
+      id: uid(), categoryId: cStudy.id, title: '欢迎使用留白',
       content: mdToRich(welcome), format: 'rich', starred: true,
       tags: ['入门', '使用说明'],
       attachments: [], createdAt: now() - 3600_000, updatedAt: now() - 60_000,
@@ -1139,7 +1139,7 @@ function exportAll(res) {
   const day = new Date().toISOString().slice(0, 10);
   /* 回退下载（没有 showSaveFilePicker 的浏览器）也要落到一个看得懂的文件名：
      filename* 按 RFC 5987 带中文，老浏览器读 filename 的 ASCII 版 */
-  const cn = encodeURIComponent(`拾笺备份-${day}.json`);
+  const cn = encodeURIComponent(`留白备份-${day}.json`);
   res.writeHead(200, {
     'Content-Type': 'application/json; charset=utf-8',
     'Content-Disposition': `attachment; filename="shijian-backup-${day}.json"; filename*=UTF-8''${cn}`,
@@ -1428,25 +1428,25 @@ function guardAccess(req, res, pathname) {
 function loginPage(msg = '') {
   return `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>拾笺 · 输入访问码</title><style>
+<title>留白 · 输入访问码</title><style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 body{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;
 font:16px/1.6 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
 background:#f6f5f2;color:#2c2c2c}
 .card{width:100%;max-width:340px;background:#fff;border-radius:18px;padding:32px 24px;
 box-shadow:0 8px 32px rgba(0,0,0,.08);text-align:center}
-.logo{width:56px;height:56px;margin:0 auto 18px;border-radius:16px;background:#43403a;color:#fff;
+.logo{width:56px;height:56px;margin:0 auto 18px;border-radius:16px;background:#6a8a6d;color:#fff;
 font:600 28px/56px Georgia,serif}
 h1{font-size:19px;font-weight:600;margin-bottom:6px}
 p{font-size:13.5px;color:#8a8a86;margin-bottom:22px;line-height:1.55}
 input{width:100%;padding:14px 16px;font-size:24px;letter-spacing:10px;text-align:center;
 border:1.5px solid #e2e0db;border-radius:12px;outline:none;background:#fbfaf8;
 font-variant-numeric:tabular-nums;font-weight:600;color:#2c2c2c}
-input:focus{border-color:#43403a;background:#fff}
+input:focus{border-color:#6a8a6d;background:#fff}
 input::placeholder{font-size:15px;letter-spacing:1px;color:#b9b5ac;font-weight:400}
 button{width:100%;margin-top:14px;padding:14px;font-size:16px;font-weight:600;color:#fff;
-background:#43403a;border:0;border-radius:12px;cursor:pointer}
-button:active{background:#2e2c28}
+background:#6a8a6d;border:0;border-radius:12px;cursor:pointer}
+button:active{background:#557258}
 button:disabled{opacity:.55}
 .err{min-height:20px;margin-top:12px;font-size:13px;color:#c0392b}
 @media (prefers-color-scheme:dark){
@@ -1456,7 +1456,7 @@ h1{color:#e8e6e1}input{background:#1f1f1d;border-color:#3a3a37;color:#e8e6e1}
 </style></head><body>
 <form class="card" onsubmit="return false">
   <div class="logo">拾</div>
-  <h1>拾笺 · 私有笔记库</h1>
+  <h1>留白 · 私有笔记库</h1>
   <p>请输入电脑上黑窗口里显示的 6 位访问码</p>
   <input id="pin" type="tel" inputmode="numeric" maxlength="6" autocomplete="one-time-code"
     placeholder="6 位数字" autofocus>
@@ -1650,7 +1650,7 @@ function waitPortFree(port, timeoutMs = 20000) {
 }
 
 /**
- * 端口上的服务是不是另一个「拾笺」实例？
+ * 端口上的服务是不是另一个「留白」实例？
  * 用来防止双击两次启动.bat 起两个进程 —— 两个进程各持一份内存数据，
  * 保存时整份写盘，后写的那个会把前一个的改动整片覆盖掉（实测会丢笔记）。
  * 只认「200 + application/json」两个特征，不读响应体，避免大库时被 1MB+ 的 state 拖住。
@@ -1685,7 +1685,7 @@ function start(port = PORT, host = BIND_HOST, tries = 12) {
         if (e.code !== 'EADDRINUSE') return reject(e);
         probeShijian(p).then((isOurs) => {
           if (isOurs) {
-            const err = new Error('拾笺已经在运行');
+            const err = new Error('留白已经在运行');
             err.code = 'ALREADY_RUNNING';
             err.port = p;
             return reject(err);
@@ -1699,7 +1699,7 @@ function start(port = PORT, host = BIND_HOST, tries = 12) {
         server.removeListener('error', onError);
         const realPort = server.address().port;
         console.log('');
-        console.log('  拾笺已启动');
+        console.log('  留白已启动');
         console.log('  http://localhost:' + realPort);
         console.log('  数据目录：' + DATA_DIR);
         if (LAN) {
@@ -1733,7 +1733,7 @@ if (require.main === module) {
   const wantOpen = process.argv.includes('--open') || process.env.SHIJIAN_OPEN === '1';
   const isRestart = process.argv.includes('--restarted');
   /* 重启拉起的新进程：先等旧进程释放端口再监听。否则 start() 探测到端口上
-     还是旧的拾笺自己，会判成 ALREADY_RUNNING 直接退出，造成「重启后服务没了」。 */
+     还是旧的留白自己，会判成 ALREADY_RUNNING 直接退出，造成「重启后服务没了」。 */
   const boot = isRestart ? waitPortFree(PORT).then(() => start(PORT)) : start(PORT);
   boot
     .then((srv) => {
@@ -1744,7 +1744,7 @@ if (require.main === module) {
       if (e.code === 'ALREADY_RUNNING') {
         const url = `http://localhost:${e.port}`;
         console.log('');
-        console.log('  拾笺已经在运行了：' + url);
+        console.log('  留白已经在运行了：' + url);
         console.log('  为避免两个窗口同时改同一份数据造成覆盖，这次不重复启动。');
         if (wantOpen) {
           console.log('  正在为你打开已经运行的那个窗口…');

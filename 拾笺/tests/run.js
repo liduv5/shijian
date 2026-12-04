@@ -361,7 +361,7 @@ ok('常驻工具条样式在（横排、可换行、有最小高度）',
 /* ---------- 7b. 收藏星标：金色 ---------- */
 console.log('\n收藏星标用金色');
 ok('两个主题都定义了 --star-gold',
-  /--star-gold: #c8892a;/.test(css) && /--star-gold: #d8a44a;/.test(css));
+  /--star-gold: #b98a3e;/.test(css) && /--star-gold: #d8b26a;/.test(css));
 ok('收藏按钮 on 态用金色（填充 + 描边）',
   /#starBtn\.on \{ color: var\(--star-gold\); \}/.test(css)
   && /#starBtn\.on svg \{ fill: var\(--star-gold\); stroke: var\(--star-gold\); \}/.test(css));
@@ -460,7 +460,7 @@ ok('下拉宽度自己量（不依赖 field-sizing）',
   && /fitSel\(tbLhSel\)/.test(js));
 
 console.log('\n导出、标题与平台提示（2026-11-22）');
-ok('窗口标题就是「拾笺」', /<title>拾笺<\/title>/.test(html));
+ok('窗口标题就是「留白」', /<title>留白<\/title>/.test(html));
 /* 图片在 Word 里丢掉的两个原因：data: 图 fetch 不出来、<div> 里单独一张图
    走了 paragraphFrom（只吐一行「［图片］」文字）。 */
 ok('导出 Word：data: 图片自己解 base64，不走 fetch',
@@ -470,7 +470,7 @@ ok('导出 Word：<div> 里单独一张图也插进正文',
   /const imgs = Array\.from\(child\.querySelectorAll\('img'\)\);[\s\S]{0,220}imgs\.forEach\(\(img\) => out\.push\(imageParagraph\(img\)\)\)/.test(exportJs));
 ok('导出备份先问保存位置，没有 showSaveFilePicker 才回退下载',
   /function pickSaveHandle\(/.test(exportJs) && /showSaveFilePicker/.test(exportJs)
-  && /pickSaveHandle\(name, \{ types: \[\{ description: '拾笺备份'/.test(js)
+  && /pickSaveHandle\(name, \{ types: \[\{ description: '留白备份'/.test(js)
   && /if \(!handle\) \{ window\.location\.href = '\/api\/export'; return; \}/.test(js));
 ok('加密备份也走同一套「先问位置」', /NoteExport\.saveBlob\(blob, name/.test(e2eeJs));
 ok('快捷键提示按平台显示（非 Mac 写 Ctrl K）',
@@ -644,7 +644,7 @@ ok('改成现在的两栏：左边导航 + 右边正文',
 ok('带上侧栏收起 / 展开导航', /收起侧栏/.test(welcomeSrc) && /展开导航/.test(welcomeSrc));
 ok('带上标题级别下拉与行内代码 Ctrl+E',
   /H1~H5/.test(welcomeSrc) && /Ctrl\+E/.test(welcomeSrc));
-ok('带上同步到云端与手机端', /同步到云端/.test(welcomeSrc) && /拾笺云端/.test(welcomeSrc));
+ok('带上同步到云端与手机端', /同步到云端/.test(welcomeSrc) && /留白云端/.test(welcomeSrc));
 
 console.log('两端共享内核（2026-11-26）');
 /* 真源在桌面 public/，同步脚本推到云端；这里用 md5 卡住漂移。
@@ -1513,11 +1513,16 @@ ok('数据目录可被 SHIJIAN_DATA_DIR 覆盖',
     !mask.some((s) => any.includes(s)) &&
     [...any, ...mask].every((s) => fs.existsSync(path.join(pub, s.replace(/^\//, '')))));
 
-  /* 品牌区、favicon、apple-touch-icon 全部由同一张 brand-nobg 派生，
-     SVG 源文件必须在库里，否则以后没人能重新生成 512 */
-  ok('图标：brand.svg 源文件在库，brand-nobg.png 与它同尺寸可重生成',
-    fs.existsSync(path.join(pub, 'icons', 'brand.svg')) &&
-    fs.statSync(path.join(pub, 'icons', 'brand.svg')).size > 500);
+  /* 2026-12-04「留白」换标后，唯一真源从 brand.svg 改成 icon-512.png：
+     新图标是磨砂玻璃位图，SVG 复刻不出玻璃质感。母版必须在库里，
+     否则 512/192/180/64/32/16 这一整套再没人能重新生成。 */
+  ok('图标：母版 icon-512.png 在库（新标是位图，不再有 brand.svg）',
+    fs.existsSync(path.join(pub, 'icons', 'icon-512.png')) &&
+    !fs.existsSync(path.join(pub, 'icons', 'brand.svg')) &&
+    (() => {
+      const b = fs.readFileSync(path.join(pub, 'icons', 'icon-512.png'));
+      return b.toString('ascii', 1, 4) === 'PNG' && b.readUInt32BE(16) === 512 && b[25] === 6;
+    })());
 })();
 
 console.log(`\n结果：${pass} 通过，${fail} 失败`);

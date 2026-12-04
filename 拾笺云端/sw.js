@@ -1,5 +1,5 @@
 /* ============================================================
-   拾笺 · Service Worker
+   留白 · Service Worker
    目的：让手机端可以「添加到主屏幕」像 App 一样打开，并且断网也能看笔记。
    策略：
      · 页面导航  → 网络优先（2.5s 超时），失败回落缓存里的 index.html
@@ -11,7 +11,7 @@
            所有 js/css 全部 403 —— 表现为「界面在、进度条卡住、按钮点不动」。
            所以每个同源请求都由 SW 主动补上访问码，不依赖 cookie。
    ============================================================ */
-const VERSION = 'sj-2026-12-04-010';
+const VERSION = 'sj-2026-12-04-011';
 const CACHE = 'shijian-' + VERSION;
 
 const SC_KEY = 'sharecode';
@@ -185,14 +185,14 @@ function offlinePage() {
   const url = self.location.origin + '/' + scSuffix();
   return new Response(
     '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-    + '<title>拾笺</title><body style="margin:0;background:#f4f3ef;color:#22201c;'
+    + '<title>留白</title><body style="margin:0;background:#f5f7f3;color:#2f3a30;'
     + 'font:15px/1.7 -apple-system,BlinkMacSystemFont,\'PingFang SC\',sans-serif;display:flex;'
     + 'align-items:center;justify-content:center;min-height:100vh;padding:24px;box-sizing:border-box">'
     + '<div style="max-width:340px;background:#fff;border-radius:16px;padding:32px 26px;text-align:center;'
     + 'box-shadow:0 8px 32px rgba(0,0,0,.08)">'
-    + '<div style="font-size:19px;font-weight:600;margin-bottom:10px">暂时打不开拾笺</div>'
-    + '<div style="font-size:13px;color:#6c675d;margin-bottom:20px">请检查网络，或用完整访问链接重新打开。</div>'
-    + '<a href="' + url + '" style="display:block;padding:12px;border-radius:10px;background:#43403a;'
+    + '<div style="font-size:19px;font-weight:600;margin-bottom:10px">暂时打不开留白</div>'
+    + '<div style="font-size:13px;color:#5c6a5c;margin-bottom:20px">请检查网络，或用完整访问链接重新打开。</div>'
+    + '<a href="' + url + '" style="display:block;padding:12px;border-radius:10px;background:#6a8a6d;'
     + 'color:#fff;text-decoration:none;font-size:15px">用完整链接打开</a></div></body>',
     { headers: { 'Content-Type': 'text/html; charset=utf-8' }, status: 200 }
   );
@@ -212,7 +212,7 @@ async function handleDownload(req) {
     const hit = await cache.match(req.url, { ignoreSearch: true });
     if (hit) return hit;
   } catch (_) {}
-  return new Response('文件已过期，请回到拾笺重新点一次下载。', {
+  return new Response('文件已过期，请回到留白重新点一次下载。', {
     status: 404,
     headers: { 'Content-Type': 'text/plain; charset=utf-8' },
   });
@@ -326,7 +326,7 @@ if (typeof self !== 'undefined') self.addEventListener('fetch', (event) => {
 
   /* 存储对象路由（签名短链 /objects/s/… 与网关 /.cloud/storage/…）一律直连，
      不参与缓存、也绝不当页面导航处理。否则 SW 会把文件跳转当 navigate 拦截，
-     跟随其跨域 302 拿到 opaque 响应后回退成「暂时打不开拾笺」离线页——这会让
+     跟随其跨域 302 拿到 opaque 响应后回退成「暂时打不开留白」离线页——这会让
      附件在手机端（WebAPK 或已注册本 PWA SW 的系统浏览器）永远下不了。放行后
      由浏览器原生跟随 302 把文件下载 / 预览。（sign 端点是 POST，上层 method
      过滤已跳过；这里再兜底 GET 也不拦。） */

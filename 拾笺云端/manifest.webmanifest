@@ -1,8 +1,8 @@
 {
   "id": "/?sharecode=X4WPKTHLIN",
-  "name": "拾笺",
-  "short_name": "拾笺",
-  "description": "随手拾笺。本地优先的手机笔记，随时记、手动同步。",
+  "name": "留白",
+  "short_name": "留白",
+  "description": "随手留白。本地优先的手机笔记，随时记、手动同步。",
   "lang": "zh-CN",
   "dir": "ltr",
   "start_url": "/?sharecode=X4WPKTHLIN&fs=pwa",
@@ -10,8 +10,8 @@
   "display": "standalone",
   "display_override": ["standalone", "minimal-ui"],
   "orientation": "portrait",
-  "background_color": "#f4f3ef",
-  "theme_color": "#f4f3ef",
+  "background_color": "#f5f7f3",
+  "theme_color": "#f5f7f3",
   "categories": ["productivity", "utilities"],
   "prefer_related_applications": false,
   "icons": [

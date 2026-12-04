@@ -1,13 +1,13 @@
 {
   "id": "/",
-  "name": "拾笺",
-  "short_name": "拾笺",
+  "name": "留白",
+  "short_name": "留白",
   "description": "本地优先的笔记软件",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#f4f3ef",
-  "theme_color": "#f4f3ef",
+  "background_color": "#f5f7f3",
+  "theme_color": "#f5f7f3",
   "icons": [
     { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },

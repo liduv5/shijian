@@ -1,5 +1,5 @@
 /* ============================================================
-   拾笺 · 本地笔记库  —  前端逻辑
+   留白 · 本地笔记库  —  前端逻辑
    ============================================================ */
 (() => {
   'use strict';
@@ -743,7 +743,7 @@
       return `# ${n.title || '无标题笔记'}\n\n${body}\n`;
     });
     const text = parts.join('\n---\n\n');
-    const name = `拾笺批量导出-${new Date().toISOString().slice(0, 10)}.md`;
+    const name = `留白批量导出-${new Date().toISOString().slice(0, 10)}.md`;
     const blob = new Blob([text], { type: 'text/markdown;charset=utf-8' });
     /* 云端走 -67 已验证的页内下载通道；桌面用标准锚点下载。 */
     if (window.SJSaveBlobFile) { window.SJSaveBlobFile(blob, name); }
@@ -5227,7 +5227,7 @@
     const el = $('#mBarTitle');
     if (!el) return;
     const note = currentNote();
-    el.textContent = note ? (note.title || '无标题笔记') : ($('#listTitle').textContent || '拾笺');
+    el.textContent = note ? (note.title || '无标题笔记') : ($('#listTitle').textContent || '留白');
   }
 
   /* 返回菜单 / 打开列表 = 离开编辑页，脏数据在这里落盘。 */
@@ -5513,7 +5513,7 @@
     const d = new Date();
     const p = (n) => String(n).padStart(2, '0');
     const stamp = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
-    const name = `拾笺备份-${stamp}.json`;
+    const name = `留白备份-${stamp}.json`;
     const NE = window.NoteExport;
 
     if (window.SJDesktop && typeof window.SJDesktop.saveFile === 'function' && NE && NE.saveViaDesktop) {
@@ -5531,7 +5531,7 @@
     }
 
     const handle = NE && NE.pickSaveHandle
-      ? await NE.pickSaveHandle(name, { types: [{ description: '拾笺备份', accept: { 'application/json': ['.json'] } }] })
+      ? await NE.pickSaveHandle(name, { types: [{ description: '留白备份', accept: { 'application/json': ['.json'] } }] })
       : null;
     if (handle === 'canceled') return;
     toast('正在导出备份…');

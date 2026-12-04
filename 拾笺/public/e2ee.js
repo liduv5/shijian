@@ -121,7 +121,7 @@
       </div>`);
     m.classList.add('wide');
     m.querySelector('[data-act="close"]').addEventListener('click', window.closeModal);
-    var msg = function (t, ok) { var e = m.querySelector('#e2eeMsg'); e.textContent = t; e.style.color = ok ? '#43403a' : '#c0392b'; };
+    var msg = function (t, ok) { var e = m.querySelector('#e2eeMsg'); e.textContent = t; e.style.color = ok ? '#6a8a6d' : '#c0392b'; };
 
     m.querySelector('#e2eeExport').addEventListener('click', async function () {
       var p = m.querySelector('#e2eePass').value;
@@ -198,7 +198,7 @@
        崩溃，也从根上免疫转义遗漏，不再新增第 13 份重复实现。 */
     m.querySelector('#ivFileName').textContent = file.name;
     m.querySelector('[data-act="close"]').addEventListener('click', window.closeModal);
-    var msg = function (t, ok) { var e = m.querySelector('#ivMsg'); e.textContent = t; e.style.color = ok ? '#43403a' : '#c0392b'; };
+    var msg = function (t, ok) { var e = m.querySelector('#ivMsg'); e.textContent = t; e.style.color = ok ? '#6a8a6d' : '#c0392b'; };
     m.querySelector('#ivGo').addEventListener('click', async function () {
       var p = m.querySelector('#ivPass').value;
       if (!p) return msg('请输入口令');

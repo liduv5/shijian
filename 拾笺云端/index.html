@@ -19,7 +19,7 @@
      内联兜底注册必须和 pwa.js / 速记页用**完全相同**的脚本 URL：两个不同
      v= 会互相顶替安装，每次启动都触发 controllerchange → 整页自动刷新，
      刚点开的列表抽屉被刷掉，看起来就是「闪一下又回到笔记」。 */
-  var SWV = '2026-12-04-010';
+  var SWV = '2026-12-04-011';
   window.__SJ_SWV__ = SWV;
   try {
     var saved = localStorage.getItem(SC_LS) || '';
@@ -137,17 +137,17 @@
     box.style.cssText = 'position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:99998;'
       + 'display:flex;align-items:center;gap:10px;max-width:calc(100vw - 24px);flex-wrap:nowrap;'
       /* 兜底 UI 不能依赖 style.css（要覆盖的场景之一就是 CSS 挂了），但也不该
-         写死旧墨绿：界面在宽屏是石墨灰 #43403a、窄屏是华为蓝 #0a59f7，墨绿只在
+         写死旧墨绿：界面在宽屏是石墨灰 #6a8a6d、窄屏是华为蓝 #6a8a6d，墨绿只在
          两者之间的灰色地带出现，于是这个按钮看着像上一代遗留。这里统一用中性
          石墨灰 —— 深色底 + 白字，浅色/深色主题下都清晰，也不会跟任何主题打架。 */
-      + 'padding:9px 10px 9px 14px;border-radius:14px;background:#43403a;color:#fff;'
+      + 'padding:9px 10px 9px 14px;border-radius:14px;background:#6a8a6d;color:#fff;'
       + 'box-shadow:0 6px 24px rgba(0,0,0,.22);'
       + 'font:13px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif';
     /* 三块都锁成不换行、不收缩：点「点此更新」后按钮文字变成「正在更新…」，
        flex 默认允许收缩，窄屏上会被挤成两行、撑破墨灰背景。按钮再给一个固定
        最小宽度，两种文案切换时外框不会忽宽忽窄。 */
     box.innerHTML = '<span style="white-space:nowrap;flex:none">发现新版本</span>'
-      + '<button id="sjUpdateGo" style="border:0;border-radius:9px;background:#fff;color:#43403a;'
+      + '<button id="sjUpdateGo" style="border:0;border-radius:9px;background:#fff;color:#6a8a6d;'
       + 'padding:6px 12px;font-size:13px;font-weight:600;cursor:pointer;'
       + 'white-space:nowrap;flex:none;min-width:100px;box-sizing:border-box">点此更新</button>'
       + '<button id="sjUpdateNo" aria-label="稍后再说" style="border:0;background:transparent;color:#fff;'
@@ -276,16 +276,16 @@
     if (document.getElementById('sjBootFail')) return;
     var d = document.createElement('div');
     d.id = 'sjBootFail';
-    d.style.cssText = 'position:fixed;inset:0;z-index:99999;background:var(--bg, #f4f3ef);color:#22201c;'
+    d.style.cssText = 'position:fixed;inset:0;z-index:99999;background:var(--bg, #f5f7f3);color:#2f3a30;'
       + 'font:15px/1.7 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;'
       + 'display:flex;align-items:center;justify-content:center;padding:24px';
     d.innerHTML = '<div style="max-width:340px;background:#fff;border-radius:16px;padding:32px 26px;'
       + 'text-align:center;box-shadow:0 8px 32px rgba(0,0,0,.08)">'
-      + '<div style="font-size:19px;font-weight:600;margin-bottom:10px">拾笺没能加载完</div>'
-      + '<div style="font-size:13px;color:#6c675d;margin-bottom:20px">可能是网络不稳，或访问链接不完整。'
+      + '<div style="font-size:19px;font-weight:600;margin-bottom:10px">留白没能加载完</div>'
+      + '<div style="font-size:13px;color:#5c6a5c;margin-bottom:20px">可能是网络不稳，或访问链接不完整。'
       + '点下面的按钮用完整链接重新打开。</div>'
       + '<button id="sjBootRetry" style="width:100%;padding:12px;border:1px solid #cfe0fb;border-radius:10px;'
-      + 'background:#e3eeff;color:#0b57d0;font-size:15px;font-weight:600">重新打开拾笺</button></div>';
+      + 'background:var(--accent-soft,#e9f0ea);color:var(--accent,#6a8a6d);font-size:15px;font-weight:600">重新打开留白</button></div>';
     document.body.appendChild(d);
     var btn = document.getElementById('sjBootRetry');
     if (btn) btn.onclick = function () {
@@ -329,13 +329,13 @@
 })();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
-<meta name="theme-color" content="#f4f3ef">
+<meta name="theme-color" content="#f5f7f3">
 <meta name="color-scheme" content="light dark">
-<title>拾笺</title>
+<title>留白</title>
 <link rel="stylesheet" href="/style.css?sharecode=X4WPKTHLIN">
 <link rel="stylesheet" href="/sjplus.css?sharecode=X4WPKTHLIN">
 <link rel="stylesheet" href="/vendor/github-dark.min.css?sharecode=X4WPKTHLIN">
-<!-- 图标：品牌区已统一成「淡蓝便签 + 淡粉笔」（icons/brand-nobg.png），
+<!-- 图标：品牌区已统一成「薄荷玻璃一笔」（icons/brand-nobg.png），
      favicon 也从同一张图派生，不再用朱砂底楷体「拾」的 data-URI ——
      那是全站最后一处楷体字样，2026-12-04 移除。
      16/32 走 PNG，ico 兜老浏览器。都必须带 sharecode。 -->
@@ -353,8 +353,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="拾笺">
-<meta name="application-name" content="拾笺">
+<meta name="apple-mobile-web-app-title" content="留白">
+<meta name="application-name" content="留白">
 <meta name="format-detection" content="telephone=no">
 </head>
 <body>
@@ -371,9 +371,9 @@
   </button>
   <!-- 顶栏中间放「当前位置」：打开笔记时是笔记标题，否则是列表名（全部笔记 / 分类名）。
        与桌面端 index.html 的 .m-bar-title 逐字同款（同一段 CSS、同一个 syncBarTitle）。
-       曾一度改成朱砂方块 + 拾笺 + 朱点的固定品牌，手机上看着更"完整"，
+       曾一度改成朱砂方块 + 留白 + 朱点的固定品牌，手机上看着更"完整"，
        但品牌每屏都在、位置信息只此一处；而且方块 + 20px 字挤掉两三个字的标题空间。 -->
-  <div class="m-bar-title" id="mBarTitle">拾笺</div>
+  <div class="m-bar-title" id="mBarTitle">留白</div>
   <button class="icon-btn" id="mSyncBtn" aria-label="同步到云端" data-tip="同步到云端">
     <svg viewBox="0 0 24 24" class="ico"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>
   </button>
@@ -937,7 +937,7 @@
 <input type="file" id="fileInput" multiple hidden>
 
 <div id="pwdTip" class="pwd-tip hidden">
-  <span>🔐 这个访问链接就是拾笺的「口令」：谁拿到完整链接，谁就能查看和修改你的笔记。请勿把链接发到公开场合。</span>
+  <span>🔐 这个访问链接就是留白的「口令」：谁拿到完整链接，谁就能查看和修改你的笔记。请勿把链接发到公开场合。</span>
   <button id="pwdTipClose" aria-label="知道了">知道了</button>
 </div>
 <script>

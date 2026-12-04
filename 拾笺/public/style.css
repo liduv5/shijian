@@ -22,9 +22,11 @@
   --font-mono: "JetBrains Mono", "SF Mono", "Cascadia Code", Consolas,
     "Liberation Mono", Menlo, monospace;
 
-  --r-sm: 7px;
-  --r-md: 10px;
-  --r-lg: 14px;
+  /* 圆角按「留白」规范统一到 8/12/16：控件 12、面板 16、
+     比改前的 7/10/14 更柔，贴近图标那块圆润玻璃。 */
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 16px;
   /* 320 = 原来 268 的内容区 + 52 的图标栏，内容区宽度与加栏前一致 */
   --sidebar-w: 320px;
   --list-w: 312px;
@@ -40,79 +42,95 @@
 }
 
 html[data-theme="light"] {
-  --bg: #f4f3ef;
-  --surface: #fffefc;
-  --surface-2: #eceae4;
-  --surface-3: #e3e0d8;
-  --border: #e2dfd6;
-  --border-strong: #d3cfc4;
-  --text: #22201c;
-  --text-2: #6c675d;
-  --text-3: #9c968a;
-  /* 分类层级色卡：中性灰阶（不换色相，色弱与深色模式都成立）。只两档：
-     一级略深，二级及更深统一——层级主要靠缩进，颜色只做轻提示 */
-  --lv-0: #3a352d;   /* 10.9:1 一级 */
-  --lv-1: #4d483f;   /*  8.2:1 二级及更深 */
-  --accent: #43403a;
-  --accent-hover: #2e2c28;
-  --accent-soft: rgba(67, 64, 58, .09);
-  --accent-line: rgba(67, 64, 58, .26);
-  --star: #6d6860;
-  /* 收藏星标：整站只有这一处暖色，收藏状态一眼可辨。--star 留给
-     保存状态的小圆点，两者不再共用一个变量。 */
-  --star-gold: #c8892a;
-  --danger: #5f5a53;
-  --shadow-sm: 0 1px 2px rgba(34, 32, 28, .05);
-  --shadow-md: 0 8px 28px -10px rgba(34, 32, 28, .18);
-  --shadow-lg: 0 24px 60px -18px rgba(34, 32, 28, .28);
-  --code-bg: #23282b;
-  --sel: rgba(67, 64, 58, .13);
+  /* 2026-12-04「留白」改版：色卡不再从界面手感倒推，而是从这枚薄荷玻璃图标里
+     直接取色（玻璃顶 #f5f7f3 / 中段 #e3e8e0 / 笔触 #738d73 → 强调色略提饱和到 #6a8a6d）。
+     一条基调：冷调近白 + 清透薄荷 + 一抹鼠尾草绿，安静、通透、留白足。
+     四档明度（页面渐变 / 玻璃 chrome / 列表 --surface-2 / 编辑纯白）见文件下方骨架段，
+     这套色卡几乎全是近白，不靠明度分层会糊成一片。 */
+  --bg: #f5f7f3;
+  --surface: #ffffff;
+  --surface-2: #eef2ec;
+  --surface-3: #e3e8e0;
+  --border: #dbe3d8;
+  --border-strong: #c7d3c6;
+  --text: #2f3a30;
+  --text-2: #5c6a5c;
+  --text-3: #93a093;
+  /* 分类层级色卡：跟着主色走，深鼠尾草两档；层级仍靠缩进，颜色只做轻提示 */
+  --lv-0: #2a352c;
+  --lv-1: #3d4a3e;
+  --accent: #6a8a6d;
+  --accent-hover: #557258;
+  --accent-soft: rgba(106, 138, 109, .12);
+  --accent-line: rgba(106, 138, 109, .34);
+  /* 收藏星标：全站唯一的暖色点缀（琥珀），克制使用。
+     --star 留给保存状态的小圆点，不与收藏星共用。 */
+  --star: #b98a3e;
+  --star-gold: #b98a3e;
+  --danger: #b5654f;
+  --shadow-sm: 0 1px 2px rgba(47, 58, 48, .05);
+  --shadow-md: 0 8px 28px -12px rgba(47, 58, 48, .18);
+  --shadow-lg: 0 24px 60px -20px rgba(47, 58, 48, .28);
+  --code-bg: #223028;
+  --sel: rgba(106, 138, 109, .16);
+  /* 玻璃拟态：半透明白叠在页面渐变上，只有顶栏/侧栏/弹层/菜单/同步面板用它，
+     正文与编辑面绝不上模糊（会糊字）。--glass-line 是面板上缘那道 1px 亮边。 */
+  --glass: rgba(255, 255, 255, .5);
+  --glass-line: rgba(255, 255, 255, .8);
+  /* 页面底那条极淡竖向渐变，呼应玻璃顶到底的过渡（见 body 的 background-image） */
+  --bg-gradient: linear-gradient(160deg, #e8eee8, #dde6de);
   /* 分类淡色：--ctN 对应 cat-core 调色板索引 0-7，卡片背景共用。
-     浅色主题 = 主色 12% 混白；深色主题 = 主色 18% 混深底，避免夜间刺眼。 */
-  --ct0: #fceaeb;
-  --ct1: #fef1e8;
-  --ct2: #fdf8e6;
-  --ct3: #ebf6eb;
-  --ct4: #e8f8f9;
-  --ct5: #e9f2fc;
-  --ct6: #f3edfa;
-  --ct7: #ebecf8;
+     2026-12-04 起收敛到与薄荷同族的低饱和冷调，不再用原偏粉彩那套。 */
+  --ct0: #e9f0ea;
+  --ct1: #e6eef2;
+  --ct2: #f0eee6;
+  --ct3: #eaf1ea;
+  --ct4: #e6f0ef;
+  --ct5: #eaeef4;
+  --ct6: #eceaf1;
+  --ct7: #f1ece8;
 }
 
 html[data-theme="dark"] {
-  --bg: #141618;
-  --surface: #1b1e20;
-  --surface-2: #23272a;
-  --surface-3: #2c3134;
-  --border: #2c3134;
-  --border-strong: #3a4044;
-  /* 分类淡色（深色主题）：主色 18% 混深底，不刺眼。 */
-  --ct0: #40282a;
-  --ct1: #423225;
-  --ct2: #423c23;
-  --ct3: #273a2b;
-  --ct4: #213b3e;
-  --ct5: #233343;
-  --ct6: #322c41;
-  --ct7: #272a3e;
-  --text: #e9e6e0;
-  --text-2: #a3a7a3;
-  --text-3: #767c78;
+  --bg: #171b18;
+  --surface: #1e231f;
+  --surface-2: #262c27;
+  --surface-3: #2f362f;
+  --border: #333b33;
+  --border-strong: #454f45;
+  /* 分类淡色（深色主题）：同色相压到 11.8% 亮度混深底，不刺眼也不失辨识。
+     ct0/ct3 的浅色版几乎是同一个绿，深色下再拉开一点色相，否则八档里有俩一模一样。
+     饱和压到 13%、亮度 11.8%：第一版按 16% 混出来，暖档（沙色/藕色）在深底上
+     成了两块土黄大色块，夜里比正文还抢眼。 */
+  --ct0: #1a221b;
+  --ct1: #1a1f22;
+  --ct2: #22201a;
+  --ct3: #1a221a;
+  --ct4: #1a2221;
+  --ct5: #1a1d22;
+  --ct6: #1c1a22;
+  --ct7: #221e1a;
+  --text: #e6ece6;
+  --text-2: #a7b3a7;
+  --text-3: #74806f;
   /* 深色主题同理：一级略亮，二级及更深统一 */
-  --lv-0: #d8d3ca;   /* 12.2:1 */
-  --lv-1: #beb9af;   /*  9.3:1 */
-  --accent: #d5d0c7;
-  --accent-hover: #ece8e1;
-  --accent-soft: rgba(213, 208, 199, .13);
-  --accent-line: rgba(213, 208, 199, .32);
-  --star: #b0aba2;
-  --star-gold: #d8a44a;
-  --danger: #b8b3aa;
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, .25);
-  --shadow-md: 0 8px 28px -10px rgba(0, 0, 0, .55);
-  --shadow-lg: 0 24px 60px -18px rgba(0, 0, 0, .7);
-  --code-bg: #111415;
-  --sel: rgba(213, 208, 199, .18);
+  --lv-0: #dfe7df;
+  --lv-1: #c3cec4;
+  --accent: #90b092;
+  --accent-hover: #a6c6a8;
+  --accent-soft: rgba(144, 176, 146, .16);
+  --accent-line: rgba(144, 176, 146, .4);
+  --star: #d8b26a;
+  --star-gold: #d8b26a;
+  --danger: #cf7a63;
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, .3);
+  --shadow-md: 0 8px 28px -12px rgba(0, 0, 0, .55);
+  --shadow-lg: 0 24px 60px -20px rgba(0, 0, 0, .7);
+  --code-bg: #12160f;
+  --sel: rgba(144, 176, 146, .22);
+  --glass: rgba(44, 53, 45, .68);
+  --glass-line: rgba(255, 255, 255, .08);
+  --bg-gradient: linear-gradient(160deg, #1b211c, #141814);
 }
 
 /* 电脑端中性简约风：深色下 accent 变浅，实心按钮换深色字才看得清 */
@@ -130,7 +148,10 @@ html, body {
 
 body {
   font-family: var(--font-ui);
+  /* 四档明度（1/4）：页面底。比纯白更冷更深一档，玻璃 chrome 才浮得起来。
+     先 background 兜底色，再叠 --bg-gradient；渐变写成变量，深色主题换自己那条。 */
   background: var(--bg);
+  background-image: var(--bg-gradient);
   color: var(--text);
   font-size: 14px;
   -webkit-font-smoothing: antialiased;
@@ -253,7 +274,12 @@ body:not(.nav-sb-collapse):not(.nav-list-collapse) .nav-resume { display: none; 
 .sidebar {
   display: flex;
   flex-direction: row;
-  background: var(--bg);
+  /* 四档明度（2/4）：玻璃 chrome。半透明白 + backdrop blur，压在页面渐变上，
+     才有「磨砂玻璃」的通透感。侧栏里滚动的是分类树，模糊半径压到 12px，
+     低端安卓也不至于掉帧。 */
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(12px) saturate(1.15);
+  backdrop-filter: blur(12px) saturate(1.15);
   border-right: 1px solid var(--border);
   min-height: 0;
   padding: 0;
@@ -278,7 +304,8 @@ body:not(.nav-sb-collapse):not(.nav-list-collapse) .nav-resume { display: none; 
   gap: 6px;
   padding: 12px 0 10px;
   border-right: 1px solid var(--border);
-  background: var(--bg);
+  /* 图标栏自己不铺底：透出侧栏那层玻璃，两块才是一整片，不会出现一道色差。 */
+  background: transparent;
 }
 .rail-btn {
   position: relative;
@@ -362,11 +389,16 @@ html[data-theme="dark"] .rail-btn[data-tip]::after {
   padding: 0 6px 4px;
 }
 
-/* 左上角品牌：淡蓝便签＋淡粉笔图标（去背景），放大显示 */
+/* 左上角品牌：留白「薄荷玻璃一笔」图标（满版裁切，圆角外透明）。
+   浅色侧栏上砖边几乎融进底色，所以下面用 drop-shadow 沿 alpha 形状描一道淡影。 */
 .logo {
   width: 44px; height: 44px;
   object-fit: contain;
   flex: none;
+  /* 新图标是满版裁切的玻璃砖（实测只有 4.4% 圆角透明），浅色侧栏上砖边几乎融进底色。
+     drop-shadow 沿 alpha 形状描影（不用 box-shadow，box-shadow 是方形，会绕着圆角砖画方框），
+     一道极淡投影就把它从底上「拎」起来。 */
+  filter: drop-shadow(0 1px 2px rgba(47, 58, 48, .16));
   user-select: none;
 }
 
@@ -750,20 +782,18 @@ mark { background: rgba(255, 193, 7, .42); color: inherit; border-radius: 2px; p
 .btn.primary:hover { background: var(--accent-hover); }
 .btn.primary:active { transform: translateY(1px); }
 
-/* 首页「+ 新建笔记」专属淡蓝：作为界面里唯一的亮色点缀，其他 .btn.primary 保持中性 */
+/* 首页「+ 新建笔记」曾是华为蓝时期特意留下的淡蓝按钮（#dbeafe），
+   在一整片鼠尾草绿里它是唯一一块蓝，像没换干净。2026-12-04 起跟随强调色，
+   与其余 .btn.primary 同源 —— 界面上只留「一抹绿」。 */
 #homeNewNote {
-  background: #dbeafe;
-  color: #1e5aa8;
-  box-shadow: 0 4px 14px -6px rgba(37, 99, 235, .35);
+  background: var(--accent);
+  color: #fff;
+  box-shadow: 0 4px 14px -6px var(--accent);
 }
-#homeNewNote:hover { background: #c7ddf9; }
+#homeNewNote:hover { background: var(--accent-hover); }
 #homeNewNote:active { transform: translateY(1px); }
 html[data-theme="dark"] #homeNewNote,
-html[data-theme="dark"] #homeNewNote:hover {
-  background: #bcd6f5;
-  color: #163a68;
-  box-shadow: 0 4px 14px -6px rgba(120, 170, 235, .35);
-}
+html[data-theme="dark"] #homeNewNote:hover { color: #16201a; }
 .btn.block { flex: 1; }
 .btn.ghost { color: var(--text-2); }
 .btn.ghost:hover { background: var(--surface-2); color: var(--text); }
@@ -910,7 +940,8 @@ html[data-theme="dark"] #homeNewNote:hover {
 .list-pane {
   display: flex;
   flex-direction: column;
-  background: var(--surface);
+  /* 四档明度（3/4）：列表列。比编辑面暗一档，白卡片带阴影浮起来才有层次。 */
+  background: var(--surface-2);
   border-right: 1px solid var(--border);
   min-height: 0;
 }
@@ -1911,7 +1942,10 @@ html[data-theme="dark"] .sj-tip {
   position: fixed;
   z-index: 200;
   min-width: 186px;
-  background: var(--surface);
+  /* 右键菜单也走玻璃：它飘在正文之上，模糊半径给大一点，底色更接近纸白 */
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(18px) saturate(1.2);
+  backdrop-filter: blur(18px) saturate(1.2);
   border: 1px solid var(--border);
   border-radius: var(--r-md);
   box-shadow: var(--shadow-lg);
@@ -2008,7 +2042,9 @@ html[data-theme="dark"] .sj-tip {
 
 .modal {
   width: min(420px, calc(100vw - 40px));
-  background: var(--surface);
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(20px) saturate(1.2);
+  backdrop-filter: blur(20px) saturate(1.2);
   border-radius: var(--r-lg);
   box-shadow: var(--shadow-lg);
   padding: 22px 22px 18px;
@@ -2464,7 +2500,7 @@ html[data-theme="dark"] .sj-tip {
   }
   .print-area .markdown-body blockquote {
     background: #f8f8f5 !important;
-    border-left: 2pt solid #43403a;
+    border-left: 2pt solid #6a8a6d;
     color: #333;
   }
   .print-area .markdown-body a { color: #111; text-decoration: none; }
@@ -2649,7 +2685,9 @@ html[data-theme="dark"] .sj-tip {
 .sync-panel {
   position: fixed; right: 18px; bottom: 18px; z-index: 880;
   width: 320px; max-width: calc(100vw - 36px);
-  background: var(--surface); border: 1px solid var(--border);
+  background: var(--glass); border: 1px solid var(--border);
+  -webkit-backdrop-filter: blur(20px) saturate(1.2);
+  backdrop-filter: blur(20px) saturate(1.2);
   border-radius: 16px; padding: 16px 16px 18px;
   box-shadow: 0 18px 50px -24px rgba(30, 26, 20, .4);
 }
@@ -2680,7 +2718,7 @@ html[data-theme="dark"] .sj-tip {
   margin-bottom: 0;
 }
 .sync-panel .auth-row .auth-input { flex: 1 1 auto; min-width: 0; }
-.sync-panel .auth-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(67, 64, 58, .12); }
+.sync-panel .auth-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(106, 138, 109, .12); }
 .sync-panel .auth-msg { min-height: 16px; margin: 8px 0 4px; font-size: 12.5px; line-height: 1.5; }
 .sync-panel .auth-msg.err { color: #b0492f; }
 .sync-panel .auth-msg.ok { color: var(--accent); }
@@ -2689,7 +2727,7 @@ html[data-theme="dark"] .sj-tip {
   background: var(--accent); color: #fff; font-size: 14px; cursor: pointer;
   margin-top: 8px; transition: background .16s ease;
 }
-.sync-panel .auth-btn:hover { background: var(--accent-hover, #2e2c28); }
+.sync-panel .auth-btn:hover { background: var(--accent-hover, #557258); }
 .sync-panel .auth-btn:disabled { opacity: .6; cursor: default; }
 .sync-panel .auth-btn.ghost { background: transparent; color: var(--accent); border: 1px solid var(--border-strong); }
 .sync-panel .auth-btn.ghost:hover { background: var(--surface-2, #f0efe9); }
@@ -2723,7 +2761,7 @@ img.sj-img-picked {
   border-radius: 999px;
   box-shadow: var(--shadow-lg, 0 24px 60px -18px rgba(34, 32, 28, .28));
   font-size: 12px;
-  color: var(--text-2, #6c675d);
+  color: var(--text-2, #5c6a5c);
   max-width: calc(100vw - 24px);
   flex-wrap: wrap;
   justify-content: center;
@@ -2733,7 +2771,7 @@ img.sj-img-picked {
 .img-sizer button {
   border: 1px solid var(--border, #e2dfd6);
   background: var(--surface, #fffefc);
-  color: var(--text, #22201c);
+  color: var(--text, #2f3a30);
   border-radius: 999px;
   padding: 4px 10px;
   font: inherit;
@@ -2742,14 +2780,14 @@ img.sj-img-picked {
   transition: background .15s var(--ease), border-color .15s var(--ease);
 }
 .img-sizer button:hover {
-  background: var(--accent-soft, rgba(67, 64, 58, .09));
-  border-color: var(--accent-line, rgba(67, 64, 58, .26));
+  background: var(--accent-soft, rgba(106, 138, 109, .09));
+  border-color: var(--accent-line, rgba(106, 138, 109, .26));
 }
-.img-sizer button.is-ghost { color: var(--text-3, #9c968a); }
+.img-sizer button.is-ghost { color: var(--text-3, #93a093); }
 .img-sizer button.is-close { padding: 4px 9px; font-size: 14px; line-height: 1; }
 .img-sizer input[type="range"] {
   width: 108px;
-  accent-color: var(--accent, #43403a);
+  accent-color: var(--accent, #6a8a6d);
   margin: 0 2px;
 }
 .img-sizer-pct {
@@ -2784,7 +2822,7 @@ body.crop-open { overflow: hidden; }
   border-radius: 16px;
   box-shadow: var(--shadow-lg, 0 24px 60px -18px rgba(34, 32, 28, .28));
   font-size: 13px;
-  color: var(--text, #22201c);
+  color: var(--text, #2f3a30);
 }
 .crop-head {
   display: flex; align-items: center; justify-content: space-between;
@@ -2795,9 +2833,9 @@ body.crop-open { overflow: hidden; }
 .crop-head .crop-x {
   border: 0; background: transparent; cursor: pointer;
   font-size: 20px; line-height: 1; padding: 0 4px;
-  color: var(--text-3, #9c968a);
+  color: var(--text-3, #93a093);
 }
-.crop-head .crop-x:hover { color: var(--text, #22201c); }
+.crop-head .crop-x:hover { color: var(--text, #2f3a30); }
 .crop-stage {
   display: table;
   position: relative;
@@ -2836,7 +2874,7 @@ body.crop-open { overflow: hidden; }
   width: 12px; height: 12px;
   box-sizing: border-box;
   background: #fff;
-  border: 1px solid var(--accent, #43403a);
+  border: 1px solid var(--accent, #6a8a6d);
   border-radius: 2px;
   box-shadow: 0 1px 3px rgba(0, 0, 0, .3);
 }
@@ -2857,7 +2895,7 @@ body.crop-open { overflow: hidden; }
 .crop-bar button {
   border: 1px solid var(--border, #e2dfd6);
   background: var(--surface, #fffefc);
-  color: var(--text, #22201c);
+  color: var(--text, #2f3a30);
   border-radius: 999px;
   padding: 4px 11px;
   font: inherit; font-size: 12px;
@@ -2869,13 +2907,13 @@ body.crop-open { overflow: hidden; }
   border-color: var(--accent-line, rgba(47, 111, 94, .28));
 }
 .crop-bar button.on {
-  background: var(--accent, #43403a);
-  border-color: var(--accent, #43403a);
+  background: var(--accent, #6a8a6d);
+  border-color: var(--accent, #6a8a6d);
   color: #fff;
 }
 .crop-size {
   margin-left: auto;
-  color: var(--text-3, #9c968a);
+  color: var(--text-3, #93a093);
   font-variant-numeric: tabular-nums;
   font-size: 12px;
 }
@@ -2886,7 +2924,7 @@ body.crop-open { overflow: hidden; }
 .crop-foot button {
   border: 1px solid var(--border, #e2dfd6);
   background: var(--surface, #fffefc);
-  color: var(--text, #22201c);
+  color: var(--text, #2f3a30);
   border-radius: 8px;
   padding: 6px 16px;
   font: inherit; font-size: 13px;
@@ -2894,8 +2932,8 @@ body.crop-open { overflow: hidden; }
 }
 .crop-foot button:hover { background: var(--accent-soft, rgba(47, 111, 94, .10)); }
 .crop-foot button.primary {
-  background: var(--accent, #43403a);
-  border-color: var(--accent, #43403a);
+  background: var(--accent, #6a8a6d);
+  border-color: var(--accent, #6a8a6d);
   color: #fff;
 }
 .crop-foot button.primary:hover { filter: brightness(1.06); }
