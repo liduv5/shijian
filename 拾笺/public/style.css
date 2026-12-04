@@ -135,9 +135,9 @@ html[data-theme="dark"] {
 
 /* 电脑端中性简约风：深色下 accent 变浅，实心按钮换深色字才看得清 */
 html[data-theme="dark"] .btn.primary,
-html[data-theme="dark"] .btn.primary:hover { color: #1c1a17; }
+html[data-theme="dark"] .btn.primary:hover { color: #16201a; }
 html[data-theme="dark"] .btn.danger,
-html[data-theme="dark"] .btn.danger:hover { color: #1c1a17; }
+html[data-theme="dark"] .btn.danger:hover { color: #16201a; }
 
 * { box-sizing: border-box; }
 
@@ -359,7 +359,7 @@ html[data-theme="dark"] .rail-btn:hover { background: rgba(255, 255, 255, .09); 
 /* 深色底上用浅色半透明，反着来是为了对比度；一样无边框 */
 html[data-theme="dark"] .rail-btn[data-tip]::after {
   background: rgba(243, 240, 235, .88);
-  color: #1c1a17;
+  color: #16201a;
   box-shadow: 0 6px 18px -10px rgba(0, 0, 0, .8);
 }
 /* 新建：中性简约风——透明底线性图标，与其余 rail-btn 一致 */
@@ -1859,7 +1859,7 @@ body.sj-note-read .attach-panel.is-collapsed {
 .sj-tip.on { opacity: 1; transform: translateY(0); }
 html[data-theme="dark"] .sj-tip {
   background: rgba(243, 240, 235, .88);
-  color: #1c1a17;
+  color: #16201a;
   box-shadow: 0 6px 18px -10px rgba(0, 0, 0, .8);
 }
 

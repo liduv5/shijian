@@ -285,7 +285,7 @@ html[data-theme="dark"] .rail-btn:hover { background: rgba(255, 255, 255, .09); 
 /* 深色底上用浅色半透明，反着来是为了对比度；一样无边框 */
 html[data-theme="dark"] .rail-btn[data-tip]::after {
   background: rgba(243, 240, 235, .88);
-  color: #1c1a17;
+  color: #16201a;
   box-shadow: 0 6px 18px -10px rgba(0, 0, 0, .8);
 }
 /* 新建：整条栏里唯一的实心色块，位置固定在最上，不跟工具混在一起 */
@@ -1358,7 +1358,7 @@ html[data-theme="dark"] .tb-select {
 .sj-tip.on { opacity: 1; transform: translateY(0); }
 html[data-theme="dark"] .sj-tip {
   background: rgba(243, 240, 235, .88);
-  color: #1c1a17;
+  color: #16201a;
   box-shadow: 0 6px 18px -10px rgba(0, 0, 0, .8);
 }
 
@@ -4479,9 +4479,9 @@ html[data-theme="dark"] .pwd-tip button { color: #16201a; }
   /* 深色下 accent 变浅，实心按钮要换深色字才看得清 */
   html[data-theme="dark"] .btn.primary,
   html[data-theme="dark"] .btn.primary:hover,
-  html[data-theme="dark"] .sj-browser-dl { color: #1c1a17; }
+  html[data-theme="dark"] .sj-browser-dl { color: #16201a; }
   html[data-theme="dark"] .btn.danger,
-  html[data-theme="dark"] .btn.danger:hover { color: #1c1a17; }
+  html[data-theme="dark"] .btn.danger:hover { color: #16201a; }
 
   /* 品牌区：≥981 现在也用同一枚图标（原先这里把朱砂印章藏掉、只留行楷文字）
      —— 2026-12-04 两端统一成蓝粉图标，这条覆盖整体删除，交给基础规则。 */
