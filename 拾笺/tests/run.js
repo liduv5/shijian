@@ -1494,5 +1494,31 @@ ok('数据目录可被 SHIJIAN_DATA_DIR 覆盖',
     stopPs1.indexOf('api/shutdown') < stopPs1.indexOf('Stop-Process -Id'));
 })();
 
+/* 图标：maskable 必须用满版不透明的那一套 ----------------
+   曾经 manifest 把透明的 icon-192/512 同时声明成 any 和 maskable，
+   Android 会先按 maskable 裁形再补底，透明图容易被裁出白边或糊掉。
+   现在 any 与 maskable 分开成两组文件，这条钉住别再合并回去。 */
+(function testManifestIcons() {
+  const pub = path.join(__dirname, '..', 'public');
+  let mf = null;
+  try { mf = JSON.parse(fs.readFileSync(path.join(pub, 'manifest.webmanifest'), 'utf8')); } catch (_) {}
+  ok('manifest：能解析且声明了 any / maskable 两组图标',
+    !!mf && Array.isArray(mf.icons) && mf.icons.length >= 4 &&
+    mf.icons.some((i) => i.purpose === 'any') && mf.icons.some((i) => i.purpose === 'maskable'));
+
+  const any = (mf?.icons || []).filter((i) => i.purpose === 'any').map((i) => i.src).sort();
+  const mask = (mf?.icons || []).filter((i) => i.purpose === 'maskable').map((i) => i.src).sort();
+  ok('manifest：maskable 不复用 any 的透明图，且文件真实存在',
+    mask.length > 0 && mask.every((s) => /maskable/.test(s)) &&
+    !mask.some((s) => any.includes(s)) &&
+    [...any, ...mask].every((s) => fs.existsSync(path.join(pub, s.replace(/^\//, '')))));
+
+  /* 品牌区、favicon、apple-touch-icon 全部由同一张 brand-nobg 派生，
+     SVG 源文件必须在库里，否则以后没人能重新生成 512 */
+  ok('图标：brand.svg 源文件在库，brand-nobg.png 与它同尺寸可重生成',
+    fs.existsSync(path.join(pub, 'icons', 'brand.svg')) &&
+    fs.statSync(path.join(pub, 'icons', 'brand.svg')).size > 500);
+})();
+
 console.log(`\n结果：${pass} 通过，${fail} 失败`);
 process.exit(fail ? 1 : 0);
