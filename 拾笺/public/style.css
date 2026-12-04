@@ -1,37 +1,21 @@
 /* ============================================================
    拾笺 · 本地笔记库
    ============================================================ */
-/* 本地嵌入无衬线正文字体（思源黑体 Source Han Sans SC，SIL OFL 1.1 可商用）。
-   仅含 GB2312 常用字；unicode-range 限定到子集范围，生僻字自动回退到
-   字体栈里的系统字体。离线可用、不依赖 CDN。
-   —— 桌面端**故意不分片**（2026-12-04 实测结论）：本地读盘不花流量，
-   整片是 2 个请求，分片会变成 30+ 个请求拿同样多的字节（分片合计 4.18MB
-   反而比整片 3.88MB 略大），纯亏。云端分片是因为它要减少首装预缓存。 */
-@font-face {
-  font-family: "SJText";
-  src: url("SJText-400.woff2") format("woff2");
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  unicode-range: U+0020-007E, U+00A0-00FF, U+2000-206F, U+20A0-20CF,
-    U+2100-214F, U+2190-21FF, U+2200-22FF, U+3000-303F, U+4E00-9FA5, U+FF00-FFEF;
-}
-/* 500 字重（Source Han Sans SC Medium，单文件 2.0MB）不再声明 —— 2026-12-04。
-   它只用在分类树标签 / placeholder / h6 这类小字上，删掉声明后
-   CSS 里所有 font-weight: 500 会按字重匹配规则自动落到 400。
-   要恢复只需把 @font-face（font-weight:500）加回来。 */
-@font-face {
-  font-family: "SJText";
-  src: url("SJText-700.woff2") format("woff2");
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-  unicode-range: U+0020-007E, U+00A0-00FF, U+2000-206F, U+20A0-20CF,
-    U+2100-214F, U+2190-21FF, U+2200-22FF, U+3000-303F, U+4E00-9FA5, U+FF00-FFEF;
-}
+/* 正文字体走系统栈（2026-12-04 起弃用内嵌的思源黑体 SJText）：
+   Windows → 微软雅黑 UI；iOS/macOS → 苹方；Android → HarmonyOS Sans / Noto Sans CJK。
+   弃用理由：整套字体 400/700 共 3.88MB，而实测首屏就要拉满两份整片；换成系统字体后
+   这 4MB 与两次字体解析全部消失，且不再有 swap 换字抖动。
+   代价是各平台字形由系统决定（Windows 雅黑、苹果苹方、安卓 Noto），
+   单人自用不追求跨设备逐像素一致 —— 接受这一点，字体就不再需要维护。
+
+   栈顺序是刻意的：微软雅黑 UI 排在 Noto 前面。主力机装着 Noto Sans SC
+   （字形与思源黑体同源），若按 Noto 优先，本机会看不出变化、办公电脑却是雅黑，
+   两台 Windows 反而长得不一样。把雅黑提前，两台 Windows 才统一。
+   Windows 上没有苹方/鸿蒙字体，苹果和安卓上也不会命中雅黑，互不干扰。 */
 :root {
-  --font-ui: "SJText", -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
-    "Hiragino Sans GB", "Microsoft YaHei", "Source Han Sans SC", sans-serif;
+  --font-ui: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei UI",
+    "Microsoft YaHei", "HarmonyOS Sans SC", "Noto Sans SC", "Source Han Sans CN",
+    "Segoe UI", system-ui, Roboto, sans-serif;
   --font-read: "Georgia", "Songti SC", "Noto Serif SC", "Source Han Serif SC", serif;
   --font-brand: "STXingkai", "华文行楷", "KaiTi", "楷体", "STKaiti", "Kaiti SC", "Songti SC", "SimSun", serif;
   --font-mono: "JetBrains Mono", "SF Mono", "Cascadia Code", Consolas,

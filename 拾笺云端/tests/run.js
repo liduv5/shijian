@@ -15,7 +15,7 @@ const crypto = require('crypto');
 
 const CLOUD = path.join(__dirname, '..');
 const DESKTOP = path.join(CLOUD, '..', '拾笺');
-const BUILD = '2026-12-04-005';
+const BUILD = '2026-12-04-006';
 const SC = 'X4WPKTHLIN';
 const SHARED = ['export.js', 'sjplus.js', 'sjplus.css', 'backlinks.js', 'conflict.js', 'diffview.js', 'fts.js',
   /* 2026-11-26：富文本⇄Markdown 的内核也收成两端一份，
@@ -206,11 +206,13 @@ ok('底部双 tab 已移除（随手记并入加号菜单）',
 ok('随手记页有底部「笔记」tab 且绑定 goMain（q 参数不丢）',
   quickSrc.indexOf('id="qTabNotes"') >= 0 && quickSrc.indexOf("bindGo('qTabNotes')") >= 0);
 ok('随手记页配色/字体/主题与拾笺主程序统一',
-  /* 同一套本地字体：品牌字内联，正文走 fonts.css 分片（2026-12-04） */
+  /* 同一套系统字体栈（2026-12-04 弃用 SJText 分片）：品牌字仍在 quick 内联，
+     正文不引 fonts.css，两条 --font-ui 必须逐字相同。 */
   /@font-face \{\s*font-family: "SJBrand";/.test(quickSrc) &&
-  /<link rel="stylesheet" href="\/fonts\.css/.test(quickSrc) &&
-  !/src: url\("SJText-\d+\.woff2"\)/.test(quickSrc) &&
-  /--font-ui: "SJText"/.test(quickSrc) &&
+  quickSrc.indexOf('fonts.css') < 0 &&
+  /--font-ui: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei UI"/.test(quickSrc) &&
+  quickSrc.match(/--font-ui:([^;]+);/)[1].replace(/\s+/g, ' ') ===
+    styleSrc.match(/--font-ui:([^;]+);/)[1].replace(/\s+/g, ' ') &&
   /* 明暗两套色卡与主程序同色值 */
   /html\[data-theme="light"\] \{[\s\S]{0,200}--bg: #f4f3ef;[\s\S]{0,300}--accent: #2f6f5e;/.test(quickSrc) &&
   /html\[data-theme="dark"\] \{[\s\S]{0,200}--bg: #141618;[\s\S]{0,300}--accent: #63b79d;/.test(quickSrc) &&
@@ -2249,6 +2251,36 @@ ok('短正文滚到底时顶栏标题走到实色（两处窗口都按剩余可�
    上面的收紧窗口也就无从生效。必须有「最后一段滚动收尾」这条兜底。 */
 ok('正文太短、gap 降不到 4 时，滚到底标题也要走满（收尾兜底）',
   /const maxS = BODY_BOX \? \(BODY_BOX\.scrollHeight - BODY_BOX\.clientHeight\) : 0;[\s\S]{0,600}const TAIL = Math\.min\(56, maxS\);[\s\S]{0,200}p = Math\.max\(p, 1 - remain \/ TAIL\)/.test(appSrc));
+
+/* ---------------- 弃用 SJText：全站只剩 1KB 品牌字 ----------------
+   2026-12-04 决定不再内嵌正文黑体（原来是 20 片 × 400/700 共 4.18MB），
+   改走系统字体栈。四条断言钉住「彻底不留残迹」，防止以后又悄悄引回：
+   1) 三个页面源码不许再出现 SJText / fonts.css
+   2) 云端目录里不许再有 SJText-*.woff2 与 fonts.css 实体文件
+   3) SW 预缓存清单只留 sj-brand.woff2，不再有分片
+   4) 品牌字必须还在（安卓没有系统楷体，丢了 logo 会掉成宋体） */
+(function testFontRetired() {
+  /* 先剥注释：本文件里多处注释会解释「为什么弃用 SJText」，
+     那是文档不是引用。只查真代码里的 url()/link/预缓存项。 */
+  const strip = (s) => s
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/(^|[^:])\/\/[^\n]*/g, '$1');
+  const pages = { 'index.html': indexSrc, 'quick.html': quickSrc, 'style.css': styleSrc, 'sw.js': swSrc };
+  const dirty = Object.keys(pages).filter((k) => /SJText|fonts\.css/.test(strip(pages[k])));
+  ok('弃用 SJText：页面与 SW 源码里没有任何 SJText / fonts.css 引用', dirty.length === 0);
+
+  const leftovers = fs.readdirSync(CLOUD).filter((f) => /^SJText-.*\.woff2$/.test(f) || f === 'fonts.css');
+  ok('弃用 SJText：云端目录没有残留分片文件或 fonts.css', leftovers.length === 0);
+
+  ok('弃用 SJText：SW 只预缓存品牌字，不再预缓存任何正文字体',
+    sw.ASSET_PATHS.has('/sj-brand.woff2') &&
+    ![...sw.ASSET_PATHS].some((p) => /woff2$/.test(p) && p !== '/sj-brand.woff2'));
+
+  ok('弃用 SJText：品牌字仍在（安卓无系统楷体，logo 靠它）',
+    fs.existsSync(path.join(CLOUD, 'sj-brand.woff2')) &&
+    /src: url\("sj-brand\.woff2"\)/.test(styleSrc));
+})();
 
 console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败');
 process.exit(fail ? 1 : 0);
