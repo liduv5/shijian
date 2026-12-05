@@ -15,7 +15,7 @@ const crypto = require('crypto');
 
 const CLOUD = path.join(__dirname, '..');
 const DESKTOP = path.join(CLOUD, '..', '拾笺');
-const BUILD = '2026-12-05-011';
+const BUILD = '2026-12-05-012';
 const SC = 'X4WPKTHLIN';
 const SHARED = ['export.js', 'sjplus.js', 'sjplus.css', 'backlinks.js', 'conflict.js', 'diffview.js', 'fts.js',
   /* 2026-11-26：富文本⇄Markdown 的内核也收成两端一份，
@@ -2420,6 +2420,19 @@ ok('正文右键菜单：编辑/阅读两套项，Shift+右键放行原生（云
   && /'复制为 Markdown'/.test(appSrc)
   && /onClick: \(\) => richUndo\(\)/.test(appSrc)
   && /if \(e\.shiftKey\) return;/.test(appSrc));
+
+/* 2026-12-05：首页卡片（.home-card）与侧栏「最近笔记」（.recent-item）当初没进
+   右键接管清单，右键弹出的还是浏览器原生菜单（另存为/打印/检查）。目标判定收进
+   ctxTargetOf 后在这里钉住：各类卡片与树节点都命中、文件夹卡走分类菜单、
+   contextmenu 本身不再自己 closest、Shift+右键 继续放行原生。 */
+ok('卡片右键：首页卡/最近笔记/列表卡/树节点统一归 ctxTargetOf（云端）',
+  /function ctxTargetOf\(el\)/.test(appSrc)
+  && /\.note-card\[data-id\], \.home-card\[data-nid\], \.recent-item\[data-nid\], \.tree-note\[data-nid\]/.test(appSrc)
+  && /\.home-card\[data-cid\], \.tree-row\[data-id\]/.test(appSrc)
+  && /function catMenu\(x, y, cat\)/.test(appSrc)
+  && /document\.addEventListener\('contextmenu', \(e\) => \{\s*if \(e\.shiftKey\) return;[\s\S]{0,120}?ctxTargetOf\(e\.target\)/.test(appSrc)
+  && !/document\.addEventListener\('contextmenu', \(e\) => \{[\s\S]{0,240}?closest\(/.test(appSrc)
+  && /if \(tgt\.kind === 'note'\) return noteMenu\(e\.clientX, e\.clientY, tgt\.note\);/.test(appSrc));
 
 ok('正文右键：图片走灯箱、附件行复用行内按钮（云端）', 
   /tgt\.closest\('img'\)/.test(appSrc)

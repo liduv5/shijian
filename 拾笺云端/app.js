@@ -3428,7 +3428,7 @@
 
   /* 发布版本标记：与 index.html 的 SWV 等六处同步，供维护核对，
      不参与界面，也不影响运行。 */
-  const APP_BUILD = '2026-12-05-011';
+  const APP_BUILD = '2026-12-05-012';
   /* 暴露给 index.html 的内联版本守卫：HTML 每次都是新的、脚本可能还是缓存里的旧版，
      内联脚本拿这个值一比就知道要不要弹「发现新版本」，不用等用户去点某个功能。 */
   window.__SJ_APP_BUILD__ = APP_BUILD;
@@ -5222,29 +5222,27 @@
     if (ctxJustOpened) return;
     if (!ctx.contains(e.target)) hideCtx();
   });
-  document.addEventListener('contextmenu', (e) => {
-    const card = e.target.closest('.note-card');
+  /* 右键目标判定集中在这里。之前是散在 contextmenu 里逐个 closest()，
+     后来加首页卡片（.home-card）和侧栏「最近笔记」（.recent-item）时
+     没人记得回来补选择器，这两处一直落到浏览器原生菜单（2026-12-05 补齐）。
+     以后新增一种卡片只在这里加一行，contextmenu 本身不用再动。 */
+  function ctxTargetOf(el) {
+    if (!el || !el.closest) return null;
+    const card = el.closest('.note-card[data-id], .home-card[data-nid], .recent-item[data-nid], .tree-note[data-nid]');
     if (card) {
-      const note = noteById(card.dataset.id);
-      if (note) {
-        e.preventDefault();
-        return noteMenu(e.clientX, e.clientY, note);
-      }
+      const note = noteById(card.dataset.id || card.dataset.nid);
+      return note ? { kind: 'note', note } : null;
     }
-    const tnote = e.target.closest('.tree-note');
-    if (tnote) {
-      const note = noteById(tnote.dataset.nid);
-      if (note) {
-        e.preventDefault();
-        return noteMenu(e.clientX, e.clientY, note);
-      }
+    const fold = el.closest('.home-card[data-cid], .tree-row[data-id]');
+    if (fold) {
+      const cat = state.categories.find((c) => c.id === (fold.dataset.cid || fold.dataset.id));
+      return cat ? { kind: 'cat', cat } : null;
     }
-    const row = e.target.closest('.tree-row[data-id]');
-    if (!row) return;
-    e.preventDefault();
-    const cat = state.categories.find((c) => c.id === row.dataset.id);
-    if (!cat) return;
-    showCtx(e.clientX, e.clientY, [
+    return null;
+  }
+
+  function catMenu(x, y, cat) {
+    showCtx(x, y, [
       { label: '新建子类别', icon: I.plus, onClick: () => askCreateCategory(cat.id) },
       { label: '在此新建笔记', icon: I.doc, onClick: () => createNote(cat.id) },
       { sep: true },
@@ -5252,6 +5250,15 @@
       { label: '移动到…', icon: I.folder, onClick: () => moveCategory(cat) },
       { label: '删除类别', icon: I.trash, danger: true, onClick: () => deleteCategory(cat) },
     ]);
+  }
+
+  document.addEventListener('contextmenu', (e) => {
+    if (e.shiftKey) return;            // 与正文菜单一致：Shift+右键 放行原生
+    const tgt = ctxTargetOf(e.target);
+    if (!tgt) return;
+    e.preventDefault();
+    if (tgt.kind === 'note') return noteMenu(e.clientX, e.clientY, tgt.note);
+    return catMenu(e.clientX, e.clientY, tgt.cat);
   });
 
   /* ---------------- 正文右键菜单（2026-12-05） ----------------
