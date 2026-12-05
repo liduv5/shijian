@@ -3,6 +3,9 @@
 拾笺/data/
 # electron-builder 产物（几百 MB，绝不能进 git）
 拾笺/release*/
+# Tauri 壳编译产物
+shell/src-tauri/target/
+shell/src-tauri/gen/
 *.genie
 
 # workbuddy internal memory
@@ -14,3 +17,4 @@ Desktop.ini
 .DS_Store
 *.tmp
 Local/Temp/
+shell/src-tauri/.cargo/
