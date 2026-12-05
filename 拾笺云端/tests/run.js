@@ -2304,6 +2304,12 @@ ok('粘贴走白名单清洗（与桌面端同一份 sjPasteSanitize）',
   && /const clean = sjPasteSanitize\(html\);/.test(appSrc)
   && !/FORBID_TAGS: \['style', 'script', 'meta', 'link'\]/.test(appSrc));
 
+/* 粘贴分流（2026-12-05 用户规则，与桌面端同一份）。 */
+ok('粘贴分流：干净内容原样、外部内容清成纯文本',
+  /function sjNormRichHtml\(s\) \{/.test(appSrc)
+  && /if \(sjNormRichHtml\(html\) === sjNormRichHtml\(clean\)\) \{[\s\S]{0,200}insertHTML', false, clean\)/.test(appSrc)
+  && /insertText', false, plain\)/.test(appSrc));
+
 /* 编辑态纸面（2026-12-01 与桌面端同步）：≥981 才把编辑区压成画布色、正文列做成纸；
    手机是通栏，且窄屏另有一套 body[data-paper] 纸张底色在用，不能被这条盖掉。 */
 ok('编辑态纸面：≥981 才生效，且不画线',

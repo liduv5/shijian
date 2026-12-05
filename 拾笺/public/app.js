@@ -3809,12 +3809,32 @@
      默认保留子节点，div/span 壳会自动展平。 */
   function sjPasteSanitize(html) {
     return DOMPurify.sanitize(html, {
-      ALLOWED_TAGS: ['p', 'br', 'hr', 'h1', 'h2', 'h3', 'h4', 'ul', 'ol', 'li',
+      ALLOWED_TAGS: ['p', 'span', 'br', 'hr', 'h1', 'h2', 'h3', 'h4', 'ul', 'ol', 'li',
         'strong', 'b', 'em', 'i', 'u', 's', 'strike', 'del', 'blockquote',
         'pre', 'code', 'a', 'img', 'table', 'thead', 'tbody', 'tr', 'th', 'td'],
-      ALLOWED_ATTR: ['href', 'src', 'alt', 'colspan', 'rowspan', 'title'],
+      /* style 放行：本软件自己的颜色/字号/对齐/字体都落在 span/p 的 style
+         上，剥了它内部复制就丢格式；Word 的 class/mso 垃圾不在此列，仍被剥。 */
+      ALLOWED_ATTR: ['href', 'src', 'alt', 'colspan', 'rowspan', 'title', 'style'],
       ALLOWED_URI_REGEXP: /^(?:(?:https?|ftp):|data:image\/)/i,
     });
+  }
+
+  /* 粘贴分流（2026-12-05 用户规则）：剪贴板 HTML 过一遍白名单后与原文
+     归一化对比——等价（没有需要剥的标签/样式）视为「符合本软件编辑
+     标准」→ 原样粘贴；不等价（Word/网页的脏样式）→ 统一清除格式，
+     只插纯文本。归一化经浏览器解析，属性顺序/引号/空白差异不影响判定，
+     Word 的 StartFragment 注释会保留 → 天然判为外部。 */
+  function sjNormRichHtml(s) {
+    const d = document.createElement('div');
+    d.innerHTML = String(s || '');
+    const walk = (n) => {
+      Array.from(n.childNodes).forEach((c) => {
+        if (c.nodeType === 8) { c.remove(); return; } /* 注释节点（Word 的 StartFragment 等） */
+        walk(c);
+      });
+    };
+    walk(d);
+    return d.innerHTML.replace(/\s+/g, ' ').trim();
   }
 
   /* 粘贴净化 + 图片上传 + Markdown 识别 */
@@ -3833,7 +3853,19 @@
     e.preventDefault();
     if (html) {
       const clean = sjPasteSanitize(html);
-      document.execCommand('insertHTML', false, clean);
+      if (sjNormRichHtml(html) === sjNormRichHtml(clean)) {
+        /* 符合本软件编辑标准：原样粘贴（保留结构与允许的样式） */
+        document.execCommand('insertHTML', false, clean);
+      } else {
+        /* 外部内容：统一清除格式，只插纯文本（text 缺失时从 html 兜底提取） */
+        let plain = text;
+        if (!plain) {
+          const t = document.createElement('div');
+          t.innerHTML = html;
+          plain = t.textContent || '';
+        }
+        document.execCommand('insertText', false, plain);
+      }
     } else if (looksLikeMarkdown(text)) {
       /* 识别为 Markdown：渲染成 HTML 再插入，保留排版 */
       document.execCommand('insertHTML', false, renderMarkdown(text));

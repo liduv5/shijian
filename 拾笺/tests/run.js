@@ -1450,6 +1450,13 @@ ok('粘贴走白名单清洗（保留结构、剥颜色字体字号）',
   && /const clean = sjPasteSanitize\(html\);/.test(js)
   && !/FORBID_TAGS: \['style', 'script', 'meta', 'link'\]/.test(js));
 
+/* 粘贴分流（2026-12-05 用户规则）：符合本软件编辑标准（白名单清洗前后等价）
+   → 原样粘贴；外部脏内容 → 统一清除格式只插纯文本。 */
+ok('粘贴分流：干净内容原样、外部内容清成纯文本',
+  /function sjNormRichHtml\(s\) \{/.test(js)
+  && /if \(sjNormRichHtml\(html\) === sjNormRichHtml\(clean\)\) \{[\s\S]{0,200}insertHTML', false, clean\)/.test(js)
+  && /insertText', false, plain\)/.test(js));
+
 /* 收起态左留白单独一档（2026-12-01 用户：展开态合适、收起态太小，两者不必一致）：
    收起后编辑区从窗口左缘起算，沿用展开态的 6.5vw 会贴边，改 12.5vw 起。 */
 ok('宽屏收起态左留白单独放大，不沿用展开态的 6.5vw',

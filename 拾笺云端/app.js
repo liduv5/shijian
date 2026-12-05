@@ -2812,12 +2812,29 @@
      一律剥掉——粘贴即默认排版，与桌面端同一份行为。 */
   function sjPasteSanitize(html) {
     return DOMPurify.sanitize(html, {
-      ALLOWED_TAGS: ['p', 'br', 'hr', 'h1', 'h2', 'h3', 'h4', 'ul', 'ol', 'li',
+      ALLOWED_TAGS: ['p', 'span', 'br', 'hr', 'h1', 'h2', 'h3', 'h4', 'ul', 'ol', 'li',
         'strong', 'b', 'em', 'i', 'u', 's', 'strike', 'del', 'blockquote',
         'pre', 'code', 'a', 'img', 'table', 'thead', 'tbody', 'tr', 'th', 'td'],
-      ALLOWED_ATTR: ['href', 'src', 'alt', 'colspan', 'rowspan', 'title'],
+      /* style 放行：与桌面端同一份行为，内部颜色/字号/对齐样式不丢。 */
+      ALLOWED_ATTR: ['href', 'src', 'alt', 'colspan', 'rowspan', 'title', 'style'],
       ALLOWED_URI_REGEXP: /^(?:(?:https?|ftp):|data:image\/)/i,
     });
+  }
+
+  /* 粘贴分流（2026-12-05 用户规则，与桌面端同一份）：剪贴板 HTML 过白名单后
+     与原文归一化对比——等价（符合本软件编辑标准）→ 原样粘贴；
+     不等价（Word/网页脏样式）→ 统一清除格式，只插纯文本。 */
+  function sjNormRichHtml(s) {
+    const d = document.createElement('div');
+    d.innerHTML = String(s || '');
+    const walk = (n) => {
+      Array.from(n.childNodes).forEach((c) => {
+        if (c.nodeType === 8) { c.remove(); return; } /* 注释节点（Word 的 StartFragment 等） */
+        walk(c);
+      });
+    };
+    walk(d);
+    return d.innerHTML.replace(/\s+/g, ' ').trim();
   }
 
   /* 粘贴净化 + 图片上传 */
@@ -2836,7 +2853,19 @@
     e.preventDefault();
     if (html) {
       const clean = sjPasteSanitize(html);
-      document.execCommand('insertHTML', false, clean);
+      if (sjNormRichHtml(html) === sjNormRichHtml(clean)) {
+        /* 符合本软件编辑标准：原样粘贴（保留结构与允许的样式） */
+        document.execCommand('insertHTML', false, clean);
+      } else {
+        /* 外部内容：统一清除格式，只插纯文本（text 缺失时从 html 兜底提取） */
+        let plain = text;
+        if (!plain) {
+          const t = document.createElement('div');
+          t.innerHTML = html;
+          plain = t.textContent || '';
+        }
+        document.execCommand('insertText', false, plain);
+      }
     } else if (looksLikeMarkdown(text)) {
       /* 识别为 Markdown：渲染成 HTML 再插入，保留排版 */
       document.execCommand('insertHTML', false, renderMarkdown(text));
