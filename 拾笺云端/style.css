@@ -64,15 +64,15 @@ html[data-theme="light"] {
   --code-bg: #1e2830;
   --sel: rgba(61, 127, 196, .16);
   /* 分类淡色：--ctN 对应 cat-core 调色板索引 0-7，卡片背景共用。
-     浅色主题 = 主色 12% 混白；深色主题 = 主色 18% 混深底，避免夜间刺眼。 */
-  --ct0: #e7f0fa;
-  --ct1: #eaf3fc;
-  --ct2: #f0eef6;
-  --ct3: #fbeef3;
-  --ct4: #e9f4f1;
-  --ct5: #eef2f6;
-  --ct6: #f3eef6;
-  --ct7: #eaf1f6;
+     由 CAT_PALETTE 各主色 20% 混卡片底色（浅色混白）算出，色相一一对应。 */
+  --ct0: #fbdddd;
+  --ct1: #fde8d8;
+  --ct2: #fcf3d6;
+  --ct3: #def1de;
+  --ct4: #d9f3f4;
+  --ct5: #dbe9f9;
+  --ct6: #ebe2f7;
+  --ct7: #dedff4;
 }
 
 html[data-theme="dark"] {
@@ -82,15 +82,15 @@ html[data-theme="dark"] {
   --surface-3: #2c343d;
   --border: #3a444f;
   --border-strong: #4a5662;
-  /* 分类淡色（深色主题）：主色 18% 混深底，不刺眼。 */
-  --ct0: #3e4552;
-  --ct1: #3f4854;
-  --ct2: #42454e;
-  --ct3: #483c45;
-  --ct4: #3e4a4b;
-  --ct5: #3f474f;
-  --ct6: #46404f;
-  --ct7: #3f4551;
+  /* 分类淡色（深色主题）：主色 20% 混卡片底色 #1c2127，色相跟浅色一致，不刺眼。 */
+  --ct0: #452b30;
+  --ct1: #47362b;
+  --ct2: #474229;
+  --ct3: #293f32;
+  --ct4: #234147;
+  --ct5: #25374c;
+  --ct6: #35304a;
+  --ct7: #292d47;
   --text: #eef2f6;
   --text-2: #bcc8d4;
   --text-3: #8494a3;
