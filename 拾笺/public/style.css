@@ -3383,6 +3383,9 @@ body.sj-note-read .rich-pane {
   font-size: var(--sj-rich-fs, 17px); line-height: max(var(--sj-rich-lh, 28px), 1.1em);
   padding: 0 4px 140px;
 }
+/* 垫底自适应：内容 + 16px 装得下可视区时（app.js 的 tuneReadPad 量完加类），
+   收成小垫底，短笔记不再被 140px 撑出无意义滚动条；长笔记保留呼吸垫。 */
+body.sj-note-read.sj-read-fit .rich-pane { padding-bottom: 16px; }
 body.sj-note-read .rich-pane img {
   max-width: 100%; height: auto; border-radius: 10px; display: block; margin: 12px 0;
 }

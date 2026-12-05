@@ -1630,6 +1630,40 @@
   let noteMode = 'read';          /* read | edit */
   let noteModeId = null;           /* 当前处于哪种形态的是哪篇笔记 */
 
+  /* 阅读态垫底自适应（2026-12-05）：.rich-pane 固定 140px 垫底是为了长文
+     滚到底时不贴边，但短笔记会被它白白撑出滚动条（实测 271px 正文 + 93px
+     大标题 + 140px 垫底 > 可视区）。量一次：内容 + 24px 小垫底装得下可视区
+     就切 .sj-read-fit（垫底收成 24px），装不下才保留 140px 呼吸垫。
+     字号/行距（Aa）、附件栏收放、窗口大小一变都要重算 —— ResizeObserver
+     盯着编辑区和正文，高度一动就重测；类切换本身会再触发一次观察，
+     但决策只依赖内容高度，收敛不震荡。 */
+  const READ_PAD_FIT = 16, READ_PAD_LONG = 140;
+  let readPadRaf = 0;
+  function tuneReadPad() {
+    const body = $('#editorBody'), pane = $('#richPane');
+    if (!body || !pane) return;
+    if (!document.body.classList.contains(NOTE_READ)) {
+      document.body.classList.remove('sj-read-fit');
+      return;
+    }
+    const cs = getComputedStyle(pane);
+    const content = pane.getBoundingClientRect().height
+      - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+    const heroH = READ_HERO ? READ_HERO.getBoundingClientRect().height : 0;
+    const fit = heroH + content + READ_PAD_FIT <= body.clientHeight;
+    document.body.classList.toggle('sj-read-fit', fit);
+  }
+  function queueReadPad() {
+    if (readPadRaf) return;
+    readPadRaf = requestAnimationFrame(() => { readPadRaf = 0; tuneReadPad(); });
+  }
+  if (window.ResizeObserver) {
+    const padRo = new ResizeObserver(queueReadPad);
+    if ($('#editorBody')) padRo.observe($('#editorBody'));
+    if ($('#richPane')) padRo.observe($('#richPane'));
+  }
+  window.addEventListener('resize', queueReadPad);
+
   /* 阅读态正文顶部的分类 + 日期。分类可点 → 沿用现有分类选择器 */
   function renderReadMeta(note) {
     if (!READ_META) return;
