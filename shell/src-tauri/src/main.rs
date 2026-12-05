@@ -22,12 +22,12 @@ use tauri::{
 };
 
 const PORT: u16 = 5173;
-const URL: &str = "http://127.0.0.1:5173/";
 
 /// 持有 node 子进程句柄；退出时由 Job Object 兜底清理。
 struct Server(Mutex<Option<Child>>);
 
 /// Windows Job Object 句柄（KILL_ON_JOB_CLOSE）：壳崩溃时 node 也会被带走，杜绝残留。
+/// 句柄用 isize 存（Send）；传给 Win32 API 时再转回 *mut c_void。
 #[cfg(windows)]
 struct Job(Mutex<isize>);
 
@@ -51,7 +51,7 @@ fn main() {
             let project = find_server_dir(&exe_dir)
                 .ok_or("找不到 拾笺/server.js —— 壳必须放在仓库目录树内（向上查找最多 8 层）")?;
             ensure_server(app.handle(), &project);
-            create_window(app.handle())?;
+            // 窗口由 tauri.conf.json 声明创建（加载 bundled index.html → meta refresh 到 5173）
             create_tray(app.handle())?;
             Ok(())
         })
@@ -72,7 +72,7 @@ fn find_server_dir(start: &Path) -> Option<PathBuf> {
     for _ in 0..8 {
         let d = dir?;
         if d.join("server.js").is_file() {
-            return Some(d.clone());
+            return Some(d.to_path_buf());
         }
         let inner = d.join("拾笺");
         if inner.join("server.js").is_file() {
@@ -121,7 +121,9 @@ fn find_node(project: &Path) -> Option<PathBuf> {
                 let mut latest = None;
                 for e in entries.flatten() {
                     let name = e.file_name().to_string_lossy().to_string();
-                    if e.path().join("node.exe").is_file() && latest.as_deref().map(|l: &String| name > *l).unwrap_or(true) {
+                    if e.path().join("node.exe").is_file()
+                        && latest.as_ref().map(|l: &String| name.as_str() > l.as_str()).unwrap_or(true)
+                    {
                         latest = Some(name);
                     }
                 }
@@ -217,15 +219,6 @@ fn restart_server(app: &tauri::AppHandle) {
     }
 }
 
-fn create_window(app: &tauri::AppHandle) -> tauri::Result<()> {
-    WebviewWindowBuilder::new(app, "main", WebviewUrl::External(URL.parse().unwrap()))
-        .title("拾笺")
-        .inner_size(1280.0, 860.0)
-        .min_inner_size(960.0, 640.0)
-        .build()?;
-    Ok(())
-}
-
 fn create_tray(app: &tauri::AppHandle) -> tauri::Result<()> {
     let open = MenuItem::with_id(app, "open", "打开拾笺", true, None::<&str>)?;
     let restart = MenuItem::with_id(app, "restart", "重启服务", true, None::<&str>)?;
@@ -288,7 +281,7 @@ fn bind_job(app: &tauri::AppHandle, child: &Child) {
     if *h == 0 {
         unsafe {
             let job = CreateJobObjectW(std::ptr::null(), std::ptr::null());
-            if job != 0 {
+            if !job.is_null() {
                 let mut info: JOBOBJECT_EXTENDED_LIMIT_INFORMATION = std::mem::zeroed();
                 info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
                 SetInformationJobObject(
@@ -297,13 +290,13 @@ fn bind_job(app: &tauri::AppHandle, child: &Child) {
                     &info as *const _ as *const core::ffi::c_void,
                     std::mem::size_of::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>() as u32,
                 );
-                *h = job;
+                *h = job as isize;
             }
         }
     }
     if *h != 0 {
         unsafe {
-            AssignProcessToJobObject(*h, child.as_raw_handle() as isize);
+            AssignProcessToJobObject(*h as *mut core::ffi::c_void, child.as_raw_handle() as *mut core::ffi::c_void);
         }
     }
 }
