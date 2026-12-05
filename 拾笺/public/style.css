@@ -2254,6 +2254,37 @@ html[data-theme="dark"] .sj-tip {
 }
 .settings-status.ok { color: var(--accent); }
 .settings-status.err { color: var(--danger); }
+/* 「本地服务」面板：运行状态行（版本 + 启动时间）、多行之间的间距 */
+.settings-info {
+  display: flex; flex-direction: column; gap: 2px;
+  margin: 0 0 10px; padding: 9px 12px;
+  border: 1px solid var(--border); border-radius: var(--r-sm);
+  background: var(--surface-2);
+  font-size: 12px; line-height: 1.5; color: var(--text-2);
+}
+.settings-info.stale { border-color: rgba(192, 68, 47, .38); }
+.svc-new { font-size: 11.5px; color: var(--danger); }
+.settings-body > .settings-row + .settings-row { margin-top: 8px; }
+
+/* 底部「代码已更新」提示：后端发现磁盘上的代码比运行中的新才出现。
+   层级压在同步面板(880)之上、弹层(900)之下 —— 弹窗打开时不该被它挡住。 */
+.svc-stale {
+  position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%);
+  z-index: 890; display: flex; align-items: center; gap: 10px;
+  max-width: min(560px, calc(100vw - 32px));
+  padding: 8px 10px 8px 14px; border-radius: 12px;
+  background: var(--surface); border: 1px solid var(--border);
+  box-shadow: 0 12px 32px -14px rgba(0, 0, 0, .4);
+  font-size: 12.5px; color: var(--text);
+}
+.svc-stale[hidden] { display: none; }
+.svc-stale .settings-status { flex: 1 1 auto; min-height: 0; margin: 0; }
+.svc-stale-x {
+  width: 22px; height: 22px; flex: none; border-radius: 6px;
+  display: grid; place-items: center;
+  color: var(--text-3); font-size: 12px; line-height: 1;
+}
+.svc-stale-x:hover { background: var(--surface-2); color: var(--text); }
 .modal-choices { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; }
 .choice {
   display: flex;

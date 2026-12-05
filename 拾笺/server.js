@@ -28,6 +28,47 @@ const PORT = Number(process.env.PORT || 5173);
    误报重启成功。 */
 const BOOT_ID = crypto.randomBytes(6).toString('hex');
 let restarting = false; // 防止连点重启按钮拉起多个进程
+
+/* 「代码已更新，重启后生效」的判据（2026-12-05）。
+   进程启动时记下构建号与启动时刻；/api/service-info 再读一次磁盘上的 build.json
+   和后端真正加载过的那几个文件的 mtime。只改前端（app.js / style.css）刷新即可，
+   不需要重启，所以这里不扫整个目录，免得每次改样式都提示要重启。 */
+const CODE_START = Date.now();
+const BUILD_JSON = path.join(ROOT, '..', 'build.json');
+function readBuild() {
+  try { return JSON.parse(fs.readFileSync(BUILD_JSON, 'utf8')).build || ''; } catch (_) { return ''; }
+}
+const RUN_BUILD = readBuild();
+const BACKEND_FILES = [
+  path.join(ROOT, 'server.js'),
+  path.join(ROOT, 'lib', 'mdconv.js'),
+  path.join(PUBLIC_DIR, 'cat-core.js'),
+  path.join(PUBLIC_DIR, 'api-contract.js'),
+];
+function backendTouchedAt() {
+  let newest = 0;
+  BACKEND_FILES.forEach((f) => {
+    try { const st = fs.statSync(f); if (st.mtimeMs > newest) newest = st.mtimeMs; } catch (_) {}
+  });
+  return newest;
+}
+/* 1.5s 缓存：前端 60 秒轮询一次、打开面板再读一次，不必每次 stat 四个文件 */
+let svcCache = { at: 0, val: null };
+function serviceInfo() {
+  const now = Date.now();
+  if (svcCache.val && now - svcCache.at < 1500) return svcCache.val;
+  const disk = readBuild();
+  /* mtime 比进程启动还新 = 后端代码被改过（git pull 会刷新 mtime）。
+     构建号变了也算 —— 换机器 / 还原备份时 mtime 可能不新，但 build.json 一定跟得上。
+     减去 250ms 容差：文件系统和 Date.now 的取整不一样，刚启动时容易误判。 */
+  const staleFile = backendTouchedAt() > CODE_START + 250;
+  const changed = staleFile || (!!disk && disk !== RUN_BUILD);
+  svcCache = {
+    at: now,
+    val: { build: RUN_BUILD, diskBuild: disk, bootAt: CODE_START, dir: DATA_DIR, stale: changed },
+  };
+  return svcCache.val;
+}
 const HOST = process.env.SHIJIAN_HOST || '127.0.0.1';
 // --lan / SHIJIAN_LAN=1：监听所有网卡，手机、平板可在同一 WiFi 下访问
 const LAN = process.argv.includes('--lan') || process.env.SHIJIAN_LAN === '1' || HOST === '0.0.0.0';
@@ -1526,6 +1567,14 @@ const server = http.createServer(async (req, res) => {
     if (pathname === '/api/import' && req.method === 'POST') return await importAll(req, res, url.searchParams);
     if (pathname === '/api/cloud-att' && req.method === 'POST') return await importCloudAtt(req, res);
     if (pathname === '/api/restart' && req.method === 'POST') return await restartService(req, res);
+    if (pathname === '/api/service-info' && req.method === 'GET') {
+      if (!isLocalRequest(req)) return sendError(res, 403, '仅本机可以查询服务信息');
+      return sendJSON(res, 200, serviceInfo());
+    }
+    if (pathname === '/api/open-data-dir' && req.method === 'POST') {
+      if (!isLocalRequest(req)) return sendError(res, 403, '仅本机可以打开数据目录');
+      return openDataDir(res);
+    }
     if (pathname === '/api/shutdown' && req.method === 'POST') return await shutdownService(req, res);
     if (pathname.startsWith('/api/files/')) return serveFile(req, res, pathname.split('/').pop());
     if (pathname.startsWith('/api/')) return await handleApi(req, res, pathname, url.searchParams);
@@ -1562,6 +1611,20 @@ function openBrowser(url) {
  * 只接受本机调用；LAN 模式还要访问码。整段不 await 外部 IO，回包后延时执行，
  * 保证 HTTP 响应先到前端，前端才能进入「等待新进程」的轮询。
  */
+/* 打开数据目录：纯本机能力，给「本地服务」面板里那条用 */
+function openDataDir(res) {
+  const { spawn } = require('child_process');
+  try {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+    if (process.platform === 'win32') spawn('explorer.exe', [DATA_DIR], { detached: true, stdio: 'ignore' }).unref();
+    else if (process.platform === 'darwin') spawn('open', [DATA_DIR], { detached: true, stdio: 'ignore' }).unref();
+    else spawn('xdg-open', [DATA_DIR], { detached: true, stdio: 'ignore' }).unref();
+    return sendJSON(res, 200, { ok: true, dir: DATA_DIR });
+  } catch (e) {
+    return sendError(res, 500, '打开数据目录失败：' + (e.message || e));
+  }
+}
+
 async function restartService(req, res) {
   if (!isLocalRequest(req)) return sendError(res, 403, '仅本机可以重启服务');
   if (restarting) return sendJSON(res, 409, { error: '正在重启中，请稍候' });

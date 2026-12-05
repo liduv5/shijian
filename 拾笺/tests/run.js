@@ -21,6 +21,8 @@ const exportJs = read('export.js');
 const e2eeJs = read('e2ee.js');
 const syncJs = read('sync.js');
 const sjplusJs = read('sjplus.js');
+/* 「本地服务」面板（重启 / 数据目录 / 版本）只在桌面端挂载 */
+const settingsJs = read('settings.js');
 
 let pass = 0, fail = 0;
 function ok(name, cond) {
@@ -1701,5 +1703,29 @@ ok('格式操作不并入打字撤销步（exec 与清除格式先关合并窗�
   /function exec\(cmd, value\) \{[\s\S]{0,400}richHistActive = false;\s*richHistRunChars = 0;/.test(js)
   && /function clearFormat\(\) \{[\s\S]{0,600}richHistActive = false;/.test(js));
 
+
+/* 2026-12-05：左侧齿轮点开只有「重启本地服务」一条，名不副实（用户提出）。
+   改为「本地服务」：面板补运行版本 / 启动时间 / 数据目录，并让后端自己发现
+   「磁盘上的代码比运行中的新」，在底部提示一键重启 —— 不用记得去点图标。 */
+ok('侧栏入口是「本地服务」，面板给出运行版本、数据目录与重启',
+  /data-tip = '本地服务'|dataset\.tip = '本地服务'/.test(settingsJs)
+  && /'<h3>本地服务<\/h3>'/.test(settingsJs)
+  && /fetch\('\/api\/service-info/.test(settingsJs)
+  && /fetch\('\/api\/open-data-dir'/.test(settingsJs)
+  && /重启本地服务/.test(settingsJs)
+  && /已在文件管理器中打开数据目录/.test(settingsJs));
+ok('后端能判断「代码已更新」，前端底部一键重启',
+  /pathname === '\/api\/service-info'/.test(serverJs)
+  && /pathname === '\/api\/open-data-dir'/.test(serverJs)
+  && /function serviceInfo\(\)/.test(serverJs)
+  && /disk !== RUN_BUILD/.test(serverJs)
+  && /backendTouchedAt\(\) > CODE_START \+ 250/.test(serverJs)
+  && /仅本机可以打开数据目录/.test(serverJs)
+  && /class = 'svc-stale'|className = 'svc-stale'/.test(settingsJs)
+  && /'代码已更新，重启后生效'/.test(settingsJs)
+  && /id="svcStaleGo">立即重启</.test(settingsJs)
+  && /setInterval\(checkStale, 60000\)/.test(settingsJs)
+  && /\.svc-stale \{/.test(css)
+  && /\.settings-info \{/.test(css));
 console.log(`\n结果：${pass} 通过，${fail} 失败`);
 process.exit(fail ? 1 : 0);
