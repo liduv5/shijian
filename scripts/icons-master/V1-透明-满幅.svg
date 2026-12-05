@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512"><g transform="translate(256 256) scale(1.06) translate(-272 -252)">
+  <g transform="rotate(-5 215 262)">
+    <defs>
+      <linearGradient id="pg" x1="0" y1="0" x2="0.25" y2="1">
+        <stop offset="0" stop-color="#bcd8f2"/>
+        <stop offset="0.5" stop-color="#84b6e6"/>
+        <stop offset="1" stop-color="#5f9bd3"/>
+      </linearGradient>
+    </defs>
+    <path d="M142 110 H266 L320 164 V388 Q320 410 298 410 H142 Q120 410 120 388 V132 Q120 110 142 110 Z" fill="url(#pg)" stroke="#4f8ac6" stroke-width="4"/>
+    <path d="M266 110 L320 164 H266 Z" fill="#5f9bd3"/>
+    <path d="M266 110 L320 164" stroke="#b9d7f2" stroke-width="2" fill="none" opacity=".6"/>
+    <rect x="150" y="196" width="104" height="17" rx="8.5" fill="#ffffff"/>
+    <rect x="150" y="236" width="66"  height="17" rx="8.5" fill="#ffffff"/>
+    <rect x="150" y="276" width="112" height="17" rx="8.5" fill="#ffffff"/>
+    <rect x="150" y="316" width="58"  height="17" rx="8.5" fill="#ffffff"/>
+  </g>
+  <g transform="translate(300 392) rotate(38)">
+    <defs><linearGradient id="pb" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#f7cfe0"/><stop offset="0.5" stop-color="#f2b7ce"/><stop offset="1" stop-color="#e394b6"/>
+    </linearGradient></defs>
+    <path d="M-11 -30 L0 4 L11 -30 Z" fill="#ecd0a6"/>
+    <path d="M-4 -8 L0 4 L4 -8 Z" fill="#5b5b5b"/>
+    <rect x="-11" y="-210" width="22" height="182" fill="url(#pb)"/>
+    <rect x="-11" y="-210" width="7" height="182" fill="#fbe4ee" opacity=".7"/>
+    <rect x="-11" y="-30" width="22" height="8" fill="#e394b6"/>
+    <path d="M-11 -210 h22 v-10 a11 11 0 0 0 -22 0 Z" fill="#f6d2df"/>
+    <rect x="-11" y="-222" width="22" height="6" rx="3" fill="#cfd6de"/>
+  </g></g></svg>
