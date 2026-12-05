@@ -2808,6 +2808,18 @@
     handleInQuote(e);
   });
 
+  /* 粘贴白名单（2026-12-05）：只保留结构与语义，颜色字体字号背景
+     一律剥掉——粘贴即默认排版，与桌面端同一份行为。 */
+  function sjPasteSanitize(html) {
+    return DOMPurify.sanitize(html, {
+      ALLOWED_TAGS: ['p', 'br', 'hr', 'h1', 'h2', 'h3', 'h4', 'ul', 'ol', 'li',
+        'strong', 'b', 'em', 'i', 'u', 's', 'strike', 'del', 'blockquote',
+        'pre', 'code', 'a', 'img', 'table', 'thead', 'tbody', 'tr', 'th', 'td'],
+      ALLOWED_ATTR: ['href', 'src', 'alt', 'colspan', 'rowspan', 'title'],
+      ALLOWED_URI_REGEXP: /^(?:(?:https?|ftp):|data:image\/)/i,
+    });
+  }
+
   /* 粘贴净化 + 图片上传 */
   $('#richPane').addEventListener('paste', async (e) => {
     /* 阅读态只读：不接受到粘贴内容（正文此时 contenteditable=false，正常也不会触发，
@@ -2823,7 +2835,7 @@
     const text = e.clipboardData.getData('text/plain');
     e.preventDefault();
     if (html) {
-      const clean = DOMPurify.sanitize(html, { FORBID_TAGS: ['style', 'script', 'meta', 'link'] });
+      const clean = sjPasteSanitize(html);
       document.execCommand('insertHTML', false, clean);
     } else if (looksLikeMarkdown(text)) {
       /* 识别为 Markdown：渲染成 HTML 再插入，保留排版 */

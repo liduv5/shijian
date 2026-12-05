@@ -1441,6 +1441,15 @@ ok('阅读态附件只读：插入/下载/删除、添加附件收掉，大图�
   && /async function deleteAttachment\(a\) \{[\s\S]{0,240}if \(!document\.body\.classList\.contains\('sj-note-edit'\)\) return;/.test(js)
   && /addEventListener\('paste', async \(e\) => \{[\s\S]{0,260}if \(!document\.body\.classList\.contains\('sj-note-edit'\)\) return;/.test(js));
 
+/* 粘贴白名单清洗（2026-12-05）：Word/网页复制的内容带颜色字体字号，
+   原样入库就成了蓝字绿标题且难清回默认。粘贴必须走 sjPasteSanitize
+   白名单（保留结构语义、剥内联样式），旧的 FORBID_TAGS 放行式清洗作废。 */
+ok('粘贴走白名单清洗（保留结构、剥颜色字体字号）',
+  /function sjPasteSanitize\(html\) \{[\s\S]{0,400}ALLOWED_TAGS:/.test(js)
+  && /ALLOWED_URI_REGEXP: [^\n]*https\?/.test(js)
+  && /const clean = sjPasteSanitize\(html\);/.test(js)
+  && !/FORBID_TAGS: \['style', 'script', 'meta', 'link'\]/.test(js));
+
 /* 收起态左留白单独一档（2026-12-01 用户：展开态合适、收起态太小，两者不必一致）：
    收起后编辑区从窗口左缘起算，沿用展开态的 6.5vw 会贴边，改 12.5vw 起。 */
 ok('宽屏收起态左留白单独放大，不沿用展开态的 6.5vw',

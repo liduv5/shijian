@@ -2298,6 +2298,12 @@ ok('阅读态附件只读：附件动作、添加附件收掉，大图「下载�
   && /async function deleteAttachment\(a\) \{[\s\S]{0,240}if \(!document\.body\.classList\.contains\('sj-note-edit'\)\) return;/.test(appSrc)
   && /addEventListener\('paste', async \(e\) => \{[\s\S]{0,260}if \(!document\.body\.classList\.contains\('sj-note-edit'\)\) return;/.test(appSrc));
 
+/* 粘贴白名单清洗（2026-12-05）：与桌面端同一份行为，保留结构语义、剥内联样式。 */
+ok('粘贴走白名单清洗（与桌面端同一份 sjPasteSanitize）',
+  /function sjPasteSanitize\(html\) \{[\s\S]{0,400}ALLOWED_TAGS:/.test(appSrc)
+  && /const clean = sjPasteSanitize\(html\);/.test(appSrc)
+  && !/FORBID_TAGS: \['style', 'script', 'meta', 'link'\]/.test(appSrc));
+
 /* 编辑态纸面（2026-12-01 与桌面端同步）：≥981 才把编辑区压成画布色、正文列做成纸；
    手机是通栏，且窄屏另有一套 body[data-paper] 纸张底色在用，不能被这条盖掉。 */
 ok('编辑态纸面：≥981 才生效，且不画线',
