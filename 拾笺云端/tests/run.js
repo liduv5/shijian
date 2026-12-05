@@ -15,7 +15,7 @@ const crypto = require('crypto');
 
 const CLOUD = path.join(__dirname, '..');
 const DESKTOP = path.join(CLOUD, '..', '拾笺');
-const BUILD = '2026-12-05-012';
+const BUILD = '2026-12-05-013';
 const SC = 'X4WPKTHLIN';
 const SHARED = ['export.js', 'sjplus.js', 'sjplus.css', 'backlinks.js', 'conflict.js', 'diffview.js', 'fts.js',
   /* 2026-11-26：富文本⇄Markdown 的内核也收成两端一份，
@@ -2291,8 +2291,12 @@ ok('宽屏正文列左靠侧栏交界，不再左右等分',
 /* 阅读态只读（2026-12-01 用户要求）：附件卡片三动作、添加附件全部收掉；
    大图的「下载原图」按用户补充要求保留（只存图不改数据）。
    函数层再守一道，防止残留 DOM / 快捷键绕过界面写入。 */
-ok('阅读态附件只读：附件动作、添加附件收掉，大图「下载原图」保留',
-  /body\.sj-note-open:not\(\.sj-note-edit\) \.att-acts,[\s\S]{0,80}#attachAddBtn \{ display: none; \}/.test(styleSrc)
+/* 2026-12-05 用户要求：阅读态把「下载」放回来（只收写操作）。
+   桌面端同口径：隐藏 .att-act[data-act=insert|del] + #attachAddBtn。 */
+ok('阅读态只收写操作：插入/删除/添加附件收掉，下载保留（云端）',
+  /body\.sj-note-open:not\(\.sj-note-edit\) \.att-act\[data-act="insert"\],[\s\S]{0,200}\.att-act\[data-act="del"\],[\s\S]{0,110}#attachAddBtn \{ display: none; \}/.test(styleSrc)
+  && !/body\.sj-note-open:not\(\.sj-note-edit\) \.att-acts \{ display: none/.test(styleSrc)
+  && /data-act="dl"/.test(appSrc)
   && !/body\.sj-note-open:not\(\.sj-note-edit\)[^{}]*\.att-view-dl[^{}]*\{[^}]*display: none/.test(styleSrc)
   && /function insertAttachment\(a\) \{[\s\S]{0,240}if \(!document\.body\.classList\.contains\('sj-note-edit'\)\) return;/.test(appSrc)
   && /async function deleteAttachment\(a\) \{[\s\S]{0,240}if \(!document\.body\.classList\.contains\('sj-note-edit'\)\) return;/.test(appSrc)

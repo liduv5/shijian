@@ -1436,8 +1436,13 @@ ok('宽屏正文列左靠交界，编辑态各行同步左移',
 /* 阅读态只读（2026-12-01 用户要求）：附件卡片上的插入/下载/删除、面板的
    「添加附件」全部收掉；大图的「下载原图」按用户补充要求保留（只存图不改数据）。
    函数层再守一道，防止残留 DOM 或快捷键绕过界面把内容写进去。 */
-ok('阅读态附件只读：插入/下载/删除、添加附件收掉，大图「下载原图」保留',
-  /body\.sj-note-read \.att-acts,[\s\S]{0,80}#attachAddBtn \{ display: none; \}/.test(css)
+/* 2026-12-05 用户要求：阅读态把「下载」放回来。下载只是把已有文件交给浏览器
+   存盘，不改笔记数据；2026-12-01 连同插入/删除一起收掉属于划宽了。
+   现在只藏插入/删除/添加附件，且不整条隐藏 .att-acts（否则下载跟着没）。 */
+ok('阅读态只收写操作：插入/删除/添加附件收掉，下载与大图「下载原图」保留',
+  /body\.sj-note-read \.att-act\[data-act="insert"\],[\s\S]{0,160}\.att-act\[data-act="del"\],[\s\S]{0,90}#attachAddBtn \{ display: none; \}/.test(css)
+  && !/body\.sj-note-read \.att-acts \{ display: none/.test(css)
+  && /<a class="att-act" data-act="dl"/.test(js)
   && !/body\.sj-note-read[^{}]*\.att-lightbox-dl[^{}]*\{[^}]*display: none/.test(css)
   && /function insertAttachment\(a\) \{[\s\S]{0,240}if \(!document\.body\.classList\.contains\('sj-note-edit'\)\) return;/.test(js)
   && /async function deleteAttachment\(a\) \{[\s\S]{0,240}if \(!document\.body\.classList\.contains\('sj-note-edit'\)\) return;/.test(js)

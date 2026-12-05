@@ -4563,7 +4563,7 @@
         </div>
         <div class="att-acts">
           <button class="att-act" data-act="insert" aria-label="插入到正文" data-tip="插入到正文">${I.plus}</button>
-          <a class="att-act" href="${attDisplaySrc(a)}" download="${escapeHtml(a.name)}" data-tip="下载">${I.download}</a>
+          <a class="att-act" data-act="dl" href="${attDisplaySrc(a)}" download="${escapeHtml(a.name)}" aria-label="下载" data-tip="下载">${I.download}</a>
           <button class="att-act del" data-act="del" aria-label="删除附件" data-tip="删除附件">${I.x}</button>
         </div>`;
       el.querySelector('[data-act="insert"]').addEventListener('click', () => insertAttachment(a));
