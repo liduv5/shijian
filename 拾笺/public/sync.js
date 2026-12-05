@@ -50,19 +50,26 @@
   function sjEncField(v, padLen) {
     /* 垫片字符随意（解码时按长度掐头），作用是把 base64 的 3 字节分组
        错开，让 WAF 的 SQL 关键词 base64 特征失配 */
-    return ENC_PREFIX + padLen + ':' + b64encUtf8('x'.repeat(padLen) + String(v == null ? '' : v));
+    const s = String(v == null ? '' : v);
+    if (!s) return s; /* 空串不编码：解不回空（正则要求至少 1 字符），明文也无 WAF 风险 */
+    return ENC_PREFIX + padLen + ':' + b64encUtf8('x'.repeat(padLen) + s);
   }
   function sjDecField(v) {
-    const s = String(v == null ? '' : v);
-    const m = s.match(/^SJENC1([0-2]):([A-Za-z0-9+/=]+)$/);
-    if (!m) return s;
-    try {
-      const pad = 'x'.repeat(Number(m[1]));
-      const dec = b64decUtf8(m[2]);
-      /* 回编一致才认账：防止把用户恰好写成同款前缀的笔记误解码 */
-      if (b64encUtf8(pad + dec) !== m[2]) return s;
-      return dec.slice(Number(m[1]));
-    } catch (_) { return s; }
+    /* 循环剥离（最多 3 层）：旧版客户端曾把编码行当明文拉存/推回，
+       可能产生双重编码；用户手打的假前缀因回编校验不过会停在那里。 */
+    let s = String(v == null ? '' : v);
+    for (let i = 0; i < 3; i++) {
+      const m = s.match(/^SJENC1([0-2]):([A-Za-z0-9+/=]+)$/);
+      if (!m) break;
+      try {
+        const dec = b64decUtf8(m[2]);
+        /* 回编一致才认账：防止把用户恰好写成同款前缀的笔记误解码。
+           注意 dec 解出来已含垫片，直接整体回编比较（不能重复拼 pad）。 */
+        if (b64encUtf8(dec) !== m[2]) break;
+        s = dec.slice(Number(m[1]));
+      } catch (_) { break; }
+    }
+    return s;
   }
   /* 网络级失败的长相：真断网和 WAF 拦截在 fetch 层是同一种 TypeError，
      区分只能靠探针。错误文案里含「网络连接失败」的是 SDK 的包装错误。 */
