@@ -1657,6 +1657,24 @@ ok('卡片右键：首页卡/最近笔记/列表卡/树节点统一归 ctxTarget
   && /document\.addEventListener\('contextmenu', \(e\) => \{\s*if \(e\.shiftKey\) return;[\s\S]{0,120}?ctxTargetOf\(e\.target\)/.test(js)
   && !/document\.addEventListener\('contextmenu', \(e\) => \{[\s\S]{0,240}?closest\(/.test(js)
   && /if \(tgt\.kind === 'note'\) return noteMenu\(e\.clientX, e\.clientY, tgt\.note\);/.test(js));
+/* 2026-12-05：刷新回首页的根因是 selNote 只在内存、boot 只恢复分类。
+   现在 URL #n=<id> 记当前笔记，滚动位置走 sessionStorage。这里钉住四件事：
+   写/清 hash、boot 读 hash 的优先级、滚动容器按「谁能滚」取、切笔记前先存滚动。 */
+ok('刷新回到原笔记：URL #n= 记当前笔记，滚动位置随刷新恢复',
+  /const SJ_NOTE_HASH = '#n=';/.test(js)
+  && /const SJ_SCROLL_K = 'sj_scroll_';/.test(js)
+  && /function noteIdFromHash\(\)/.test(js)
+  && /function writeNoteHash\(id\)/.test(js)
+  && /history\.replaceState\(history\.state, ''/.test(js)
+  && /function paneScrollEl\(\)/.test(js)
+  && /function memoScrollNow\(\)/.test(js)
+  && /function restoreScrollFor\(id\)/.test(js)
+  && /memoScrollNow\(\);/.test(js)
+  && /writeNoteHash\(id\);[\s\S]{0,60}restoreScrollFor\(id\);/.test(js)
+  && /writeNoteHash\(''\);/.test(js)
+  && /window\.addEventListener\('hashchange'/.test(js)
+  && /const wantId = deepId \|\| noteIdFromHash\(\) \|\| state\.selNote \|\| '';/.test(js));
+
 
 ok('正文右键：图片与附件行有专属菜单，删除只在编辑态', 
   /tgt\.closest\('img'\)/.test(js)

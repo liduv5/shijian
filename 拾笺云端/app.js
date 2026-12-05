@@ -1618,7 +1618,91 @@
     $('#wordCount').textContent = `${t.length} 字`;
   }
 
+/* ===== 刷新回到原笔记（2026-12-05） =====
+   刷新时 state.selNote 只在内存里，boot 又只 restoreLastCat()，于是 F5 / PWA
+   重载一律回首页 —— 正在看哪篇、滚到第几屏全丢。这里用 URL hash `#n=<id>`
+   记住当前笔记：刷新天然带回来，多窗口各记各的，也不用猜。
+   `?note=` 深链仍然优先，打开后同样落到 hash 上，刷新还能留住。
+   滚动位置另存 sessionStorage：刷新保留，关掉标签就清，不跨会话。
+   手机返回手势走 popstate，可能把 URL 退回到带 hash 的旧记录，
+   hashchange 里做一次纠偏：只修 URL，不重新打开笔记、不压历史。 */
+const SJ_NOTE_HASH = '#n=';
+const SJ_SCROLL_K = 'sj_scroll_';
+
+function noteIdFromHash() {
+  const m = /^#n=([^&]+)$/.exec(location.hash || '');
+  if (!m) return '';
+  try { return decodeURIComponent(m[1]); } catch (_) { return ''; }
+}
+
+function writeNoteHash(id) {
+  const want = id && id !== DRAFT_ID ? SJ_NOTE_HASH + encodeURIComponent(id) : '';
+  if ((location.hash || '') === want) return;
+  try {
+    const u = new URL(location.href);
+    u.hash = want ? want.slice(1) : '';
+    /* 保留 history.state：云端返回手势的 sjBack 层数存在里面，吞了会乱 */
+    history.replaceState(history.state, '', u.toString());
+  } catch (_) {}
+}
+
+/* 当前形态下真正在滚的元素：编辑态 #richPane 自己滚；阅读态正文 overflow:visible，
+   滚的是 #editorBody；窄屏整页滚时落在文档上。按「谁能滚」取，不靠类名猜。 */
+function paneScrollEl() {
+  const canScroll = (el) => {
+    if (!el) return false;
+    if (!/(auto|scroll)/.test(getComputedStyle(el).overflowY)) return false;
+    return el.scrollHeight > el.clientHeight + 2;
+  };
+  const pane = $('#richPane');
+  if (canScroll(pane)) return pane;
+  const wrap = $('#editorBody');
+  if (canScroll(wrap)) return wrap;
+  return document.scrollingElement || document.documentElement;
+}
+
+let scrollMemoTimer = 0;
+function memoScrollNow() {
+  clearTimeout(scrollMemoTimer);
+  scrollMemoTimer = 0;
+  const id = state.selNote;
+  if (!id || id === DRAFT_ID) return;
+  const el = paneScrollEl();
+  if (!el) return;
+  try { sessionStorage.setItem(SJ_SCROLL_K + id, String(Math.round(el.scrollTop))); } catch (_) {}
+}
+function onPaneScroll() {
+  clearTimeout(scrollMemoTimer);
+  scrollMemoTimer = setTimeout(memoScrollNow, 260);
+}
+function restoreScrollFor(id) {
+  if (!id || id === DRAFT_ID) return;
+  let top = 0;
+  try { top = Number(sessionStorage.getItem(SJ_SCROLL_K + id)) || 0; } catch (_) {}
+  if (top <= 0) return;
+  const apply = () => {
+    const el = paneScrollEl();
+    if (!el) return;
+    el.scrollTop = Math.min(top, Math.max(0, el.scrollHeight - el.clientHeight));
+  };
+  apply();
+  /* 图片 / 字体晚一帧才把高度撑开，scrollTop 会被截断，补两次 */
+  requestAnimationFrame(apply);
+  setTimeout(apply, 160);
+}
+
+['#editorBody', '#richPane'].forEach((sel) => {
+  const el = $(sel);
+  if (el) el.addEventListener('scroll', onPaneScroll, { passive: true });
+});
+window.addEventListener('scroll', onPaneScroll, { passive: true });
+window.addEventListener('hashchange', () => {
+  const id = noteIdFromHash();
+  if (id && id !== state.selNote) writeNoteHash(state.selNote || '');
+});
+
   function openNote(id, { focusTitle = false } = {}) {
+    memoScrollNow();   // 先把当前这篇的滚动位置记下来，再换 DOM
     /* 离开当前笔记：先把脏数据落盘，再切换选中项。所有打开笔记的路径
        （列表、搜索、双链、外部调用）都会经过这里，不用逐个补钩子。 */
     if (state.selNote && state.selNote !== id) void saveNow();
@@ -1678,6 +1762,8 @@
       $('#titleInput').select();
     }
     try { localStorage.removeItem('sj_opening_note'); } catch (_) {}
+    writeNoteHash(id);
+    restoreScrollFor(id);
     /* 进笔记态 = 多一层可返回：立刻压一条历史记录，别等轮询那 300ms，
        否则刚点开就侧滑会被当成退出应用。 */
     if (window.SJBackSync) window.SJBackSync();
@@ -3428,7 +3514,7 @@
 
   /* 发布版本标记：与 index.html 的 SWV 等六处同步，供维护核对，
      不参与界面，也不影响运行。 */
-  const APP_BUILD = '2026-12-05-013';
+  const APP_BUILD = '2026-12-05-014';
   /* 暴露给 index.html 的内联版本守卫：HTML 每次都是新的、脚本可能还是缓存里的旧版，
      内联脚本拿这个值一比就知道要不要弹「发现新版本」，不用等用户去点某个功能。 */
   window.__SJ_APP_BUILD__ = APP_BUILD;
@@ -4826,6 +4912,8 @@
     if (window.SJSyncCollapse) window.SJSyncCollapse();
     document.body.classList.remove('sj-head-solid');
     renderList();
+    /* 回列表：URL 上的 #n= 一起清掉，否则刷新又跳回刚才那篇 */
+    writeNoteHash('');
     /* 回到列表 = 少一层，把多压的那条记录吃掉，免得返回键要按两次才退出 */
     if (window.SJBackSync) window.SJBackSync();
   }
@@ -6753,7 +6841,10 @@
       toast('上次编辑「' + ((bad && bad.title) || '一篇笔记') + '」未结束，已停在列表；若打不开可在列表里删除');
     }
 
-    const want = keepId || state.selNote;
+    /* 落点优先级：?note= 深链 > 冷启动时 #n= 带回来的 > keepId / 内存已选中。
+       hash 只在冷启动读：会话内重载（同步、解密）不该被地址栏拉走。 */
+    const hashId = cold ? noteIdFromHash() : '';
+    const want = keepId || hashId || state.selNote;
     if (deepId && state.notes.some((n) => n.id === deepId)) {
       openNote(deepId);
     } else if (want && state.notes.some((n) => n.id === want)) {
