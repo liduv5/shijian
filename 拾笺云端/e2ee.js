@@ -122,7 +122,7 @@
       </div>`);
     m.classList.add('wide');
     m.querySelector('[data-act="close"]').addEventListener('click', window.closeModal);
-    var msg = function (t, ok) { var e = m.querySelector('#e2eeMsg'); e.textContent = t; e.style.color = ok ? '#43403a' : '#c0392b'; };
+    var msg = function (t, ok) { var e = m.querySelector('#e2eeMsg'); e.textContent = t; e.style.color = ok ? '#22303c' : '#c0392b'; };
 
     m.querySelector('#e2eeExport').addEventListener('click', async function () {
       var p = m.querySelector('#e2eePass').value;

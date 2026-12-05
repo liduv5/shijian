@@ -34,81 +34,81 @@
 }
 
 html[data-theme="light"] {
-  --bg: #f4f3ef;
-  --surface: #fffefc;
-  --surface-2: #eceae4;
-  --surface-3: #e3e0d8;
-  --border: #e2dfd6;
-  --border-strong: #d3cfc4;
-  --text: #22201c;
-  --text-2: #6c675d;
-  --text-3: #9c968a;
+  --bg: #eef2f6;
+  --surface: #ffffff;
+  --surface-2: #e6ecf3;
+  --surface-3: #dbe4ee;
+  --border: #d3dce6;
+  --border-strong: #bccadb;
+  --text: #22303c;
+  --text-2: #566573;
+  --text-3: #8a98a6;
   /* 分类层级色卡：中性灰阶（不换色相，色弱与深色模式都成立）。只两档：
      一级略深，二级及更深统一——层级主要靠缩进，颜色只做轻提示 */
-  --lv-0: #3a352d;   /* 10.9:1 一级 */
-  --lv-1: #4d483f;   /*  8.2:1 二级及更深 */
+  --lv-0: #2b3a48;   /* 10.9:1 一级 */
+  --lv-1: #4a5a68;   /*  8.2:1 二级及更深 */
   /* 2026-12-04：上一代墨绿强调色（#2f6f5e / #63b79d）全量下线。
      基础块直接就是电脑端那套中性石墨灰，手机端由 ≤980px 覆盖成华为蓝——
      两段合起来覆盖全部宽度，所以这里不再留「降级用墨绿」。 */
-  --accent: #43403a;
-  --accent-hover: #2e2c28;
-  --accent-soft: rgba(67, 64, 58, .09);
-  --accent-line: rgba(67, 64, 58, .26);
-  --star: #c8892a;
+  --accent: #3d7fc4;
+  --accent-hover: #2e66a3;
+  --accent-soft: rgba(61, 127, 196, .13);
+  --accent-line: rgba(61, 127, 196, .34);
+  --star: #e08bb0;
   /* 收藏星标单独一个金色；--star 只留给保存状态的小圆点 */
-  --star-gold: #c8892a;
+  --star-gold: #e08bb0;
   --danger: #c0442f;
-  --shadow-sm: 0 1px 2px rgba(34, 32, 28, .05);
-  --shadow-md: 0 8px 28px -10px rgba(34, 32, 28, .18);
-  --shadow-lg: 0 24px 60px -18px rgba(34, 32, 28, .28);
-  --code-bg: #23282b;
-  --sel: rgba(67, 64, 58, .13);
+  --shadow-sm: 0 1px 2px rgba(34, 48, 60, .06);
+  --shadow-md: 0 8px 28px -10px rgba(34, 48, 60, .20);
+  --shadow-lg: 0 24px 60px -18px rgba(34, 48, 60, .30);
+  --code-bg: #1e2830;
+  --sel: rgba(61, 127, 196, .16);
   /* 分类淡色：--ctN 对应 cat-core 调色板索引 0-7，卡片背景共用。
      浅色主题 = 主色 12% 混白；深色主题 = 主色 18% 混深底，避免夜间刺眼。 */
-  --ct0: #fceaeb;
-  --ct1: #fef1e8;
-  --ct2: #fdf8e6;
-  --ct3: #ebf6eb;
-  --ct4: #e8f8f9;
-  --ct5: #e9f2fc;
-  --ct6: #f3edfa;
-  --ct7: #ebecf8;
+  --ct0: #e7f0fa;
+  --ct1: #eaf3fc;
+  --ct2: #f0eef6;
+  --ct3: #fbeef3;
+  --ct4: #e9f4f1;
+  --ct5: #eef2f6;
+  --ct6: #f3eef6;
+  --ct7: #eaf1f6;
 }
 
 html[data-theme="dark"] {
-  --bg: #141618;
-  --surface: #1b1e20;
-  --surface-2: #23272a;
-  --surface-3: #2c3134;
-  --border: #2c3134;
-  --border-strong: #3a4044;
+  --bg: #14181c;
+  --surface: #1c2127;
+  --surface-2: #232a32;
+  --surface-3: #2c343d;
+  --border: #3a444f;
+  --border-strong: #4a5662;
   /* 分类淡色（深色主题）：主色 18% 混深底，不刺眼。 */
-  --ct0: #40282a;
-  --ct1: #423225;
-  --ct2: #423c23;
-  --ct3: #273a2b;
-  --ct4: #213b3e;
-  --ct5: #233343;
-  --ct6: #322c41;
-  --ct7: #272a3e;
-  --text: #e9e6e0;
-  --text-2: #a3a7a3;
-  --text-3: #767c78;
+  --ct0: #3e4552;
+  --ct1: #3f4854;
+  --ct2: #42454e;
+  --ct3: #483c45;
+  --ct4: #3e4a4b;
+  --ct5: #3f474f;
+  --ct6: #46404f;
+  --ct7: #3f4551;
+  --text: #eef2f6;
+  --text-2: #bcc8d4;
+  --text-3: #8494a3;
   /* 深色主题同理：一级略亮，二级及更深统一 */
-  --lv-0: #d8d3ca;   /* 12.2:1 */
-  --lv-1: #beb9af;   /*  9.3:1 */
-  --accent: #d5d0c7;
-  --accent-hover: #ece8e1;
-  --accent-soft: rgba(213, 208, 199, .13);
-  --accent-line: rgba(213, 208, 199, .32);
-  --star: #d8a44a;
-  --star-gold: #d8a44a;
+  --lv-0: #dfe8f0;   /* 12.2:1 */
+  --lv-1: #aebcc9;   /*  9.3:1 */
+  --accent: #6aa8e6;
+  --accent-hover: #84b8ee;
+  --accent-soft: rgba(106, 168, 230, .18);
+  --accent-line: rgba(106, 168, 230, .44);
+  --star: #eaa7c6;
+  --star-gold: #eaa7c6;
   --danger: #e07a63;
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, .25);
-  --shadow-md: 0 8px 28px -10px rgba(0, 0, 0, .55);
-  --shadow-lg: 0 24px 60px -18px rgba(0, 0, 0, .7);
-  --code-bg: #111415;
-  --sel: rgba(213, 208, 199, .18);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, .30);
+  --shadow-md: 0 8px 28px -10px rgba(0, 0, 0, .50);
+  --shadow-lg: 0 24px 60px -18px rgba(0, 0, 0, .60);
+  --code-bg: #0f1519;
+  --sel: rgba(106, 168, 230, .22);
 }
 
 * { box-sizing: border-box; }
@@ -126,6 +126,11 @@ body {
   -webkit-font-smoothing: antialiased;
   overflow: hidden;
 }
+
+
+/* 页面底用冷调渐变拉开纵深（§3）：卡片与玻璃层浮在渐变上 */
+html[data-theme="light"] body { background: linear-gradient(160deg, #e9eef4, #dfe6ee) fixed; }
+html[data-theme="dark"] body { background: linear-gradient(160deg, #12161b, #0b0e12) fixed; }
 
 ::selection { background: var(--sel); }
 
@@ -260,7 +265,7 @@ html[data-theme="dark"] .rail-btn:hover { background: rgba(255, 255, 255, .09); 
 /* 深色底上用浅色半透明，反着来是为了对比度；一样无边框 */
 html[data-theme="dark"] .rail-btn[data-tip]::after {
   background: rgba(243, 240, 235, .88);
-  color: #1c1a17;
+  color: #14212e;
   box-shadow: 0 6px 18px -10px rgba(0, 0, 0, .8);
 }
 /* 新建：整条栏里唯一的实心色块，位置固定在最上，不跟工具混在一起 */
@@ -1328,7 +1333,7 @@ html[data-theme="dark"] .tb-select {
 .sj-tip.on { opacity: 1; transform: translateY(0); }
 html[data-theme="dark"] .sj-tip {
   background: rgba(243, 240, 235, .88);
-  color: #1c1a17;
+  color: #14212e;
   box-shadow: 0 6px 18px -10px rgba(0, 0, 0, .8);
 }
 
@@ -1967,7 +1972,7 @@ html[data-theme="dark"] .sj-tip {
   }
   .print-area .markdown-body blockquote {
     background: #f8f8f5 !important;
-    border-left: 2pt solid #43403a;
+    border-left: 2pt solid #3d7fc4;
     color: #333;
   }
   .print-area .markdown-body a { color: #111; text-decoration: none; }
@@ -2382,12 +2387,12 @@ img.sj-img-picked {
   align-items: center;
   gap: 4px;
   padding: 8px 10px;
-  background: var(--surface, #fffefc);
-  border: 1px solid var(--border, #e2dfd6);
+  background: var(--surface, #ffffff);
+  border: 1px solid var(--border, #d3dce6);
   border-radius: 999px;
-  box-shadow: var(--shadow-lg, 0 24px 60px -18px rgba(34, 32, 28, .28));
+  box-shadow: var(--shadow-lg, 0 24px 60px -18px rgba(34, 48, 60, .30));
   font-size: 12px;
-  color: var(--text-2, #6c675d);
+  color: var(--text-2, #566573);
   max-width: calc(100vw - 24px);
   flex-wrap: wrap;
   justify-content: center;
@@ -2395,9 +2400,9 @@ img.sj-img-picked {
 .img-sizer.hidden { display: none; }
 .img-sizer-label { padding: 0 4px 0 2px; white-space: nowrap; }
 .img-sizer button {
-  border: 1px solid var(--border, #e2dfd6);
-  background: var(--surface, #fffefc);
-  color: var(--text, #22201c);
+  border: 1px solid var(--border, #d3dce6);
+  background: var(--surface, #ffffff);
+  color: var(--text, #22303c);
   border-radius: 999px;
   padding: 4px 10px;
   font: inherit;
@@ -2409,11 +2414,11 @@ img.sj-img-picked {
   background: var(--accent-soft, rgba(47, 111, 94, .10));
   border-color: var(--accent-line, rgba(47, 111, 94, .28));
 }
-.img-sizer button.is-ghost { color: var(--text-3, #9c968a); }
+.img-sizer button.is-ghost { color: var(--text-3, #8a98a6); }
 .img-sizer button.is-close { padding: 4px 9px; font-size: 14px; line-height: 1; }
 .img-sizer input[type="range"] {
   width: 108px;
-  accent-color: var(--accent, #43403a);
+  accent-color: var(--accent, #3d7fc4);
   margin: 0 2px;
 }
 .img-sizer-pct {
@@ -2442,25 +2447,25 @@ body.crop-open { overflow: hidden; }
   width: min(720px, calc(100vw - 32px));
   max-height: calc(100vh - 32px);
   overflow-y: auto;
-  background: var(--surface, #fffefc);
-  border: 1px solid var(--border, #e2dfd6);
+  background: var(--surface, #ffffff);
+  border: 1px solid var(--border, #d3dce6);
   border-radius: 16px;
-  box-shadow: var(--shadow-lg, 0 24px 60px -18px rgba(34, 32, 28, .28));
+  box-shadow: var(--shadow-lg, 0 24px 60px -18px rgba(34, 48, 60, .30));
   font-size: 13px;
-  color: var(--text, #22201c);
+  color: var(--text, #22303c);
 }
 .crop-head {
   display: flex; align-items: center; justify-content: space-between;
   padding: 12px 16px;
   font-size: 14px; font-weight: 700;
-  border-bottom: 1px solid var(--border, #e2dfd6);
+  border-bottom: 1px solid var(--border, #d3dce6);
 }
 .crop-head .crop-x {
   border: 0; background: transparent; cursor: pointer;
   font-size: 20px; line-height: 1; padding: 0 4px;
-  color: var(--text-3, #9c968a);
+  color: var(--text-3, #8a98a6);
 }
-.crop-head .crop-x:hover { color: var(--text, #22201c); }
+.crop-head .crop-x:hover { color: var(--text, #22303c); }
 .crop-stage {
   display: table;
   position: relative;
@@ -2499,7 +2504,7 @@ body.crop-open { overflow: hidden; }
   width: 12px; height: 12px;
   box-sizing: border-box;
   background: #fff;
-  border: 1px solid var(--accent, #43403a);
+  border: 1px solid var(--accent, #3d7fc4);
   border-radius: 2px;
   box-shadow: 0 1px 3px rgba(0, 0, 0, .3);
 }
@@ -2518,9 +2523,9 @@ body.crop-open { overflow: hidden; }
 }
 .crop-ratios { display: flex; gap: 5px; flex-wrap: wrap; }
 .crop-bar button {
-  border: 1px solid var(--border, #e2dfd6);
-  background: var(--surface, #fffefc);
-  color: var(--text, #22201c);
+  border: 1px solid var(--border, #d3dce6);
+  background: var(--surface, #ffffff);
+  color: var(--text, #22303c);
   border-radius: 999px;
   padding: 4px 11px;
   font: inherit; font-size: 12px;
@@ -2532,13 +2537,13 @@ body.crop-open { overflow: hidden; }
   border-color: var(--accent-line, rgba(47, 111, 94, .28));
 }
 .crop-bar button.on {
-  background: var(--accent, #43403a);
-  border-color: var(--accent, #43403a);
+  background: var(--accent, #3d7fc4);
+  border-color: var(--accent, #3d7fc4);
   color: #fff;
 }
 .crop-size {
   margin-left: auto;
-  color: var(--text-3, #9c968a);
+  color: var(--text-3, #8a98a6);
   font-variant-numeric: tabular-nums;
   font-size: 12px;
 }
@@ -2547,9 +2552,9 @@ body.crop-open { overflow: hidden; }
   padding: 8px 16px 14px;
 }
 .crop-foot button {
-  border: 1px solid var(--border, #e2dfd6);
-  background: var(--surface, #fffefc);
-  color: var(--text, #22201c);
+  border: 1px solid var(--border, #d3dce6);
+  background: var(--surface, #ffffff);
+  color: var(--text, #22303c);
   border-radius: 8px;
   padding: 6px 16px;
   font: inherit; font-size: 13px;
@@ -2557,8 +2562,8 @@ body.crop-open { overflow: hidden; }
 }
 .crop-foot button:hover { background: var(--accent-soft, rgba(47, 111, 94, .10)); }
 .crop-foot button.primary {
-  background: var(--accent, #43403a);
-  border-color: var(--accent, #43403a);
+  background: var(--accent, #3d7fc4);
+  border-color: var(--accent, #3d7fc4);
   color: #fff;
 }
 .crop-foot button.primary:hover { filter: brightness(1.06); }
@@ -3119,7 +3124,7 @@ body.sj-tip-open:not(.sj-note-open) .sj-fab {
 /* 深色主题的强调色偏浅，白字会糊，换深色字 */
 html[data-theme="dark"] .pwd-tip,
 html[data-theme="dark"] .pwd-tip span,
-html[data-theme="dark"] .pwd-tip button { color: #1c1a17; }
+html[data-theme="dark"] .pwd-tip button { color: #14212e; }
 .pwd-tip span { flex: 1; line-height: 1.5; }
 .pwd-tip button { flex: none; border: 0; background: rgba(255,255,255,.18); color: #fff; padding: 6px 14px; border-radius: 8px; cursor: pointer; font-size: 13px; }
 .pwd-tip button:hover { background: rgba(255,255,255,.3); }
@@ -3244,7 +3249,7 @@ html[data-theme="dark"] .pwd-tip button { color: #1c1a17; }
      照截图取色：浅灰底 / 纯白卡 / 华为蓝选中 / 中性灰文字。
      只在此媒体查询内覆盖变量，桌面端仍用米色 + 石墨灰那套中性主题。 */
   html[data-theme="light"] {
-    --bg: #f5f5f7;
+    --bg: #eef2f6;
     --surface: #ffffff;
     --surface-2: #f1f1f4;
     --surface-3: #e8e8ec;
@@ -3253,14 +3258,14 @@ html[data-theme="dark"] .pwd-tip button { color: #1c1a17; }
     --text: #1c1c1e;
     --text-2: #6c6c72;
     --text-3: #9b9ba1;
-    --accent: #0a59f7;
+    --accent: #3d7fc4;
     --accent-hover: #0846c4;
-    --accent-soft: rgba(10, 89, 247, .10);
-    --accent-line: rgba(10, 89, 247, .28);
+    --accent-soft: rgba(61, 127, 196, .13);
+    --accent-line: rgba(61, 127, 196, .34);
     --star: #e8a317;
     --star-gold: #e8a317;
     --danger: #e5484d;
-    --sel: rgba(10, 89, 247, .14);
+    --sel: rgba(61, 127, 196, .16);
     --shadow-sm: 0 1px 3px rgba(20, 20, 26, .05);
     --shadow-md: 0 8px 26px -10px rgba(20, 20, 26, .20);
     --shadow-lg: 0 20px 46px -16px rgba(20, 20, 26, .26);
@@ -3269,9 +3274,9 @@ html[data-theme="dark"] .pwd-tip button { color: #1c1a17; }
   html[data-theme="dark"] {
     --accent: #4d8fff;
     --accent-hover: #6ba4ff;
-    --accent-soft: rgba(77, 143, 255, .16);
-    --accent-line: rgba(77, 143, 255, .38);
-    --sel: rgba(77, 143, 255, .22);
+    --accent-soft: rgba(106, 168, 230, .18);
+    --accent-line: rgba(106, 168, 230, .44);
+    --sel: rgba(106, 168, 230, .22);
   }
 
   /* ---- 首页头部两段：顶栏（大标题）+ 第二段（条数 + 胶囊搜索） ---- */
@@ -4471,31 +4476,31 @@ html[data-theme="dark"] .pwd-tip button { color: #1c1a17; }
 @media (min-width: 981px) {
   /* 强调色 → 中性石墨灰：浅色用深灰（配白字清楚），深色用浅灰（深底上清楚） */
   html[data-theme="light"] {
-    --accent: #43403a;
-    --accent-hover: #2e2c28;
-    --accent-soft: rgba(67, 64, 58, .09);
-    --accent-line: rgba(67, 64, 58, .26);
-    --sel: rgba(67, 64, 58, .13);
-    --danger: #5f5a53;
-    --star: #6d6860;
-    --star-gold: #c8892a;
+    --accent: #3d7fc4;
+    --accent-hover: #2e66a3;
+    --accent-soft: rgba(61, 127, 196, .13);
+    --accent-line: rgba(61, 127, 196, .34);
+    --sel: rgba(61, 127, 196, .16);
+    --danger: #d9606a;
+    --star: #8a98a6;
+    --star-gold: #e08bb0;
   }
   html[data-theme="dark"] {
-    --accent: #d5d0c7;
-    --accent-hover: #ece8e1;
-    --accent-soft: rgba(213, 208, 199, .13);
-    --accent-line: rgba(213, 208, 199, .32);
-    --sel: rgba(213, 208, 199, .18);
-    --danger: #b8b3aa;
-    --star: #b0aba2;
-    --star-gold: #d8a44a;
+    --accent: #6aa8e6;
+    --accent-hover: #84b8ee;
+    --accent-soft: rgba(106, 168, 230, .18);
+    --accent-line: rgba(106, 168, 230, .44);
+    --sel: rgba(106, 168, 230, .22);
+    --danger: #e07f88;
+    --star: #8494a3;
+    --star-gold: #eaa7c6;
   }
   /* 深色下 accent 变浅，实心按钮要换深色字才看得清 */
   html[data-theme="dark"] .btn.primary,
   html[data-theme="dark"] .btn.primary:hover,
-  html[data-theme="dark"] .sj-browser-dl { color: #1c1a17; }
+  html[data-theme="dark"] .sj-browser-dl { color: #14212e; }
   html[data-theme="dark"] .btn.danger,
-  html[data-theme="dark"] .btn.danger:hover { color: #1c1a17; }
+  html[data-theme="dark"] .btn.danger:hover { color: #14212e; }
 
   /* 品牌区：≥981 现在也用同一枚图标（原先这里把朱砂印章藏掉、只留行楷文字）
      —— 2026-12-04 两端统一成蓝粉图标，这条覆盖整体删除，交给基础规则。 */
@@ -4513,7 +4518,7 @@ html[data-theme="dark"] .pwd-tip button { color: #1c1a17; }
   .pwd-tip { background: var(--accent); }
   html[data-theme="dark"] .pwd-tip,
   html[data-theme="dark"] .pwd-tip span,
-  html[data-theme="dark"] .pwd-tip button { color: #1c1a17; }
+  html[data-theme="dark"] .pwd-tip button { color: #14212e; }
 }
 
 /* ============================================================ 宽屏（≥1440px） */

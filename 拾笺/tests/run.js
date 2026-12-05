@@ -358,10 +358,10 @@ ok('重做走自建 HTML 快照栈，无可重做时置灰禁用',
 ok('常驻工具条样式在（横排、可换行、有最小高度）',
   /\.toolbar \{[\s\S]{0,300}display: flex;[\s\S]{0,300}flex-wrap: wrap;/.test(css));
 
-/* ---------- 7b. 收藏星标：金色 ---------- */
-console.log('\n收藏星标用金色');
+/* ---------- 7b. 收藏星标：铅笔粉（2026-12-05 配色对齐图标：全站唯一暖色） ---------- */
+console.log('\n收藏星标用铅笔粉');
 ok('两个主题都定义了 --star-gold',
-  /--star-gold: #c8892a;/.test(css) && /--star-gold: #d8a44a;/.test(css));
+  /--star-gold: #e08bb0;/.test(css) && /--star-gold: #eaa7c6;/.test(css));
 ok('收藏按钮 on 态用金色（填充 + 描边）',
   /#starBtn\.on \{ color: var\(--star-gold\); \}/.test(css)
   && /#starBtn\.on svg \{ fill: var\(--star-gold\); stroke: var\(--star-gold\); \}/.test(css));

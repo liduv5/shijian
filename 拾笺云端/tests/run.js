@@ -15,7 +15,7 @@ const crypto = require('crypto');
 
 const CLOUD = path.join(__dirname, '..');
 const DESKTOP = path.join(CLOUD, '..', '拾笺');
-const BUILD = '2026-12-04-020';
+const BUILD = '2026-12-05-001';
 const SC = 'X4WPKTHLIN';
 const SHARED = ['export.js', 'sjplus.js', 'sjplus.css', 'backlinks.js', 'conflict.js', 'diffview.js', 'fts.js',
   /* 2026-11-26：富文本⇄Markdown 的内核也收成两端一份，
@@ -213,9 +213,9 @@ ok('随手记页配色/字体/主题与拾笺主程序统一',
   /--font-ui: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei UI"/.test(quickSrc) &&
   quickSrc.match(/--font-ui:([^;]+);/)[1].replace(/\s+/g, ' ') ===
     styleSrc.match(/--font-ui:([^;]+);/)[1].replace(/\s+/g, ' ') &&
-  /* 明暗两套色卡与主程序同色值（电脑端基础块 = 中性石墨灰） */
-  /html\[data-theme="light"\] \{[\s\S]{0,240}--bg: #f4f3ef;[\s\S]{0,360}--accent: #43403a;/.test(quickSrc) &&
-  /html\[data-theme="dark"\] \{[\s\S]{0,240}--bg: #141618;[\s\S]{0,360}--accent: #d5d0c7;/.test(quickSrc) &&
+  /* 明暗两套色卡与主程序同色值（统一冷调图标蓝） */
+  /html\[data-theme="light"\] \{[\s\S]{0,240}--bg: #eef2f6;[\s\S]{0,360}--accent: #3d7fc4;/.test(quickSrc) &&
+  /html\[data-theme="dark"\] \{[\s\S]{0,240}--bg: #14181c;[\s\S]{0,360}--accent: #6aa8e6;/.test(quickSrc) &&
   /* 组件全部走变量，不再硬编码主色 */
   /background: var\(--accent\); color: #fff;/.test(quickSrc) &&
   /background: var\(--bg\); color: var\(--text\);/.test(quickSrc) &&
@@ -240,33 +240,33 @@ const GREEN_HEXES = ['#2f6f5e', '#255a4c', '#63b79d', '#7cc9b0',
   '#1b2a26', '#2f4a42', '#a9cabd', '#141a18', '#3c5a50', '#bcd8cd'];
 /* 注释里允许写「上一代墨绿 #2f6f5e 已下线」这类说明，守卫只看真正的代码 */
 const quickCode = quickSrc.replace(/\/\*[\s\S]*?\*\//g, '').replace(/<!--[\s\S]*?-->/g, '');
-ok('随手记不再有上一代墨绿：色卡改主程序石墨灰，页面/manifest 全量统一',
+ok('随手记不再有上一代墨绿：色卡随主程序图标蓝，页面/manifest 全量统一',
   /* 基础块就是电脑端那套：石墨灰 + 中性灰引导条 */
-  /html\[data-theme="light"\] \{[\s\S]{0,240}--accent: #43403a;/.test(quickSrc) &&
-  /html\[data-theme="dark"\] \{[\s\S]{0,240}--accent: #d5d0c7;/.test(quickSrc) &&
-  /--desk-bg: #f1efeb;/.test(quickSrc) &&
+  /html\[data-theme="light"\] \{[\s\S]{0,240}--accent: #3d7fc4;/.test(quickSrc) &&
+  /html\[data-theme="dark"\] \{[\s\S]{0,240}--accent: #6aa8e6;/.test(quickSrc) &&
+  /--desk-bg: #eaf0f6;/.test(quickSrc) &&
   /* 代码里一格旧绿都没有（注释除外） */
   GREEN_HEXES.every((h) => quickCode.toLowerCase().indexOf(h) < 0) &&
   /* manifest 状态栏色与主程序两份 manifest 一致 */
-  /"theme_color": "#f4f3ef"/.test(quickMfSrc) &&
-  /"background_color": "#f4f3ef"/.test(quickMfSrc) &&
+  /"theme_color": "#eef2f6"/.test(quickMfSrc) &&
+  /"background_color": "#eef2f6"/.test(quickMfSrc) &&
   /* 图标说明文案同步：不再是「绿色铅笔」 */
   quickSrc.indexOf('绿色铅笔') < 0 &&
   quickSrc.indexOf('淡粉便签笔') >= 0 &&
   /* ≥981 块只留「深色实心按钮换深色字」，手机端蓝底仍配白字 */
-  /@media \(min-width: 981px\) \{[\s\S]{0,200}html\[data-theme="dark"\] \.primary \{ color: #1c1a17; \}/.test(quickSrc));
-ok('随手记手机端（≤980px）配色与主程序手机端一致：冷灰白+华为蓝，桌面不受影响',
+  /@media \(min-width: 981px\) \{[\s\S]{0,200}html\[data-theme="dark"\] \.primary \{ color: #14212e; \}/.test(quickSrc));
+ok('随手记手机端（≤980px）配色与主程序手机端一致：统一图标蓝，手机桌面同源',
   /* 整块限定 max-width:980px */
-  /@media \(max-width: 980px\) \{[\s\S]{0,900}html\[data-theme="light"\] \{[\s\S]{0,300}--bg: #f5f5f7;[\s\S]{0,300}--accent: #0a59f7;/.test(quickSrc) &&
-  /@media \(max-width: 980px\) \{[\s\S]{0,900}html\[data-theme="dark"\] \{[\s\S]{0,300}--accent: #4d8fff;/.test(quickSrc) &&
+  /@media \(max-width: 980px\) \{[\s\S]{0,900}html\[data-theme="light"\] \{[\s\S]{0,300}--bg: #eef2f6;[\s\S]{0,300}--accent: #3d7fc4;/.test(quickSrc) &&
+  /@media \(max-width: 980px\) \{[\s\S]{0,900}html\[data-theme="dark"\] \{[\s\S]{0,300}--accent: #6aa8e6;/.test(quickSrc) &&
   /* 品牌行（含朱砂印章）已整体移除，页面从标题直接开始 */
   quickSrc.indexOf('class="brand"') < 0 &&
   quickSrc.indexOf('<div id="view"></div>') < quickSrc.indexOf('<div class="card">') + 60 &&
   /* 引导条在手机端也要换成冷灰，别留暖灰/绿底 */
-  /@media \(max-width: 980px\) \{[\s\S]{0,1200}--desk-bg: #f1f1f4;/.test(quickSrc) &&
-  /--desk-bg: #23272a;/.test(quickSrc) &&
-  /* 桌面端石墨灰基础块仍在，未被手机端块覆盖 */
-  /html\[data-theme="light"\] \{[\s\S]{0,240}--accent: #43403a;/.test(quickSrc));
+  /@media \(max-width: 980px\) \{[\s\S]{0,1200}--desk-bg: #eaf0f6;/.test(quickSrc) &&
+  /--desk-bg: #232a32;/.test(quickSrc) &&
+  /* 桌面端基础块仍在，未被手机端块覆盖 */
+  /html\[data-theme="light"\] \{[\s\S]{0,240}--accent: #3d7fc4;/.test(quickSrc));
 ok('随手记手机端卡片默认固定在偏上位置（一进入即在键盘上方，不依赖键盘事件）',
   /* 手机端 body 从居中改为顶部对齐 + 固定上边距 */
   /@media \(max-width: 980px\) \{[\s\S]{0,80}body \{ justify-content: flex-start; padding-top: clamp\(20px, 9vh, 84px\); \}/.test(quickSrc) &&
@@ -386,16 +386,16 @@ ok('两步菜单样式按截图：白卡圆角、两行、点按反馈',
   styleSrc.indexOf('.sj-manage-menu button + button') >= 0);
 
 /* 华为备忘录配色：只在窄屏媒体查询里覆盖变量，桌面端米色+墨绿主题不动 */
-ok('华为配色仅在 ≤980px 覆盖，桌面端主题不受影响',
-  /@media \(max-width: 980px\)[\s\S]{0,300}html\[data-theme="light"\] \{[\s\S]{0,400}--accent: #0a59f7;/.test(styleSrc) &&
-  styleSrc.indexOf('--bg: #f5f5f7') >= 0 &&
+ok('手机端配色块仅在 ≤980px 覆盖，桌面端不受影响',
+  /@media \(max-width: 980px\)[\s\S]{0,300}html\[data-theme="light"\] \{[\s\S]{0,400}--accent: #3d7fc4;/.test(styleSrc) &&
+  styleSrc.indexOf('--bg: #eef2f6') >= 0 &&
   styleSrc.indexOf('--surface: #ffffff') >= 0);
-ok('深色主题手机端主色同步为亮蓝',
-  /html\[data-theme="dark"\] \{\s*--accent: #4d8fff;/.test(styleSrc));
-ok('电脑端（≥981px）中性简约风：去印章朱点/行楷/绿底，强调色改石墨灰，不污染手机端',
+ok('深色主题手机端主色同步为深色蓝',
+  /html\[data-theme="dark"\] \{\s*--accent: #6aa8e6;/.test(styleSrc));
+ok('电脑端（≥981px）中性简约风：去印章朱点/行楷/绿底，强调色统一图标蓝，两端同源',
   /* 整块限定在 min-width:981px，手机端用独立的蓝色变量作用域 */
-  /@media \(min-width: 981px\) \{[\s\S]{0,900}html\[data-theme="light"\] \{[\s\S]{0,200}--accent: #43403a;/.test(styleSrc) &&
-  /@media \(min-width: 981px\) \{[\s\S]{0,900}html\[data-theme="dark"\] \{[\s\S]{0,200}--accent: #d5d0c7;/.test(styleSrc) &&
+  /@media \(min-width: 981px\) \{[\s\S]{0,900}html\[data-theme="light"\] \{[\s\S]{0,200}--accent: #3d7fc4;/.test(styleSrc) &&
+  /@media \(min-width: 981px\) \{[\s\S]{0,900}html\[data-theme="dark"\] \{[\s\S]{0,200}--accent: #6aa8e6;/.test(styleSrc) &&
   /* 品牌区改蓝粉图标：不再有行楷 h1 与朱点，≥981 也不再靠 display:none 藏 logo */
   !/\.brand-text h1/.test(styleSrc) &&
   !/\.seal\b/.test(styleSrc) &&
@@ -406,7 +406,7 @@ ok('电脑端（≥981px）中性简约风：去印章朱点/行楷/绿底，强
   /* 深色实心按钮换深色字，保证对比度 */
   /html\[data-theme="dark"\] \.btn\.primary,/.test(styleSrc) &&
   /* 手机端蓝色仍旧健在（没被误覆盖） */
-  styleSrc.indexOf('--accent: #0a59f7') >= 0);
+  styleSrc.indexOf('--accent: #3d7fc4') >= 0);
 ok('标题小三角随正文色、选中分类篇数变蓝',
   /\.sj-home-title \.sj-caret \{[\s\S]{0,120}color: var\(--text\);/.test(styleSrc) &&
   styleSrc.indexOf('.sj-cat-row.on .sj-cat-n { color: var(--accent); }') >= 0);
@@ -1243,16 +1243,16 @@ ok('附件面板与表头按钮吃掉系统点击高亮',
 ok('触屏上不再留 :hover 底色（表头两颗按钮）',
   /@media \(hover: none\) \{[\s\S]{0,160}\.attach-head \.icon-btn:hover,[\s\S]{0,80}\.attach-head \.icon-btn:focus \{ background: transparent; \}/.test(styleSrc));
 
-console.log('\n收藏星标用金色');
+console.log('\n收藏星标用铅笔粉');
 ok('--star-gold 在手机端与电脑端四套主题里都有',
-  (styleSrc.match(/--star-gold: #(?:c8892a|d8a44a|e8a317);/g) || []).length >= 4);
-ok('收藏按钮 / 列表卡 / 侧栏树三处星标都用金色',
+  (styleSrc.match(/--star-gold: #e08bb0;|--star-gold: #eaa7c6;/g) || []).length >= 4);
+ok('收藏按钮 / 列表卡 / 侧栏树三处星标都用铅笔粉',
   /#starBtn\.on \{ color: var\(--star-gold\); \}/.test(styleSrc)
   && /#starBtn\.on svg \{ fill: var\(--star-gold\); stroke: var\(--star-gold\); \}/.test(styleSrc)
   && /\.note-card-title svg \{[\s\S]{0,160}var\(--star-gold\)/.test(styleSrc)
   && /\.tree-note-title svg \{[\s\S]{0,160}var\(--star-gold\)/.test(styleSrc));
-ok('电脑端（≥981px）中性风里星标仍然是金（功能色不跟着变灰）',
-  /@media \(min-width: 981px\)[\s\S]*--star-gold: #c8892a;[\s\S]*--star-gold: #d8a44a;/.test(styleSrc));
+ok('电脑端（≥981px）星标仍然是粉（功能色不跟着变蓝）',
+  /@media \(min-width: 981px\)[\s\S]*--star-gold: #e08bb0;[\s\S]*--star-gold: #eaa7c6;/.test(styleSrc));
 
 console.log('\n编辑面收敛（Markdown / 富文本双模式已下线）');ok('顶栏不再有格式分段开关', !/id="formatSwitch"/.test(indexSrc) && !/data-format="md"/.test(indexSrc));
 ok('Markdown 源码框已从 DOM 移除', !/id="mdPane"/.test(indexSrc) && !/id="mdInput"/.test(indexSrc));
@@ -1573,7 +1573,7 @@ const noOldGreen = (s) => stripCmt(s).indexOf('#2f6f5e') < 0 && stripCmt(s).inde
 ok('旧墨绿 #2f6f5e 已全量下线：内联兜底 / 样式表 / SW / 下载页 / 共享脚本一格不留',
   noOldGreen(indexSrc)
   && /id="sjBootRetry"[^>]*background:#e3eeff/.test(indexSrc)
-  && /border-radius:14px;background:#43403a/.test(indexSrc)
+  && /border-radius:14px;background:#3d7fc4/.test(indexSrc)
   && noOldGreen(styleSrc) && noOldGreen(swSrc)
   && noOldGreen(fs.readFileSync(path.join(CLOUD, 'dl.html'), 'utf8'))
   && noOldGreen(fs.readFileSync(path.join(CLOUD, 'e2ee.js'), 'utf8'))
@@ -1620,7 +1620,7 @@ ok('样式面板暴露 window 桥，供返回手势先收面板',
   /window\.SJCloseStyleSheet = closeStyleSheet;/.test(appSrc));
 ok('口令提示条跟随强调色，不再硬编码旧墨绿',
   /\.pwd-tip \{[^}]*background: var\(--accent\)/.test(styleSrc)
-  && /html\[data-theme="dark"\] \.pwd-tip,[\s\S]{0,180}color: #1c1a17/.test(styleSrc));
+  && /html\[data-theme="dark"\] \.pwd-tip,[\s\S]{0,180}color: #14212e/.test(styleSrc));
 
 console.log('\n换块摘内联字号 / 标题层级（2026-11-25）');
 ok('换标题会清掉块内的内联 font-size，级别才看得出变化',
