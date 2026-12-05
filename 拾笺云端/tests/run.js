@@ -15,7 +15,7 @@ const crypto = require('crypto');
 
 const CLOUD = path.join(__dirname, '..');
 const DESKTOP = path.join(CLOUD, '..', '拾笺');
-const BUILD = '2026-12-05-009';
+const BUILD = '2026-12-05-010';
 const SC = 'X4WPKTHLIN';
 const SHARED = ['export.js', 'sjplus.js', 'sjplus.css', 'backlinks.js', 'conflict.js', 'diffview.js', 'fts.js',
   /* 2026-11-26：富文本⇄Markdown 的内核也收成两端一份，
@@ -1429,11 +1429,11 @@ ok('有应用级 HTML 快照栈与 richUndo/richRedo',
   && /function richUndo\(\)/.test(appSrc) && /function richRedo\(\)/.test(appSrc)
   && /function richHistRestore\(idx\)/.test(appSrc));
 ok('onRichInput 统一记录快照（覆盖裁剪/宽度/格式等程序化改动）',
-  /richHistRecord\(html\);/.test(appSrc) && /const html = \$\('#richPane'\)\.innerHTML/.test(appSrc));
+  /richHistRecord\(html\);/.test(appSrc) && /const html = serializeRich\(\);/.test(appSrc));
 ok('打字合并窗口 500ms，避免一字一撤',
   /richHistTyping/.test(appSrc) && /\}, 500\);/.test(appSrc));
 ok('进编辑态重建撤销栈（干净起点）',
-  /function toRichEditor\(\)/.test(appSrc) && /richHistReset\(pane\.innerHTML\)/.test(appSrc));
+  /function toRichEditor\(\)/.test(appSrc) && /richHistReset\(serializeRich\(pane\)\)/.test(appSrc));
 ok('两端按钮接新撤销栈，且桌面端两处初始化',
   /if \(a === 'nh-undo'\) richUndo\(\)/.test(appSrc)
   && /if \(a === 'nh-redo'\) richRedo\(\)/.test(appSrc)
@@ -2298,17 +2298,30 @@ ok('阅读态附件只读：附件动作、添加附件收掉，大图「下载�
   && /async function deleteAttachment\(a\) \{[\s\S]{0,240}if \(!document\.body\.classList\.contains\('sj-note-edit'\)\) return;/.test(appSrc)
   && /addEventListener\('paste', async \(e\) => \{[\s\S]{0,260}if \(!document\.body\.classList\.contains\('sj-note-edit'\)\) return;/.test(appSrc));
 
-/* 粘贴白名单清洗（2026-12-05）：与桌面端同一份行为，保留结构语义、剥内联样式。 */
+/* 粘贴白名单清洗（2026-12-05 二版）：与桌面端同一份行为。
+   只保留结构语义 + 自家 class/勾选框；外部内容另走纯文本分段，不进这里。 */
 ok('粘贴走白名单清洗（与桌面端同一份 sjPasteSanitize）',
   /function sjPasteSanitize\(html\) \{[\s\S]{0,400}ALLOWED_TAGS:/.test(appSrc)
-  && /const clean = sjPasteSanitize\(html\);/.test(appSrc)
+  && /ALLOWED_ATTR: \[[^\]]*'class'/.test(appSrc)
+  && /ALLOWED_TAGS: \[[^\]]*'input'/.test(appSrc)
   && !/FORBID_TAGS: \['style', 'script', 'meta', 'link'\]/.test(appSrc));
 
-/* 粘贴分流（2026-12-05 用户规则，与桌面端同一份）。 */
-ok('粘贴分流：干净内容原样、外部内容清成纯文本',
-  /function sjNormRichHtml\(s\) \{/.test(appSrc)
-  && /if \(sjNormRichHtml\(html\) === sjNormRichHtml\(clean\)\) \{[\s\S]{0,200}insertHTML', false, clean\)/.test(appSrc)
-  && /insertText', false, plain\)/.test(appSrc));
+/* 粘贴分流（2026-12-05 二版）：按剪贴板私有标记认来源，不再靠清洗前后等价猜。
+   一版三处错判（自家表格/代码块/任务列表降级纯文本、外部内联样式放进来、
+   Chrome 的 meta 壳让自家内容判脏）在桌面端测试里有完整说明。 */
+ok('粘贴分流：自家内容带标记还原结构，外部内容一律纯文本分段',
+  /const SJ_CLIP_MARK = '<!--sj-note-frag-->';/.test(appSrc)
+  && /addEventListener\('copy', onRichClipboard\)/.test(appSrc)
+  && /addEventListener\('cut', onRichClipboard\)/.test(appSrc)
+  && /if \(html\.indexOf\(SJ_CLIP_MARK\) >= 0\) \{[\s\S]{0,220}insertHTML', false, sjPasteSanitize\(frag\)\)/.test(appSrc)
+  && /function insertPlainBlocks\(text\)/.test(appSrc)
+  && !/sjNormRichHtml/.test(appSrc));
+
+/* 装饰物不入库（与桌面端同一份 serializeRich / stripRichDecor） */
+ok('序列化剔除装饰物（复制按钮 / data-img-idx），载入自愈',
+  /function stripRichDecor\(root\) \{[\s\S]{0,260}copy-code[\s\S]{0,160}data-img-idx/.test(appSrc)
+  && /function serializeRich\(rootEl\) \{[\s\S]{0,260}stripRichDecor\(box\)\.innerHTML/.test(appSrc)
+  && /const html = serializeRich\(\);/.test(appSrc));
 
 /* 编辑态纸面（2026-12-01 与桌面端同步）：≥981 才把编辑区压成画布色、正文列做成纸；
    手机是通栏，且窄屏另有一套 body[data-paper] 纸张底色在用，不能被这条盖掉。 */
@@ -2361,6 +2374,44 @@ ok('正文太短、gap 降不到 4 时，滚到底标题也要走满（收尾兜
     /<img class="logo" src="\/icons\/brand-nobg\.png/.test(indexSrc) &&
     !/brand-text h1/.test(styleSrc));
 })();
+
+/* —— 编辑系统体检整改（2026-12-05）：与桌面端同一份行为 ——
+   撤销统一 / 粒度上界 / 光标还原、标题回车降级、Tab 接管、表格增删行列、
+   草稿兜底。云端另有自己的待办列表与样式面板，不在此列。 */
+ok('撤销/重做快捷键收进自建栈（与桌面端同一套）',
+  /e\.key\.toLowerCase\(\) === 'z' \|\| e\.key\.toLowerCase\(\) === 'y'/.test(appSrc)
+  && /if \(e\.key\.toLowerCase\(\) === 'y' \|\| e\.shiftKey\) richRedo\(\); else richUndo\(\);/.test(appSrc)
+  && /classList\.contains\('sj-note-edit'\)/.test(appSrc));
+
+ok('撤销粒度有上界：打字段累计 40 次强制另起一步',
+  /const RICH_HIST_RUN_MAX = 40;/.test(appSrc)
+  && /if \(richHistRunChars > RICH_HIST_RUN_MAX\) \{ richHistActive = false; richHistRunChars = 0; \}/.test(appSrc));
+
+ok('撤销/重做还原光标与滚动位置',
+  /function caretPath\(root\)/.test(appSrc)
+  && /function restoreCaret\(root, info\)/.test(appSrc)
+  && /const caret = caretPath\(pane\);[\s\S]{0,600}pane\.scrollTop = scroll;/.test(appSrc));
+
+ok('标题里回车降级成普通段落（不再生出空 h1）',
+  /function handleInHeading\(e\)/.test(appSrc)
+  && /if \(isEmptyBlock\(el\)\) \{[\s\S]{0,160}el\.replaceWith\(p\);/.test(appSrc)
+  && /if \(handleInHeading\(e\)\) return;/.test(appSrc));
+
+ok('Tab 接管：表格跳格（末格补一行）与列表缩进',
+  /function handleInTableTab\(e\)/.test(appSrc)
+  && /function handleInListTab\(e\)/.test(appSrc)
+  && /document\.execCommand\(e\.shiftKey \? 'outdent' : 'indent'\)/.test(appSrc));
+
+ok('表格操作条：增删行列与删表',
+  /function tableOp\(op\)/.test(appSrc)
+  && /data-t="row-add"/.test(appSrc)
+  && /data-t="col-del"/.test(appSrc)
+  && /\.tbl-bar \{/.test(styleSrc));
+
+ok('草稿兜底：上限 1MB、写入去抖、关页前 flush',
+  /const EDIT_DRAFT_MAX = 1024 \* 1024;/.test(appSrc)
+  && /function flushEditDraft\(\)/.test(appSrc)
+  && /setTimeout\(flushEditDraft, 400\)/.test(appSrc));
 
 console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败');
 process.exit(fail ? 1 : 0);

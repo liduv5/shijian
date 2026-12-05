@@ -1188,6 +1188,42 @@ html[data-theme="dark"] .tb-select {
 }
 .markdown-body tr:last-child td { border-bottom: none; }
 
+/* 表格操作条（2026-12-05）：光标落在表格里时浮在表格上方。
+   只做增删行列与删表，纯粹的结构操作，不带格式，所以用中性色。 */
+.tbl-bar {
+  position: fixed;
+  z-index: 46;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 5px;
+  border-radius: var(--r-md);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-md);
+}
+.tbl-bar.hidden { display: none; }
+.tbl-bar button {
+  border: 0;
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1;
+  padding: 5px 7px;
+  border-radius: var(--r-sm);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.tbl-bar button:hover { background: var(--surface-2); color: var(--text); }
+.tbl-bar .tbl-bar-del { color: var(--danger); }
+.tbl-bar .tbl-bar-sep {
+  width: 1px;
+  height: 14px;
+  margin: 0 3px;
+  background: var(--border);
+}
+
 .markdown-body hr {
   border: none;
   border-top: 1px solid var(--border);

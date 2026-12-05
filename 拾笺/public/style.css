@@ -1665,6 +1665,111 @@ html[data-theme="dark"] .tb-select {
 }
 .markdown-body tr:last-child td { border-bottom: none; }
 
+/* 待办列表（2026-12-05）：列表符号换成方框，点方框打勾。
+   勾选状态落在 li 的 class 上随正文存，不用 <input>（剪贴板白名单会剪、
+   Tab 键序也会被占）。阅读态用的是 .markdown-body，两处一起给。 */
+.rich-pane ul.sj-task,
+.markdown-body ul.sj-task { list-style: none; padding-left: 0; }
+.rich-pane ul.sj-task li,
+.markdown-body ul.sj-task li { position: relative; padding-left: 26px; }
+.rich-pane ul.sj-task li::before,
+.markdown-body ul.sj-task li::before {
+  content: '☐';
+  position: absolute;
+  left: 2px;
+  top: 0;
+  width: 22px;
+  height: 22px;
+  line-height: 22px;
+  text-align: center;
+  font-size: 15px;
+  color: var(--text-2);
+}
+.rich-pane ul.sj-task li.done::before,
+.markdown-body ul.sj-task li.done::before { content: '☑'; color: var(--accent); }
+.rich-pane ul.sj-task li.done,
+.markdown-body ul.sj-task li.done { color: var(--text-3); text-decoration: line-through; }
+
+/* 笔记内查找替换条（2026-12-05）：Ctrl+F 唤出，贴在正文右上 */
+.find-bar {
+  position: fixed;
+  top: 68px;
+  right: 26px;
+  z-index: 47;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 8px;
+  border-radius: var(--r-md);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-md);
+  font-size: 13px;
+}
+.find-bar.hidden { display: none; }
+.find-bar input {
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  padding: 4px 8px;
+  border-radius: var(--r-sm);
+  width: 132px;
+  outline: none;
+}
+.find-bar input:focus { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+.find-bar .find-count { color: var(--text-3); font-size: 12px; min-width: 34px; text-align: center; }
+.find-bar button {
+  border: 0;
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 12px;
+  padding: 4px 7px;
+  border-radius: var(--r-sm);
+  cursor: pointer;
+}
+.find-bar button:hover { background: var(--surface-2); color: var(--text); }
+.find-bar .find-close { color: var(--text-3); }
+.find-bar .find-sep { width: 1px; height: 14px; margin: 0 3px; background: var(--border); }
+
+/* 表格操作条（2026-12-05）：光标落在表格里时浮在表格上方。
+   只做增删行列与删表，纯粹的结构操作，不带格式，所以用中性色。 */
+.tbl-bar {
+  position: fixed;
+  z-index: 46;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 5px;
+  border-radius: var(--r-md);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-md);
+}
+.tbl-bar.hidden { display: none; }
+.tbl-bar button {
+  border: 0;
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1;
+  padding: 5px 7px;
+  border-radius: var(--r-sm);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.tbl-bar button:hover { background: var(--surface-2); color: var(--text); }
+.tbl-bar .tbl-bar-del { color: var(--danger); }
+.tbl-bar .tbl-bar-sep {
+  width: 1px;
+  height: 14px;
+  margin: 0 3px;
+  background: var(--border);
+}
+
 .markdown-body hr {
   border: none;
   border-top: 1px solid var(--border);

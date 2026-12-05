@@ -316,7 +316,7 @@ ok('阅读态分类不回手型、不给 ▾',
 
 /* ---------- 6. 数据格式没被动过（回归保护） ---------- */
 console.log('\n数据格式与保存链路未受影响');
-ok('富文本仍存 innerHTML', /const html = \$\('#richPane'\)\.innerHTML;[\s\S]{0,80}note\.content = html;/.test(js));
+ok('富文本仍存 innerHTML（经 serializeRich 剔除界面装饰后写回）', /const html = serializeRich\(\);[\s\S]{0,80}note\.content = html;/.test(js));
 ok('存储层单一化：正文恒为富文本，无 md 渲染分支',
   /function noteHtml\(/.test(js)
   && /DOMPurify\.sanitize\(note\.content \? String\(note\.content\) : ''\)/.test(js)
@@ -342,7 +342,7 @@ ok('旧的格式切换函数已摘掉', !/function switchFormat\(/.test(js));
 ok('md 专属的插入助手已摘掉', !/function prefixLine\(/.test(js) && !/function wrapSel\(/.test(js));
 ok('富文本补上了表格插入', /function insertRichTable\(/.test(js));
 ok('正文只经富文本容器写回', !/note\.content = \$\('#mdInput'\)\.value;/.test(js)
-  && /const html = \$\('#richPane'\)\.innerHTML;/.test(js));
+  && /const html = serializeRich\(\);/.test(js));
 
 /* ---------- 7. 与手机端同源的视觉约定 ---------- */
 console.log('\n与手机端一致的约定');
@@ -1248,7 +1248,9 @@ ok('saveNow 返回真实落库 id，✅ 用返回值推（新建笔记不漏推�
   /return await settleDraft\(false\);/.test(js)
   && /if \(!note\) return null;[\s\S]{0,80}if \(!state\.dirty\) return note\.id;/.test(js)
   && /renderList\(\);[\s\S]{0,60}return note\.id;/.test(js)
-  && /catch \(e\) \{[\s\S]{0,200}return null;[\s\S]{0,20}\}\s*\}/.test(js)
+  /* 保存失败只在仍是当前笔记时标脏，切走了就把那篇的草稿写住 —— 否则「未保存」
+     会被按到新笔记头上，失败那篇的改动再没有落盘机会。 */
+  && /catch \(e\) \{[\s\S]{0,260}if \(state\.selNote === savingId\) \{[\s\S]{0,120}writeEditDraft\(note\);/.test(js)
   && !/const saveId = cur \? cur\.id : null;/.test(js));
 ok('自动推送不弹冲突窗，云端更新过的那篇跳过留给手动同步',
   /if \(ct > \(localTs\.get\(id\) \|\| 0\) \+ 1000\) skipIds\.add\(id\);/.test(syncJs)
@@ -1447,15 +1449,35 @@ ok('阅读态附件只读：插入/下载/删除、添加附件收掉，大图�
 ok('粘贴走白名单清洗（保留结构、剥颜色字体字号）',
   /function sjPasteSanitize\(html\) \{[\s\S]{0,400}ALLOWED_TAGS:/.test(js)
   && /ALLOWED_URI_REGEXP: [^\n]*https\?/.test(js)
-  && /const clean = sjPasteSanitize\(html\);/.test(js)
   && !/FORBID_TAGS: \['style', 'script', 'meta', 'link'\]/.test(js));
 
-/* 粘贴分流（2026-12-05 用户规则）：符合本软件编辑标准（白名单清洗前后等价）
-   → 原样粘贴；外部脏内容 → 统一清除格式只插纯文本。 */
-ok('粘贴分流：干净内容原样、外部内容清成纯文本',
-  /function sjNormRichHtml\(s\) \{/.test(js)
-  && /if \(sjNormRichHtml\(html\) === sjNormRichHtml\(clean\)\) \{[\s\S]{0,200}insertHTML', false, clean\)/.test(js)
-  && /insertText', false, plain\)/.test(js));
+/* 粘贴分流二版（2026-12-05）：按剪贴板私有标记认来源，不再靠「清洗前后
+   是否等价」猜。一版实测三处错判：自家表格/代码块/任务列表被判脏降级成
+   纯文本、外部内联样式被判干净放进来、Chrome 的 meta 壳让自家内容也判脏。 */
+ok('粘贴分流：自家内容带标记还原结构，外部内容一律纯文本分段',
+  /const SJ_CLIP_MARK = '<!--sj-note-frag-->';/.test(js)
+  && /addEventListener\('copy', onRichClipboard\)/.test(js)
+  && /addEventListener\('cut', onRichClipboard\)/.test(js)
+  && /clipboardData\.setData\('text\/html', SJ_CLIP_MARK \+ box\.innerHTML\)/.test(js)
+  && /if \(html\.indexOf\(SJ_CLIP_MARK\) >= 0\) \{[\s\S]{0,220}insertHTML', false, sjPasteSanitize\(frag\)\)/.test(js)
+  && /function insertPlainBlocks\(text\)/.test(js)
+  && !/sjNormRichHtml/.test(js));
+
+/* 白名单必须放行本软件自己产出的结构：表格类名、代码高亮类名、任务勾选框。
+   一版正是漏了 class 与 input，导致「符合本软件标准的内容」反而被判脏。 */
+ok('粘贴白名单放行 class 与任务勾选框（自家结构不被判脏）',
+  /ALLOWED_ATTR: \[[^\]]*'class'[^\]]*\]/.test(js)
+  && /ALLOWED_TAGS: \[[^\]]*'input'/.test(js)
+  && /'table', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td'/.test(js));
+
+/* 装饰物不入库：代码块「复制」按钮与 data-img-idx 只属于界面。
+   序列化统一走 serializeRich（克隆后剔除），载入 normalizeRich 时也剔一遍，
+   历史脏数据在下一次保存时自愈。 */
+ok('序列化剔除装饰物（复制按钮 / data-img-idx），载入自愈',
+  /function stripRichDecor\(root\) \{[\s\S]{0,260}copy-code[\s\S]{0,160}data-img-idx/.test(js)
+  && /function serializeRich\(rootEl\) \{[\s\S]{0,260}stripRichDecor\(box\)\.innerHTML/.test(js)
+  && /box\.innerHTML = html;[\s\S]{0,260}stripRichDecor\(box\);/.test(js)
+  && /const html = serializeRich\(\);/.test(js));
 
 /* 收起态左留白单独一档（2026-12-01 用户：展开态合适、收起态太小，两者不必一致）：
    收起后编辑区从窗口左缘起算，沿用展开态的 6.5vw 会贴边，改 12.5vw 起。 */
@@ -1548,6 +1570,63 @@ ok('数据目录可被 SHIJIAN_DATA_DIR 覆盖',
     fs.existsSync(path.join(pub, 'icons', 'brand.svg')) &&
     fs.statSync(path.join(pub, 'icons', 'brand.svg')).size > 500);
 })();
+
+/* —— 编辑系统体检整改（2026-12-05 A/B/C 批）——
+   A 批：粘贴分流按标记认来源、装饰物不入库（见上方粘贴段）；
+   B 批：撤销统一 + 粒度上界 + 光标还原，块级按键（标题回车 / Tab），
+         表格增删行列，笔记内查找替换；
+   C 批：待办列表、草稿兜底、保存失败的归属。
+   这一组钉的是「按键与栈的行为边界」，别在后续重构里悄悄退化。 */
+ok('撤销/重做快捷键收进自建栈（Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y）',
+  /e\.key\.toLowerCase\(\) === 'z' \|\| e\.key\.toLowerCase\(\) === 'y'/.test(js)
+  && /if \(e\.key\.toLowerCase\(\) === 'y' \|\| e\.shiftKey\) richRedo\(\); else richUndo\(\);/.test(js)
+  && /pane === document\.activeElement \|\| pane\.contains\(sel && sel\.anchorNode\)/.test(js));
+
+ok('撤销粒度有上界：打字段累计 40 次强制另起一步',
+  /const RICH_HIST_RUN_MAX = 40;/.test(js)
+  && /if \(richHistRunChars > RICH_HIST_RUN_MAX\) \{ richHistActive = false; richHistRunChars = 0; \}/.test(js));
+
+ok('撤销/重做还原光标与滚动位置',
+  /function caretPath\(root\)/.test(js)
+  && /function restoreCaret\(root, info\)/.test(js)
+  && /const caret = caretPath\(pane\);[\s\S]{0,600}pane\.scrollTop = scroll;/.test(js));
+
+ok('标题里回车降级成普通段落（不再生出空 h1）',
+  /function handleInHeading\(e\)/.test(js)
+  && /if \(isEmptyBlock\(el\)\) \{[\s\S]{0,160}el\.replaceWith\(p\);/.test(js)
+  && /if \(handleInHeading\(e\)\) return;/.test(js));
+
+ok('Tab 接管：表格跳格（末格补一行）与列表缩进',
+  /function handleInTableTab\(e\)/.test(js)
+  && /function handleInListTab\(e\)/.test(js)
+  && /document\.execCommand\(e\.shiftKey \? 'outdent' : 'indent'\)/.test(js)
+  && /if \(i < cells\.length - 1\) \{ placeCaret\(cells\[i \+ 1\]\); return true; \}/.test(js));
+
+ok('表格操作条：增删行列与删表',
+  /function tableOp\(op\)/.test(js)
+  && /data-t="row-add"/.test(js)
+  && /data-t="col-del"/.test(js)
+  && /function positionTblBar\(\)/.test(js)
+  && /\.tbl-bar \{/.test(css));
+
+ok('笔记内查找替换：Ctrl+F 只在正文里找，可逐个跳与全部替换',
+  /function openFind\(\)/.test(js)
+  && /function findScan\(keepIdx\)/.test(js)
+  && /function findReplaceAll\(\)/.test(js)
+  && /if \(mod && e\.key\.toLowerCase\(\) === 'f'\)/.test(js)
+  && /\.find-bar \{/.test(css));
+
+ok('桌面端补上待办列表：按钮 + 点方框打勾，状态存 li 的 class',
+  /btn\(I\.check, '待办列表', \(\) => toggleTaskList\(/.test(js)
+  && /function toggleTaskList\(\)/.test(js)
+  && /closest\('#richPane ul\.sj-task > li'\)/.test(js)
+  && /ul\.sj-task li::before/.test(css));
+
+ok('草稿兜底：上限 1MB、写入去抖、关页前 flush',
+  /const EDIT_DRAFT_MAX = 1024 \* 1024;/.test(js)
+  && /function flushEditDraft\(\)/.test(js)
+  && /setTimeout\(flushEditDraft, 400\)/.test(js)
+  && /flushEditDraft\(\);/.test(js));
 
 console.log(`\n结果：${pass} 通过，${fail} 失败`);
 process.exit(fail ? 1 : 0);

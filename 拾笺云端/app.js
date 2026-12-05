@@ -1493,7 +1493,9 @@
      编辑的那一份内容存进 localStorage 做崩溃恢复，不新增任何 PATCH、定时器或
      写盘时机 —— 保存时机红线一字未动。空白新建草稿不暂存，避免 -70 语义回退。 */
   const EDIT_DRAFT_KEY = 'sj_edit_draft_v1';
-  const EDIT_DRAFT_MAX = 200 * 1024;
+  /* 上限 200KB → 1MB：localStorage 单源配额一般 5MB，1MB 的 JSON 存得下。
+     200KB 对带图的富文本早就不够，超限是静默不存 —— 大笔记等于没有兜底。 */
+  const EDIT_DRAFT_MAX = 1024 * 1024;
 
   function readEditDraft() {
     try {
@@ -1513,7 +1515,12 @@
       localStorage.removeItem(EDIT_DRAFT_KEY);
     } catch (_) {}
   }
-  function saveEditDraft(note) {
+  /* 草稿写 localStorage 走 400ms 去抖：markDirty 是每次按键都调，
+     大笔记逐键写 1MB 会卡输入。pending 只留最后一次，关页前 flush 一次。 */
+  let draftTimer = null;
+  let draftPending = null;
+
+  function writeEditDraft(note) {
     try {
       if (!note) return;
       if (state.selNote === DRAFT_ID && isBlankNote(note)) { clearEditDraft(DRAFT_ID); return; }
@@ -1527,6 +1534,19 @@
       if (raw.length > EDIT_DRAFT_MAX) return;  // 超大正文不冒 localStorage 配额风险
       localStorage.setItem(EDIT_DRAFT_KEY, raw);
     } catch (_) { /* 配额满 / 隐私模式：静默忽略，绝不影响编辑 */ }
+  }
+
+  function saveEditDraft(note) {
+    draftPending = note;
+    if (draftTimer) return;
+    draftTimer = setTimeout(flushEditDraft, 400);
+  }
+
+  function flushEditDraft() {
+    if (draftTimer) { clearTimeout(draftTimer); draftTimer = null; }
+    const n = draftPending;
+    draftPending = null;
+    if (n) writeEditDraft(n);
   }
   function offerEditDraft() {
     const d = readEditDraft();
@@ -1686,6 +1706,22 @@
     return noteHtml(note) || '<p><br></p>';
   }
 
+  /* 装饰物（代码块「复制」按钮、图片 data-img-idx）只属于界面，不属于正文。
+     入库 / 进撤销栈 / 写草稿前统一从这里过一遍。 */
+  function stripRichDecor(root) {
+    if (!root) return root;
+    root.querySelectorAll('.copy-code').forEach((b) => b.remove());
+    root.querySelectorAll('[data-img-idx]').forEach((el) => el.removeAttribute('data-img-idx'));
+    return root;
+  }
+  /* 正文序列化的唯一出口：克隆一份再剔装饰，不动屏幕上正在编辑的 DOM。 */
+  function serializeRich(rootEl) {
+    const el = rootEl || $('#richPane');
+    if (!el) return '';
+    const box = el.cloneNode(true);
+    return stripRichDecor(box).innerHTML;
+  }
+
   /* 正文 HTML 进编辑面前先过一遍体检，两件事必须在这里做：
        ① 内联 caret-color —— 历史版本里 color 命令会把 caret-color 一起写进 span，
           这份内容同步到别的端可能把光标设成隐形，点进去像「落不下去」。统一抹掉。
@@ -1774,6 +1810,10 @@
     if (!html) return '';
     const box = document.createElement('div');
     box.innerHTML = html;
+    /* 装饰物不入库（2026-12-05）：decorate() 往代码块里塞的「复制」按钮、
+       图片上的 data-img-idx 都只是界面，序列化进 note.content 会污染字数与同步。
+       载入时先剔一遍，历史脏数据下次保存自愈。 */
+    stripRichDecor(box);
     box.querySelectorAll('[style]').forEach((el) => {
       if (el.style.getPropertyValue('caret-color')) el.style.removeProperty('caret-color');
       if (!(el.getAttribute('style') || '').replace(/;\s*$/, '').trim()) el.removeAttribute('style');
@@ -1853,8 +1893,15 @@
       clearEditDraft(savingId);
       renderList();
     } catch (e) {
-      state.dirty = true;
-      setSaveState('error', '保存失败，请重试');
+      /* 切走之后别再按「未保存」到新笔记头上（与桌面端同一条规则），
+         失败那篇的正文写进草稿，下次启动还能恢复。 */
+      if (state.selNote === savingId) {
+        state.dirty = true;
+        setSaveState('error', '保存失败，请重试');
+      } else {
+        writeEditDraft(note);
+        flushEditDraft();
+      }
       toast(e.message);
     }
   }
@@ -1868,7 +1915,7 @@
     syncEmptyHint();
     const note = currentNote();
     if (!note) return;
-    const html = $('#richPane').innerHTML;
+    const html = serializeRich();
     note.content = html;
     note.format = 'rich';
     note.updatedAt = Date.now();
@@ -1885,6 +1932,45 @@
      · 离散操作（裁剪等）紧跟打字时，先结算打字再记新步，互不吞并。 */
   let richHist = [], richHistIdx = -1, richHistTyping = false, richHistActive = false, richHistTimer = null;
   const RICH_HIST_MAX = 80;
+
+  /* 光标存档：撤销/重做整块换 innerHTML，换完必须把光标放回原处，
+     否则每撤一次光标就飞到开头。用「子节点索引链」记位置，
+     新内容里路径失效时退回末尾。 */
+  function caretPath(root) {
+    const sel = window.getSelection();
+    if (!root || !sel || !sel.rangeCount) return null;
+    const r = sel.getRangeAt(0);
+    if (!root.contains(r.startContainer)) return null;
+    const path = [];
+    let node = r.startContainer;
+    while (node && node !== root) {
+      const parent = node.parentNode;
+      if (!parent) return null;
+      path.unshift(Array.prototype.indexOf.call(parent.childNodes, node));
+      node = parent;
+    }
+    return { path, offset: r.startOffset };
+  }
+
+  function restoreCaret(root, info) {
+    if (!root || !info) return false;
+    let node = root;
+    for (let i = 0; i < info.path.length; i++) {
+      const idx = info.path[i];
+      if (!node || !node.childNodes || idx < 0 || idx >= node.childNodes.length) return false;
+      node = node.childNodes[idx];
+    }
+    try {
+      const max = node.nodeType === 3 ? node.length : node.childNodes.length;
+      const r = document.createRange();
+      r.setStart(node, Math.max(0, Math.min(info.offset, max)));
+      r.collapse(true);
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(r);
+      return true;
+    } catch (_) { return false; }
+  }
 
   function richHistReset(html) {
     richHist = [html == null ? '' : html];
@@ -1905,11 +1991,21 @@
     richHistSyncBtns();
   }
 
+  /* 当前打字段累计的输入次数。合并窗口只有 500ms —— 手不停的时候它永远
+     不结算，一次撤销能退掉几十秒的内容。到上限强制另起一步，给撤销粒度
+     一个上界（用户 2026-12-05 提的「撤销一下丢一大段」）。 */
+  let richHistRunChars = 0;
+  const RICH_HIST_RUN_MAX = 40;
+
   function richHistRecord(html) {
     if (!richHist.length) return;
     if (html === richHist[richHistIdx]) return;
     const fromTyping = richHistTyping;
     richHistTyping = false;   // 本次已消费；每次 input 事件会重新置位
+    if (fromTyping && richHistActive) {
+      richHistRunChars += 1;
+      if (richHistRunChars > RICH_HIST_RUN_MAX) { richHistActive = false; richHistRunChars = 0; }
+    }
     if (fromTyping && richHistActive) {
       /* 同一打字段的后续字节：只把栈顶更新成最新内容，不新增历史项。
          撤销一次退回整段输入之前，而不是退一个字。 */
@@ -1927,6 +2023,7 @@
     } else {
       /* 离散操作（裁剪/格式/宽度/插图）：关掉可能未结束的打字段，独立记一步 */
       richHistActive = false;
+      richHistRunChars = 0;
       richHistCommit(html);
     }
   }
@@ -1943,14 +2040,20 @@
   function richHistRestore(idx) {
     const pane = $('#richPane');
     if (!pane || idx < 0 || idx >= richHist.length) return false;
+    /* 换 innerHTML 会把光标和滚动一起清掉：先存位置，换完再放回去。 */
+    const caret = caretPath(pane);
+    const scroll = pane.scrollTop;
     richHistIdx = idx;
     richHistTyping = false;
     richHistActive = false;
+    richHistRunChars = 0;
     clearTimeout(richHistTimer);
     richHistTimer = null;
     const html = richHist[idx];
     pane.innerHTML = html;
     decorate(pane);
+    if (!restoreCaret(pane, caret)) caretToEnd(pane);
+    pane.scrollTop = scroll;
     const note = currentNote();
     if (note) { note.content = html; note.format = 'rich'; note.updatedAt = Date.now(); }
     wordCount();
@@ -2801,78 +2904,224 @@
     return false;
   }
 
-  $('#richPane').addEventListener('keydown', (e) => {
-    if (e.key !== 'Enter') return;
-    if (e.isComposing || e.keyCode === 229) return; // 输入法选词中，交给浏览器
-    if (handleInCodeBlock(e)) return;
-    handleInQuote(e);
-  });
+  /* ---------------- 标题回车 / Tab 接管（2026-12-05） ----------------
+     和引用块同源的老毛病，都是 contenteditable 的默认行为不合用：
+       · H1~H6 里回车，浏览器原地再开一个同级空标题 —— 在段首敲回车只会
+         多出一个空 h1，看上去像「退不出标题」；
+       · 列表里按 Tab，焦点直接跳出正文到工具栏，缩进无从下手；
+       · 表格里按 Tab 同样跳出正文，格子之间没法跳。
+     这里接管：标题回车降级成普通段落；Tab 在表格里跳格（末格补一行）、
+     在列表里缩进 / 反缩进，其它情况不拦（焦点可以正常离开编辑器）。 */
+  function handleInHeading(e) {
+    const pane = $('#richPane');
+    const sel = window.getSelection();
+    if (!pane || !sel || !sel.rangeCount) return false;
+    const range = sel.getRangeAt(0);
+    if (!range.collapsed) return false;
+    const node = range.startContainer;
+    let el = node && node.nodeType === 1 ? node : node && node.parentElement;
+    while (el && el !== pane && !/^H[1-6]$/.test(el.tagName || '')) el = el.parentElement;
+    if (!el || el === pane) return false;
 
-  /* 粘贴白名单（2026-12-05）：只保留结构与语义，颜色字体字号背景
-     一律剥掉——粘贴即默认排版，与桌面端同一份行为。 */
-  function sjPasteSanitize(html) {
-    return DOMPurify.sanitize(html, {
-      ALLOWED_TAGS: ['p', 'span', 'br', 'hr', 'h1', 'h2', 'h3', 'h4', 'ul', 'ol', 'li',
-        'strong', 'b', 'em', 'i', 'u', 's', 'strike', 'del', 'blockquote',
-        'pre', 'code', 'a', 'img', 'table', 'thead', 'tbody', 'tr', 'th', 'td'],
-      /* style 放行：与桌面端同一份行为，内部颜色/字号/对齐样式不丢。 */
-      ALLOWED_ATTR: ['href', 'src', 'alt', 'colspan', 'rowspan', 'title', 'style'],
-      ALLOWED_URI_REGEXP: /^(?:(?:https?|ftp):|data:image\/)/i,
-    });
-  }
-
-  /* 粘贴分流（2026-12-05 用户规则，与桌面端同一份）：剪贴板 HTML 过白名单后
-     与原文归一化对比——等价（符合本软件编辑标准）→ 原样粘贴；
-     不等价（Word/网页脏样式）→ 统一清除格式，只插纯文本。 */
-  function sjNormRichHtml(s) {
-    const d = document.createElement('div');
-    d.innerHTML = String(s || '');
-    const walk = (n) => {
-      Array.from(n.childNodes).forEach((c) => {
-        if (c.nodeType === 8) { c.remove(); return; } /* 注释节点（Word 的 StartFragment 等） */
-        walk(c);
-      });
-    };
-    walk(d);
-    return d.innerHTML.replace(/\s+/g, ' ').trim();
-  }
-
-  /* 粘贴净化 + 图片上传 */
-  $('#richPane').addEventListener('paste', async (e) => {
-    /* 阅读态只读：不接受到粘贴内容（正文此时 contenteditable=false，正常也不会触发，
-       这里守一道，防止浏览器差异或外接键盘把内容写进只读区） */
-    if (!document.body.classList.contains('sj-note-edit')) return;
-    const files = Array.from(e.clipboardData.files || []);
-    if (files.length) {
+    /* 空标题里回车：降级成普通段落，别留一个空标题 */
+    if (isEmptyBlock(el)) {
       e.preventDefault();
-      await uploadFiles(files, { insert: true });
-      return;
+      const p = document.createElement('p');
+      p.appendChild(document.createElement('br'));
+      el.replaceWith(p);
+      placeCaret(p);
+      onRichInput();
+      return true;
     }
-    const html = e.clipboardData.getData('text/html');
-    const text = e.clipboardData.getData('text/plain');
+    /* 光标之后没有内容：标题下方另起普通段落 */
+    const probe = document.createRange();
+    probe.selectNodeContents(el);
+    try { probe.setStart(range.endContainer, range.endOffset); } catch (_) { return false; }
+    if (!probe.toString().replace(/[\s\u00a0\u200b]+/g, '')) {
+      e.preventDefault();
+      placeCaret(paragraphAfter(el));
+      onRichInput();
+      return true;
+    }
+    /* 光标在标题中间：后半段切成普通段落，标题留前半 */
+    if (range.startContainer.nodeType !== 3) return false;
+    const tail = document.createRange();
+    tail.setStart(range.startContainer, range.startOffset);
+    tail.setEnd(el, el.childNodes.length);
+    const frag = tail.extractContents();
+    const np = document.createElement('p');
+    if (frag.textContent || frag.querySelector('img,br')) np.appendChild(frag);
+    if (!np.firstChild) np.appendChild(document.createElement('br'));
+    el.after(np);
+    placeCaret(np);
     e.preventDefault();
-    if (html) {
-      const clean = sjPasteSanitize(html);
-      if (sjNormRichHtml(html) === sjNormRichHtml(clean)) {
-        /* 符合本软件编辑标准：原样粘贴（保留结构与允许的样式） */
-        document.execCommand('insertHTML', false, clean);
-      } else {
-        /* 外部内容：统一清除格式，只插纯文本（text 缺失时从 html 兜底提取） */
-        let plain = text;
-        if (!plain) {
-          const t = document.createElement('div');
-          t.innerHTML = html;
-          plain = t.textContent || '';
-        }
-        document.execCommand('insertText', false, plain);
+    onRichInput();
+    return true;
+  }
+
+  function caretTableCell() {
+    const pane = $('#richPane');
+    const sel = window.getSelection();
+    if (!pane || !sel || !sel.rangeCount) return null;
+    const node = sel.anchorNode;
+    const el = node && node.nodeType === 1 ? node : node && node.parentElement;
+    const cell = el && el.closest ? el.closest('td,th') : null;
+    return cell && pane.contains(cell) ? cell : null;
+  }
+
+  function handleInTableTab(e) {
+    const cell = caretTableCell();
+    if (!cell) return false;
+    const table = cell.closest('table');
+    if (!table) return false;
+    e.preventDefault();
+    const cells = Array.from(table.querySelectorAll('td,th'));
+    const i = cells.indexOf(cell);
+    if (e.shiftKey) {
+      if (i > 0) placeCaret(cells[i - 1]);
+      return true;
+    }
+    if (i < cells.length - 1) { placeCaret(cells[i + 1]); return true; }
+    /* 最后一格再按 Tab：补一行，光标进新行第一格（Word / 飞书都这么做） */
+    const row = cell.parentElement;
+    const tr = document.createElement('tr');
+    const n = Math.max(1, row.children.length);
+    for (let k = 0; k < n; k++) {
+      const td = document.createElement('td');
+      td.appendChild(document.createElement('br'));
+      tr.appendChild(td);
+    }
+    (table.tBodies[0] || row.parentElement || table).appendChild(tr);
+    placeCaret(tr.firstElementChild);
+    onRichInput();
+    return true;
+  }
+
+  function handleInListTab(e) {
+    const pane = $('#richPane');
+    const sel = window.getSelection();
+    if (!pane || !sel || !sel.rangeCount) return false;
+    const node = sel.anchorNode;
+    const el = node && node.nodeType === 1 ? node : node && node.parentElement;
+    const li = el && el.closest ? el.closest('li') : null;
+    if (!li || !pane.contains(li)) return false;
+    e.preventDefault();
+    document.execCommand(e.shiftKey ? 'outdent' : 'indent');
+    onRichInput();
+    return true;
+  }
+
+  /* ---------------- 表格操作条（2026-12-05） ----------------
+     以前表格只能插 3×3，插完没法增删行列，要改只能删表重来。
+     光标落进表格时，在表格上方浮一条操作条：加行 / 删行 / 加列 / 删列 / 删表。 */
+  let tblBar = null;
+  let tblBarTimer = null;
+
+  function ensureTblBar() {
+    if (tblBar && tblBar.isConnected) return tblBar;
+    tblBar = document.createElement('div');
+    tblBar.className = 'tbl-bar hidden';
+    tblBar.innerHTML = '<button data-t="row-add" data-tip="在下方插入一行">+ 行</button>'
+      + '<button data-t="row-del" data-tip="删除当前行">− 行</button>'
+      + '<button data-t="col-add" data-tip="在右侧插入一列">+ 列</button>'
+      + '<button data-t="col-del" data-tip="删除当前列">− 列</button>'
+      + '<i class="tbl-bar-sep"></i>'
+      + '<button data-t="del" class="tbl-bar-del" data-tip="删除整张表格">删表</button>';
+    /* 按钮不抢焦点：一按就失焦的话选区没了，操作对象也就没了 */
+    tblBar.addEventListener('mousedown', (e) => e.preventDefault());
+    tblBar.addEventListener('click', (e) => {
+      const b = e.target.closest('button');
+      if (b) tableOp(b.getAttribute('data-t'));
+    });
+    document.body.appendChild(tblBar);
+    return tblBar;
+  }
+
+  function hideTblBar() { if (tblBar) tblBar.classList.add('hidden'); }
+
+  function tableOp(op) {
+    const cell = caretTableCell();
+    if (!cell) return;
+    const table = cell.closest('table');
+    if (!table) return;
+    const row = cell.parentElement;
+    const col = Array.prototype.indexOf.call(row.children, cell);
+    const colCount = row.children.length;
+    const pick = (r, i) => (r ? r.children[Math.max(0, Math.min(i, r.children.length - 1))] : null);
+
+    if (op === 'row-add') {
+      const tr = document.createElement('tr');
+      for (let i = 0; i < colCount; i++) {
+        const td = document.createElement('td');
+        td.appendChild(document.createElement('br'));
+        tr.appendChild(td);
       }
-    } else if (looksLikeMarkdown(text)) {
-      /* 识别为 Markdown：渲染成 HTML 再插入，保留排版 */
-      document.execCommand('insertHTML', false, renderMarkdown(text));
-    } else {
-      document.execCommand('insertText', false, text);
+      row.after(tr);
+      placeCaret(tr.children[col]);
+    } else if (op === 'row-del') {
+      const body = row.parentElement;
+      if (body.children.length <= 1) { table.remove(); hideTblBar(); onRichInput(); return; }
+      const nextRow = row.nextElementSibling || row.previousElementSibling;
+      row.remove();
+      placeCaret(pick(nextRow, col));
+    } else if (op === 'col-add' || op === 'col-del') {
+      if (op === 'col-del' && colCount <= 1) { table.remove(); hideTblBar(); onRichInput(); return; }
+      Array.from(table.rows).forEach((r) => {
+        if (op === 'col-add') {
+          const td = document.createElement('td');
+          td.appendChild(document.createElement('br'));
+          if (r.children[col]) r.children[col].after(td); else r.appendChild(td);
+        } else if (r.children[col]) {
+          r.children[col].remove();
+        }
+      });
+      const anchorRow = row.isConnected ? row : table.rows[0];
+      placeCaret(pick(anchorRow, op === 'col-add' ? col : col - 1));
+    } else if (op === 'del') {
+      const next = paragraphAfter(table);
+      table.remove();
+      placeCaret(next);
+      hideTblBar();
     }
     onRichInput();
+    positionTblBar();
+  }
+
+  function positionTblBar() {
+    const cell = caretTableCell();
+    const table = cell && cell.closest('table');
+    if (!table || !document.body.classList.contains('sj-note-edit')) { hideTblBar(); return; }
+    const bar = ensureTblBar();
+    bar.classList.remove('hidden');
+    const r = table.getBoundingClientRect();
+    const w = bar.offsetWidth;
+    const h = bar.offsetHeight;
+    const left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8));
+    let top = r.top - h - 6;
+    if (top < 8) top = Math.min(r.bottom + 6, window.innerHeight - h - 8);
+    bar.style.left = left + 'px';
+    bar.style.top = top + 'px';
+  }
+
+  function scheduleTblBar() {
+    clearTimeout(tblBarTimer);
+    tblBarTimer = setTimeout(positionTblBar, 80);
+  }
+  document.addEventListener('selectionchange', scheduleTblBar);
+  window.addEventListener('scroll', scheduleTblBar, true);
+
+  $('#richPane').addEventListener('keydown', (e) => {
+    if (e.isComposing || e.keyCode === 229) return; // 输入法选词中，交给浏览器
+    if (e.key === 'Tab') {
+      /* 表格跳格 / 列表缩进；都不命中就不拦，焦点可以正常离开正文 */
+      if (handleInTableTab(e)) return;
+      handleInListTab(e);
+      return;
+    }
+    if (e.key !== 'Enter') return;
+    if (handleInHeading(e)) return;
+    if (handleInCodeBlock(e)) return;
+    handleInQuote(e);
   });
 
   /* 粘贴纯文本时判断它是不是 Markdown 语法。
@@ -2883,6 +3132,7 @@
   function looksLikeMarkdown(text) {
     const t = String(text || '');
     if (!t.trim() || t.length > 20000) return false;
+    /* 有任一明确的 md 标记才认；普通段落（含句号、逗号）不认。 */
     return /(^|\n)\s{0,3}#{1,6}\s+\S/.test(t)          /* 标题 */
       || /(^|\n)\s{0,3}([-*+]|\d+\.)\s+\S/.test(t)    /* 列表 */
       || /(^|\n)\s{0,3}>\s+\S/.test(t)                 /* 引用 */
@@ -2892,6 +3142,107 @@
       || /!\[[^\]]*\]\([^)]+\)/.test(t)               /* 图片 */
       || /\[[^\]]+\]\([^)]+\)/.test(t);               /* 链接 */
   }
+
+  /* ---------------- 粘贴分流（2026-12-05 二版）----------------
+     一版靠「清洗前后是否等价」猜来源，实测三类错判（无头 Edge 逐条跑过）：
+       ① 自己产出的表格/代码块/任务列表——class=sj-table/hljs、input 勾选框
+          被白名单剥掉 → 判脏 → 整段降级成纯文本；
+       ② 外部内容只带内联样式（<p style="color:red">）→ 判干净 → 脏样式进来；
+       ③ Chrome 剪贴板壳（<meta>、<html><body>）→ 自家内容被判脏。
+     改为认标记：本软件复制/剪切时在 text/html 前写 SJ_CLIP_MARK，粘贴时
+     只看这个标记。有标记 → 白名单还原结构（颜色/字号/表格类名都在）；
+     无标记 → 一律按外部内容处理，只取纯文本按段落重建。
+     标记可伪造，但它只决定「保留哪些格式」，内容仍过 DOMPurify，无注入面。 */
+  const SJ_CLIP_MARK = '<!--sj-note-frag-->';
+
+  /* 白名单：结构与语义 + 本软件自己会写的 class（sj-table / sj-task / hljs-*）
+     与勾选框。外部内容走不到这里（外部只取纯文本），所以放行 class 不会
+     把 Word 的 mso 垃圾带进来。 */
+  function sjPasteSanitize(html) {
+    return DOMPurify.sanitize(html, {
+      ALLOWED_TAGS: ['p', 'span', 'br', 'hr', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
+        'ul', 'ol', 'li', 'strong', 'b', 'em', 'i', 'u', 's', 'strike', 'del', 'ins',
+        'mark', 'sup', 'sub', 'blockquote', 'pre', 'code', 'a', 'img',
+        'table', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td', 'caption',
+        'figure', 'figcaption', 'dl', 'dt', 'dd', 'input'],
+      ALLOWED_ATTR: ['href', 'src', 'alt', 'colspan', 'rowspan', 'title', 'style',
+        'class', 'type', 'checked', 'disabled', 'start'],
+      ALLOWED_URI_REGEXP: /^(?:(?:https?|ftp):|data:image\/)/i,
+    });
+  }
+
+  /* 外部内容 → 纯文本按段落重建。整段塞一个文本节点会把换行全折成空格
+     （Word/网页整篇粘进来就是一坨），有换行就拆段落；连续空行压成一个。 */
+  function insertPlainBlocks(text) {
+    const t = String(text || '').replace(/\r\n?/g, '\n');
+    if (!t.trim()) return;
+    if (!/\n/.test(t)) { document.execCommand('insertText', false, t); return; }
+    /* 一行一段：空行直接丢——每行已是独立 <p>，再补空段就成了双倍行距。 */
+    const out = t.split('\n')
+      .map((ln) => ln.replace(/[ \t]+/g, ' ').trim())
+      .filter((ln) => ln)
+      .map((ln) => '<p>' + escapeHtml(ln) + '</p>')
+      .join('');
+    if (!out) return;
+    document.execCommand('insertHTML', false, out);
+  }
+
+  /* 复制/剪切：把选区包成带标记的片段，粘贴时据此认亲。
+     只接管编辑态；阅读态保持浏览器默认复制。 */
+  function onRichClipboard(e) {
+    if (!document.body.classList.contains('sj-note-edit')) return;
+    const sel = window.getSelection();
+    if (!sel || !sel.rangeCount) return;
+    const r = sel.getRangeAt(0);
+    if (r.collapsed) return;
+    const box = document.createElement('div');
+    box.appendChild(r.cloneContents());
+    stripRichDecor(box);
+    e.clipboardData.setData('text/html', SJ_CLIP_MARK + box.innerHTML);
+    e.clipboardData.setData('text/plain', sel.toString() || box.textContent || '');
+    e.preventDefault();
+    if (e.type === 'cut') { document.execCommand('delete'); onRichInput(); }
+  }
+  $('#richPane').addEventListener('copy', onRichClipboard);
+  $('#richPane').addEventListener('cut', onRichClipboard);
+
+  /* 粘贴净化 + 图片上传 + Markdown 识别 */
+  $('#richPane').addEventListener('paste', async (e) => {
+    /* 阅读态只读：不接受到粘贴内容（正文此时 contenteditable=false，正常也不会触发，
+       这里守一道，防止浏览器差异或外接键盘把内容写进只读区） */
+    if (!document.body.classList.contains('sj-note-edit')) return;
+    const files = Array.from(e.clipboardData.files || []);
+    if (files.length) {
+      e.preventDefault();
+      await uploadFiles(files, { insert: true });
+      return;
+    }
+    const html = e.clipboardData.getData('text/html') || '';
+    const text = e.clipboardData.getData('text/plain') || '';
+    e.preventDefault();
+    if (html.indexOf(SJ_CLIP_MARK) >= 0) {
+      /* 本软件自己的内容：按白名单还原，结构和允许的样式都留着 */
+      const frag = html.slice(html.indexOf(SJ_CLIP_MARK) + SJ_CLIP_MARK.length);
+      document.execCommand('insertHTML', false, sjPasteSanitize(frag));
+      decorate($('#richPane'));      /* 粘贴进来的代码块补高亮与复制按钮 */
+    } else if (html) {
+      /* 外部内容：不信任它的 HTML，只取纯文本（text 缺失时从 html 兜底） */
+      let plain = text;
+      if (!plain) {
+        const t = document.createElement('div');
+        t.innerHTML = html;
+        plain = t.textContent || '';
+      }
+      insertPlainBlocks(plain);
+    } else if (looksLikeMarkdown(text)) {
+      /* 识别为 Markdown：渲染成 HTML 再插入，保留排版 */
+      document.execCommand('insertHTML', false, renderMarkdown(text));
+      decorate($('#richPane'));
+    } else {
+      insertPlainBlocks(text);
+    }
+    onRichInput();
+  });
 
   /* ---------------------------------------------------------- 悬停提示
      原生 title 是系统画的带黑框白底方块：样式一处都改不了，出现在附件卡片上
@@ -3059,7 +3410,7 @@
 
   /* 发布版本标记：与 index.html 的 SWV 等六处同步，供维护核对，
      不参与界面，也不影响运行。 */
-  const APP_BUILD = '2026-12-05-009';
+  const APP_BUILD = '2026-12-05-010';
   /* 暴露给 index.html 的内联版本守卫：HTML 每次都是新的、脚本可能还是缓存里的旧版，
      内联脚本拿这个值一比就知道要不要弹「发现新版本」，不用等用户去点某个功能。 */
   window.__SJ_APP_BUILD__ = APP_BUILD;
@@ -5915,6 +6266,18 @@
       exec(e.key === 'b' ? 'bold' : 'italic');
       return;
     }
+    /* Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y：编辑态统一走自建快照栈（与桌面端同一套）。
+       之前键盘走浏览器原生、按钮走自建栈，混用会毁掉 redo 分支。 */
+    if (mod && (e.key.toLowerCase() === 'z' || e.key.toLowerCase() === 'y')) {
+      if (!document.body.classList.contains('sj-note-edit')) return;
+      const pane = $('#richPane');
+      const sel = window.getSelection();
+      const inPane = pane && (pane === document.activeElement || pane.contains(sel && sel.anchorNode));
+      if (!inPane) return;
+      e.preventDefault();
+      if (e.key.toLowerCase() === 'y' || e.shiftKey) richRedo(); else richUndo();
+      return;
+    }
     if (e.key === 'Escape') {
       if (LB && !LB.classList.contains('hidden')) { lightboxClose(); return; }
       if (AA_SHEET && !AA_SHEET.classList.contains('hidden')) { aaClose(); return; }
@@ -5926,7 +6289,10 @@
   /* 关页 / 切后台兜底：编辑期间没有定时写盘，这几个事件是最后的落盘机会。
      手机端 beforeunload 常不触发，pagehide 与 visibilitychange 必须都挂；
      不再弹原生确认框——内容已经自动存了，弹框只会挡住用户。 */
-  const saveOnHide = () => { if (state.dirty) void saveNow(); };
+  const saveOnHide = () => {
+    flushEditDraft();                       /* 去抖中的草稿先落 localStorage，别丢最后一屏 */
+    if (state.dirty) void saveNow();
+  };
   window.addEventListener('beforeunload', saveOnHide);
   window.addEventListener('pagehide', saveOnHide);
   document.addEventListener('visibilitychange', () => {
@@ -7456,7 +7822,7 @@
         pane.innerHTML = noteHtml(note);
         decorate(pane);
         /* 每次进编辑态重建撤销栈：正文刚从存储载入，这是本次编辑的干净起点 */
-        richHistReset(pane.innerHTML);
+        richHistReset(serializeRich(pane));
       }
       applyFormat();
       renderToolbar();

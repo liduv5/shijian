@@ -1,5 +1,5 @@
 {
-  "count": 73,
+  "count": 75,
   "note": "同名不同实现函数登记表。cause: screen=屏幕自适应, platform=运行时能力/存储, state=状态管理封装, ui=交互/渲染细节",
   "functions": [
     {
@@ -135,7 +135,7 @@
       "cause": "ui"
     },
     {
-      "name": "looksLikeMarkdown",
+      "name": "liftList",
       "cause": "ui"
     },
     {
@@ -145,6 +145,10 @@
     {
       "name": "mergeTags",
       "cause": "state"
+    },
+    {
+      "name": "normalizeRich",
+      "cause": "platform"
     },
     {
       "name": "noteHtml",
@@ -161,6 +165,10 @@
     {
       "name": "notesInScope",
       "cause": "ui"
+    },
+    {
+      "name": "onRichClipboard",
+      "cause": "platform"
     },
     {
       "name": "onRichInput",
@@ -201,6 +209,10 @@
     {
       "name": "patchNoteTags",
       "cause": "ui"
+    },
+    {
+      "name": "positionTblBar",
+      "cause": "platform"
     },
     {
       "name": "rebuildLhOptions",
@@ -277,10 +289,6 @@
     {
       "name": "showCtx",
       "cause": "ui"
-    },
-    {
-      "name": "sjPasteSanitize",
-      "cause": "platform"
     },
     {
       "name": "syncNoteMode",
