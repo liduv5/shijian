@@ -147,6 +147,11 @@
          「全部笔记」看内容摘要与分类路径，「文件夹」看分类本身。 -->
     <section class="home" id="emptyState">
       <header class="home-head">
+        <!-- 进到文件夹里面才出现（renderHome 控制 .hidden）：首页是主操作面，
+             侧栏树可能已收起或滚走，没有向上的出口就只能去树里翻父级。 -->
+        <button class="icon-btn sm home-up hidden" id="homeUpBtn" data-tip="返回上一级" aria-label="返回上一级">
+          <svg viewBox="0 0 24 24" class="ico"><path d="M20 12H5"/><path d="M11 6l-6 6 6 6"/></svg>
+        </button>
         <div class="home-tabs" role="tablist" aria-label="视图">
           <button class="home-tab on" id="homeTabNotes" data-home-tab="notes" role="tab" aria-selected="true">全部笔记</button>
           <button class="home-tab" id="homeTabFolders" data-home-tab="folders" role="tab" aria-selected="false">文件夹</button>

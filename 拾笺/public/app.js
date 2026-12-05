@@ -1012,6 +1012,16 @@
     /* 多选态：网格卡也要能看出「勾了哪几篇」。跟列表卡一致，靠 class 表达，
        每次 renderList 都会重跑本函数，勾选后自然重绘，不需要额外钩子。 */
     grid.classList.toggle('batch-mode', batchMode);
+    /* 当前 scope 是不是一个真实文件夹。伪节点（全部 / 收藏 / 未分类）、标签、
+       搜索都不算 —— 它们没有「上一级」可回。文件夹层级也按它算：在真实文件夹
+       里就列它的子文件夹，否则列根层。 */
+    const curFolder = (scope && scope !== 'all' && !String(scope).startsWith('tag:')
+      && scope !== 'starred' && scope !== 'uncat')
+      ? state.categories.find((c) => c.id === scope) || null
+      : null;
+    const folds = state.categories
+      .filter((c) => (c.parentId || null) === (curFolder ? scope : null))
+      .sort(byOrder);
     const tn = $('#homeTabNotes'), tf = $('#homeTabFolders');
     if (tn) {
       tn.textContent = `${scopeName(scope)} ${notes.length}`;
@@ -1019,16 +1029,25 @@
       tn.setAttribute('aria-selected', String(homeTab === 'notes'));
     }
     if (tf) {
+      /* 标签文字必须每次渲染都写。这行以前在「文件夹」视图的分支里，而默认
+         视图是「全部笔记」→ 标签一直是 index.html 里的裸「文件夹」，点一下
+         才冒出数字，刷新又没了（2026-12-05 用户反馈）。 */
+      tf.textContent = `文件夹 ${folds.length}`;
       tf.classList.toggle('on', homeTab === 'folders');
       tf.setAttribute('aria-selected', String(homeTab === 'folders'));
     }
+    /* 进到文件夹里面才给「返回上一级」；根层文件夹回到「全部」。 */
+    const upBtn = $('#homeUpBtn');
+    if (upBtn) {
+      const upId = curFolder ? (curFolder.parentId || 'all') : '';
+      const upCat = upId && upId !== 'all' ? state.categories.find((c) => c.id === upId) : null;
+      upBtn.classList.toggle('hidden', !curFolder);
+      upBtn.dataset.up = upId;
+      upBtn.dataset.tip = upCat ? `返回上一级：${upCat.name}` : '返回上一级';
+      upBtn.setAttribute('aria-label', upBtn.dataset.tip);
+    }
 
     if (homeTab === 'folders') {
-      const isCat = scope && scope !== 'all' && !String(scope).startsWith('tag:')
-        && scope !== 'starred' && scope !== 'uncat';
-      const pid = isCat ? scope : null;
-      const folds = state.categories.filter((c) => (c.parentId || null) === pid).sort(byOrder);
-      if (tf) tf.textContent = `文件夹 ${folds.length}`;
       if (!folds.length) {
         grid.innerHTML = '<div class="home-empty">这一层还没有文件夹。点右上角「+ 新建文件夹」建一个，比如「工作」「学习」。</div>';
         return;
@@ -6083,6 +6102,25 @@ window.addEventListener('hashchange', () => {
   /* 首页卡片网格：视图切换、卡片点击（笔记→打开，文件夹→进去）、两个新建按钮 */
   if ($('#homeTabNotes')) $('#homeTabNotes').addEventListener('click', () => { homeTab = 'notes'; renderHome(); });
   if ($('#homeTabFolders')) $('#homeTabFolders').addEventListener('click', () => { homeTab = 'folders'; renderHome(); });
+  /* 返回上一级：只改 scope，不切视图（从「文件夹」进的就还留在文件夹里）。
+     走和侧栏树点击同一条路，openOnly / accordion 保持「一次只展开一层」。 */
+  if ($('#homeUpBtn')) {
+    $('#homeUpBtn').addEventListener('click', () => {
+      const to = $('#homeUpBtn').dataset.up || 'all';
+      if (to === 'all') {
+        setOpen('all', true);
+        accordion('all');
+        setState({ selCat: 'all' });
+      } else {
+        openOnly(to, true);
+        setState({ selCat: to });
+      }
+      setState({ search: '' });
+      const si = $('#searchInput'); if (si) si.value = '';
+      const grid = $('#homeGrid'); if (grid) grid.scrollTop = 0;
+      renderTree(); renderList(); afterPickCategory();
+    });
+  }
   if ($('#homeGrid')) {
     $('#homeGrid').addEventListener('click', (e) => {
       const card = e.target.closest('.home-card');

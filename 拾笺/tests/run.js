@@ -1657,6 +1657,20 @@ ok('卡片右键：首页卡/最近笔记/列表卡/树节点统一归 ctxTarget
   && /document\.addEventListener\('contextmenu', \(e\) => \{\s*if \(e\.shiftKey\) return;[\s\S]{0,120}?ctxTargetOf\(e\.target\)/.test(js)
   && !/document\.addEventListener\('contextmenu', \(e\) => \{[\s\S]{0,240}?closest\(/.test(js)
   && /if \(tgt\.kind === 'note'\) return noteMenu\(e\.clientX, e\.clientY, tgt\.note\);/.test(js));
+
+/* 2026-12-05：首页「文件夹」标签的数量以前只在「文件夹」视图的分支里写，而默认
+   视图是「全部笔记」→ 刷新后标签一直是 HTML 里的裸「文件夹」，点一下才出现数字，
+   再刷新又没了。现在两个视图都写一次。同时补「返回上一级」：进子文件夹后侧栏树
+   可能已收起或滚走，首页没有向上的出口就只能去树里翻父级。 */
+ok('首页文件夹标签常驻数量，进子文件夹后出现返回上一级',
+  /tf\.textContent = `文件夹 \$\{folds\.length\}`;/.test(js)
+  && js.indexOf('tf.textContent = `文件夹 ${folds.length}`') < js.indexOf("if (homeTab === 'folders') {")
+  && /const folds = state\.categories[\s\S]{0,140}?\(curFolder \? scope : null\)/.test(js)
+  && /id="homeUpBtn"/.test(html)
+  && /upBtn\.classList\.toggle\('hidden', !curFolder\)/.test(js)
+  && /upBtn\.dataset\.up = upId;/.test(js)
+  && /\$\('#homeUpBtn'\)\.addEventListener\('click'/.test(js)
+  && /\.home-up \{/.test(css));
 /* 2026-12-05：刷新回首页的根因是 selNote 只在内存、boot 只恢复分类。
    现在 URL #n=<id> 记当前笔记，滚动位置走 sessionStorage。这里钉住四件事：
    写/清 hash、boot 读 hash 的优先级、滚动容器按「谁能滚」取、切笔记前先存滚动。 */

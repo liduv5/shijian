@@ -812,6 +812,10 @@ html[data-theme="dark"] #homeNewNote:hover {
   white-space: nowrap;
   transition: background .14s, color .14s;
 }
+/* 「返回上一级」只在进了文件夹之后出现；隐藏走 .hidden（display:none），
+   不占位，根层的标签位置和以前完全一样。 */
+.home-up { color: var(--text-2); margin-right: -2px; }
+.home-up:hover { color: var(--text); }
 .home-tab:hover { color: var(--text); }
 .home-tab.on { background: var(--surface); color: var(--text); font-weight: 700; }
 .home-acts { margin-left: auto; display: flex; gap: 8px; }
