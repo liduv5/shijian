@@ -15,7 +15,7 @@ const crypto = require('crypto');
 
 const CLOUD = path.join(__dirname, '..');
 const DESKTOP = path.join(CLOUD, '..', '拾笺');
-const BUILD = '2026-12-05-010';
+const BUILD = '2026-12-05-011';
 const SC = 'X4WPKTHLIN';
 const SHARED = ['export.js', 'sjplus.js', 'sjplus.css', 'backlinks.js', 'conflict.js', 'diffview.js', 'fts.js',
   /* 2026-11-26：富文本⇄Markdown 的内核也收成两端一份，
@@ -2412,6 +2412,23 @@ ok('草稿兜底：上限 1MB、写入去抖、关页前 flush',
   /const EDIT_DRAFT_MAX = 1024 \* 1024;/.test(appSrc)
   && /function flushEditDraft\(\)/.test(appSrc)
   && /setTimeout\(flushEditDraft, 400\)/.test(appSrc));
+
+/* —— 正文右键菜单（2026-12-05，与桌面端同一套规则）—— */
+ok('正文右键菜单：编辑/阅读两套项，Shift+右键放行原生（云端）', 
+  /function bodyCtxMenu\(x, y, tgt\)/.test(appSrc)
+  && /if \(!edit\) \{[\s\S]{0,900}'复制全文'/.test(appSrc)
+  && /'复制为 Markdown'/.test(appSrc)
+  && /onClick: \(\) => richUndo\(\)/.test(appSrc)
+  && /if \(e\.shiftKey\) return;/.test(appSrc));
+
+ok('正文右键：图片走灯箱、附件行复用行内按钮（云端）', 
+  /tgt\.closest\('img'\)/.test(appSrc)
+  && /lightboxOpen\(src, img\.alt/.test(appSrc)
+  && /#attachList \.att/.test(appSrc)
+  && /'删除附件'/.test(appSrc));
+
+ok('格式操作不并入打字撤销步（云端 exec 先关合并窗口）', 
+  /function exec\(cmd, value\) \{[\s\S]{0,700}richHistActive = false;\s*richHistRunChars = 0;/.test(appSrc));
 
 console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败');
 process.exit(fail ? 1 : 0);

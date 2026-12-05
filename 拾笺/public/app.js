@@ -3227,6 +3227,8 @@
     if (!sel || !sel.rangeCount) return;
     const collapsed = sel.getRangeAt(0).collapsed;
     const block = collapsed ? selectBlockAtCaret() : null;
+    richHistActive = false;      /* 清格式是离散动作，别并进打字段（同 exec） */
+    richHistRunChars = 0;
     try { document.execCommand('styleWithCSS', false, false); } catch (_) {}
     try { document.execCommand('removeFormat'); } catch (_) {}
     const after = sel.rangeCount ? sel.getRangeAt(0) : null;
@@ -3313,6 +3315,12 @@
   function exec(cmd, value) {
     const pane = $('#richPane');
     prepareRange();
+    /* execCommand 自己也会派发 input 事件，被合并窗口当成「用户还在打字」：
+       敲完几个字马上设标题，两步并成一步，撤销一下连刚打的字一起退掉
+       （右键「设为标题」后撤销退到空白页，就是这么来的）。
+       格式/块级操作都是离散动作，先关掉合并窗口再执行。 */
+    richHistActive = false;
+    richHistRunChars = 0;
     try { document.execCommand('styleWithCSS', false, false); } catch (_) {}
     document.execCommand(cmd, false, value);
     onRichInput();
@@ -4242,7 +4250,20 @@
     e.clipboardData.setData('text/html', SJ_CLIP_MARK + box.innerHTML);
     e.clipboardData.setData('text/plain', sel.toString() || box.textContent || '');
     e.preventDefault();
-    if (e.type === 'cut') { document.execCommand('delete'); onRichInput(); }
+    /* 剪切自己删选区：在 cut 事件里再调 execCommand('delete') 属于嵌套命令，
+       Chrome 会拒掉（右键菜单点「剪切」只复制不删就是这么来的）。直接用 Range
+       删刚才复制的那一段，所见即所得。 */
+    if (e.type === 'cut') {
+      try { r.deleteContents(); } catch (_) {}
+      /* 整篇被剪空时补回一个空段落：没有块级节点的话光标无处可落，
+         再打字会插到容器里变成裸文本，段距也跟着丢。 */
+      const box2 = $('#richPane');
+      if (box2 && !box2.textContent.trim() && !box2.querySelector('img,table,pre,ul,ol,blockquote,hr')) {
+        box2.innerHTML = '<p><br></p>';
+        caretToEnd(box2);
+      }
+      onRichInput();
+    }
   }
   $('#richPane').addEventListener('copy', onRichClipboard);
   $('#richPane').addEventListener('cut', onRichClipboard);
@@ -5424,6 +5445,201 @@
       { label: '移动到…', icon: I.folder, onClick: () => moveCategory(cat) },
       { label: '删除类别', icon: I.trash, danger: true, onClick: () => deleteCategory(cat) },
     ]);
+  });
+
+  /* ---------------- 正文右键菜单（2026-12-05） ----------------
+     原生右键菜单在正文里只有一半能用，而且有一条是真问题：
+       · 「撤销」走浏览器原生 undo，和这里的自建快照栈（richHist）不是一套。
+         右键撤一次，DOM 被原生改掉、栈里还留着旧快照，再按 Ctrl+Z 就打架；
+       · 「网页另存为」「检查」对笔记场景是纯噪音，误点还会弹开发者面板；
+       · 阅读态只有复制/搜索，缺「复制全文」「复制为 Markdown」这两个高频动作。
+     所以正文自己接管一套：
+       编辑态：撤销/重做（走自建栈）、剪切/复制/全选、三档段落格式、
+               插入链接、复制为 Markdown、清除格式；
+       阅读态：复制、复制全文、复制为 Markdown、全选、搜索选中的词；
+       图片：看大图 / 复制地址 / 下载 / 删除（删除只在编辑态）；
+       附件行：插入正文 / 下载 / 删除 —— 直接点行里已有的按钮，不重写一套逻辑。
+     刻意不做「粘贴」：网页里 execCommand('paste') 被禁、clipboard.readText()
+     要权限弹窗，点了不一定有反应，不如留 Ctrl+V。
+     按住 Shift 右键仍然放行浏览器原生菜单（拼写检查、翻译、检查都还在），
+     这是标准逃生口 —— 能力不锁死，日常又干净。 */
+  const IC_COPY = '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="5.4" y="5.4" width="8" height="8" rx="1.6"/><path d="M10.6 5.4V3.6c0-.9-.7-1.6-1.6-1.6H3.6C2.7 2 2 2.7 2 3.6v5.4c0 .9.7 1.6 1.6 1.6h1.8"/></svg>';
+  const IC_SEARCH = '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><circle cx="7" cy="7" r="4.3"/><path d="M10.3 10.3 14 14"/></svg>';
+
+  /* 复制到剪贴板：优先异步 API（https / localhost 才有），拿不到退回临时
+     textarea + execCommand('copy')。不直接用 execCommand 复制选区，是因为
+     「复制全文」这类目标的文字并不在当前选区里。 */
+  async function copyPlain(text) {
+    const t = String(text == null ? '' : text);
+    if (!t) { toast('没有可复制的内容'); return; }
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(t);
+        toast('已复制');
+        return;
+      }
+    } catch (_) { /* 权限或非安全上下文：走下面的兜底 */ }
+    const ta = document.createElement('textarea');
+    ta.value = t;
+    ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); toast('已复制'); } catch (_) { toast('复制失败，试试 Ctrl+C'); }
+    ta.remove();
+  }
+
+  function paneSelText() {
+    const sel = window.getSelection();
+    return sel ? sel.toString() : '';
+  }
+
+  /* 当前选区在正文里的 HTML（剔除装饰物）。跨节点选择时 cloneContents 会把
+     各自的行内标签带上，转 Markdown 才有加粗/链接可谈。 */
+  function paneSelHtml() {
+    const pane = $('#richPane');
+    const sel = window.getSelection();
+    if (!pane || !sel || !sel.rangeCount) return '';
+    const r = sel.getRangeAt(0);
+    if (r.collapsed || !pane.contains(r.commonAncestorContainer)) return '';
+    const box = document.createElement('div');
+    box.appendChild(r.cloneContents());
+    stripRichDecor(box);
+    return box.innerHTML;
+  }
+
+  function selectPaneAll() {
+    const pane = $('#richPane');
+    if (!pane) return;
+    const r = document.createRange();
+    r.selectNodeContents(pane);
+    const sel = window.getSelection();
+    if (!sel) return;
+    sel.removeAllRanges();
+    sel.addRange(r);
+  }
+
+  function copyAsMarkdown(full) {
+    const html = full ? serializeRich() : paneSelHtml();
+    if (!html) { toast(full ? '这篇笔记还没有内容' : '先选中要复制的内容'); return; }
+    let md = '';
+    try {
+      if (typeof td !== 'undefined' && td && td.turndown) md = td.turndown(html);
+    } catch (_) { /* 转不动就退回纯文本 */ }
+    if (!md.trim()) {
+      const box = document.createElement('div');
+      box.innerHTML = html;
+      md = box.innerText || box.textContent || '';
+    }
+    copyPlain(md);
+  }
+
+  function clipLabel(s) {
+    const t = String(s || '').replace(/\s+/g, ' ').trim();
+    return t.length > 8 ? t.slice(0, 8) + '…' : t;
+  }
+
+  function searchPicked(q) {
+    if (!q) return;
+    window.open('https://www.bing.com/search?q=' + encodeURIComponent(q), '_blank', 'noopener');
+  }
+
+  /* 返回 true 表示已接管（调用方 preventDefault），false 交回原生菜单。 */
+  function bodyCtxMenu(x, y, tgt) {
+    const pane = $('#richPane');
+    if (!pane) return false;
+    const edit = document.body.classList.contains(NOTE_EDIT);
+    const picked = paneSelText().trim();
+    const inPane = tgt && (tgt === pane || pane.contains(tgt));
+
+    /* 图片优先：右键一张图，用户要的是这张图，不是这一行字 */
+    const img = inPane && tgt.closest ? tgt.closest('img') : null;
+    if (img) {
+      const src = img.currentSrc || img.src;
+      const items = [
+        { label: '查看大图', icon: I.eye, onClick: () => openAttLightbox({ type: 'image/png', data: src, name: img.alt || '图片' }) },
+        { label: '复制图片地址', icon: IC_COPY, onClick: () => copyPlain(src) },
+        { label: '下载图片', icon: I.download, onClick: () => {
+          const a = document.createElement('a');
+          a.href = src;
+          a.download = (img.alt || '图片');
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+        } },
+      ];
+      if (edit) {
+        items.push({ sep: true });
+        items.push({ label: '删除图片', icon: I.trash, danger: true, onClick: () => { img.remove(); onRichInput(); } });
+      }
+      showCtx(x, y, items);
+      return true;
+    }
+
+    /* 附件行：点行里已有的按钮，行为与鼠标直接点完全一致（云端是预签下载、
+       图片走大图，这套逻辑不能复制一份，复制必然走偏） */
+    const att = tgt && tgt.closest ? tgt.closest('#attachList .att') : null;
+    if (att) {
+      const hit = (sel) => { const b = att.querySelector(sel); if (b) b.click(); };
+      showCtx(x, y, [
+        { label: '插入到正文', icon: I.plus, onClick: () => hit('[data-act="insert"]') },
+        { label: '下载', icon: I.download, onClick: () => hit('[data-act="dl"]') },
+        { sep: true },
+        { label: '删除附件', icon: I.trash, danger: true, onClick: () => hit('[data-act="del"]') },
+      ]);
+      return true;
+    }
+
+    if (!inPane) return false;
+
+    if (!edit) {
+      /* 阅读态：只能读、只能带走。这里不出现任何改写入口 —— 与「阅读就只是阅读」一致 */
+      const full = pane.innerText || pane.textContent || '';
+      showCtx(x, y, [
+        { label: '复制', icon: IC_COPY, disabled: !picked, onClick: () => copyPlain(picked) },
+        { label: '复制全文', icon: I.doc, onClick: () => copyPlain(full) },
+        { label: '复制为 Markdown', icon: I.code, onClick: () => copyAsMarkdown(true) },
+        { sep: true },
+        { label: '全选', icon: I.grid, onClick: selectPaneAll },
+        { sep: true },
+        { label: picked ? '搜索「' + clipLabel(picked) + '」' : '搜索选中的词', icon: IC_SEARCH, disabled: !picked, onClick: () => searchPicked(picked) },
+      ]);
+      return true;
+    }
+
+    /* 编辑态。撤销/重做的可用性直接读栈，和顶栏按钮同一判据 */
+    const canUndo = richHistIdx > 0;
+    const canRedo = richHistIdx < richHist.length - 1;
+    showCtx(x, y, [
+      { label: '撤销', disabled: !canUndo, onClick: () => richUndo() },
+      { label: '重做', disabled: !canRedo, onClick: () => richRedo() },
+      { sep: true },
+      /* 走 execCommand 而不是 copyPlain：要经过 onRichClipboard 打上私有标记，
+         粘回本软件时才按「自己人」还原结构；copyPlain 出去的是裸文本 */
+      { label: '剪切', disabled: !picked, onClick: () => { prepareRange(); document.execCommand('cut'); } },
+      { label: '复制', disabled: !picked, onClick: () => { prepareRange(); document.execCommand('copy'); } },
+      { label: '全选', onClick: selectPaneAll },
+      { sep: true },
+      { label: '设为标题 1', onClick: () => exec('formatBlock', '<h1>') },
+      { label: '设为标题 2', onClick: () => exec('formatBlock', '<h2>') },
+      { label: '设为正文', onClick: () => exec('formatBlock', '<p>') },
+      { sep: true },
+      { label: '插入链接', icon: I.link, onClick: () => {
+        const url = prompt('请输入链接地址', 'https://');
+        if (url) exec('createLink', url);
+      } },
+      { label: '复制为 Markdown', icon: I.code, onClick: () => copyAsMarkdown(false) },
+      { label: '清除格式', onClick: () => clearFormat() },
+    ]);
+    return true;
+  }
+
+  document.addEventListener('contextmenu', (e) => {
+    /* Shift + 右键：交给浏览器原生菜单（拼写检查、翻译、检查元素都在这儿） */
+    if (e.shiftKey) return;
+    const tgt = e.target;
+    if (!tgt) return;
+    if (!bodyCtxMenu(e.clientX, e.clientY, tgt)) return;
+    e.preventDefault();
   });
 
   /* ---------------------------------------------------------- 事件绑定 */

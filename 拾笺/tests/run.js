@@ -1628,5 +1628,28 @@ ok('草稿兜底：上限 1MB、写入去抖、关页前 flush',
   && /setTimeout\(flushEditDraft, 400\)/.test(js)
   && /flushEditDraft\(\);/.test(js));
 
+/* —— 正文右键菜单（2026-12-05）——
+   原生菜单的「撤销」走浏览器 undo，和自建快照栈不是一套；「检查」「网页另存为」
+   对笔记场景是噪音。这里钉住接管规则：编辑/阅读两套项、图片与附件专属菜单、
+   Shift+右键放行原生（拼写检查/翻译的逃生口）。 */
+ok('正文右键菜单：编辑/阅读两套项，Shift+右键放行原生', 
+  /function bodyCtxMenu\(x, y, tgt\)/.test(js)
+  && /if \(!edit\) \{[\s\S]{0,900}'复制全文'/.test(js)
+  && /'复制为 Markdown'/.test(js)
+  && /onClick: \(\) => richUndo\(\)/.test(js)
+  && /if \(e\.shiftKey\) return;/.test(js)
+  && /\.ctx-menu \{/.test(css));
+
+ok('正文右键：图片与附件行有专属菜单，删除只在编辑态', 
+  /tgt\.closest\('img'\)/.test(js)
+  && /'查看大图'/.test(js)
+  && /if \(edit\) \{[\s\S]{0,220}'删除图片'/.test(js)
+  && /#attachList \.att/.test(js)
+  && /'插入到正文'/.test(js));
+
+ok('格式操作不并入打字撤销步（exec 与清除格式先关合并窗口）', 
+  /function exec\(cmd, value\) \{[\s\S]{0,400}richHistActive = false;\s*richHistRunChars = 0;/.test(js)
+  && /function clearFormat\(\) \{[\s\S]{0,600}richHistActive = false;/.test(js));
+
 console.log(`\n结果：${pass} 通过，${fail} 失败`);
 process.exit(fail ? 1 : 0);
