@@ -171,6 +171,22 @@ fn clip_system_border(hwnd_raw: *mut core::ffi::c_void, tag: &str) {
         let top = origin.y - wr.top;
         let ncx = win_w - cw;
         let ncy = win_h - ch;
+        /* shadow=false 之后（2026-12-06 晚定案）：tao 的 WM_NCCALCSIZE 直接返回 0，
+           客户区与窗口矩形等大 → 外面没有任何能画边框的区域，SetWindowRgn 无事可做。
+           这时候提前返回：不再碰窗口区域（每次 SetWindowRgn 都会整窗重绘、闪一下），
+           顺手写一行日志 —— 下一轮办公电脑的 shell.log 里看到 `nc=0 无需裁边`
+           就能确认这条分支真的生效了（同一组尺寸只写一次，看门狗不刷屏）。 */
+        if ncx <= 0 && ncy <= 0 {
+            let key = (win_w, win_h, cw, ch);
+            let mut last = LAST_ZERO.lock().unwrap_or_else(|e| e.into_inner());
+            if *last != Some(key) {
+                *last = Some(key);
+                clip_log(&format!(
+                    "[{tag}] nc=0 无需裁边 win={win_w}x{win_h} client={cw}x{ch}"
+                ));
+            }
+            return;
+        }
         // DWM 认定的"可见窗口"边界（不含可缩放窗口那圈不可见的热区），
         // 用于对照"线画在哪"：诊断日志里带上它的相对偏移。
         let (mut vis, mut vx, mut vy) = (std::mem::zeroed::<RECT>(), 0, 0);
@@ -290,6 +306,9 @@ static LAST_RGN: std::sync::Mutex<Option<(i32, i32, i32, i32)>> = std::sync::Mut
 
 /// 上一次被判为「客户区还没稳定」的那组测量值，用来给日志去重。
 static LAST_BAD: std::sync::Mutex<Option<(i32, i32, i32, i32)>> = std::sync::Mutex::new(None);
+
+/// 上一次「非客户区已经是 0（shadow 关掉了）」那组尺寸，用来给日志去重。
+static LAST_ZERO: std::sync::Mutex<Option<(i32, i32, i32, i32)>> = std::sync::Mutex::new(None);
 
 #[cfg(windows)]
 fn clip_win_border(win: &tauri::WebviewWindow, tag: &str) {
@@ -489,6 +508,21 @@ fn main() {
                 .inner_size(init_w, init_h)
                 .min_inner_size(min_w, min_h)
                 .center()
+                /* shadow 只给 Win11（frosted）—— 这是「黑线」的**真正源头**。
+                   Tauri 文档原话：`true` will make undecorated window have a
+                   1px white border, and on Windows 11, it will have a rounded corners。
+                   机制在 tao 里：带 shadow 的窗口，WM_NCCALCSIZE 会按
+                   `calculate_window_insets` 给客户区四边各留一圈投影位
+                   （100% 下 8px/边 → 非客户区 16×8；150% 下 11px → 22×13），
+                   DWM 就在那圈里画 1px 深灰边框。之前几轮拿 SetWindowRgn 去
+                   「裁掉」它，等于在框外面削苹果：裁到就白边、裁不到就黑线，
+                   还要跟时机打架（create / page-load / 看门狗）。
+                   置 false 后 tao 直接 `return 0`（源码注释原文：
+                   "return 0 here to make the window borderless"）→ 客户区与
+                   窗口矩形等大 → 外面没有可画的框，线从根上没了。
+                   代价：Win10 失去窗口投影（本来就被 SetWindowRgn 裁掉了，
+                   用户已确认优先去线）。Win11 保持 true：圆角也靠它。 */
+                .shadow(frosted)
                 .transparent(frosted);
             /* Win10（无 frost）把窗口背景设成页面底色 #EEF2F6。
                万一区域哪天算得比内容小（窗口被系统改尺寸、我们又还没重算），
