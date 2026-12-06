@@ -1845,6 +1845,17 @@ console.log('\nAcrylic 背板与专用配色（2026-12-06）');
     && /let top = origin\.y - wr\.top;/.test(mainRs));
   ok('缩放后重新裁（否则新露出的边又冒线）',
     /WindowEvent::Resized\(_\) = event[\s\S]{0,400}clip_system_border\(raw/.test(mainRs));
+  /* 首帧的客户区还是「标准可缩放窗口」的值（Win10 四边各 8px），照它裁会把窗口
+     四周削掉一圈：内容缩进 8px、外面露出桌面（用户截图里是白，截图工具填的）。
+     Ctrl+R 刷新就好了 —— 说明页面加载完那个时机拿到的值已经正确，所以挂在
+     on_page_load 上，并在建窗后延时再算两次兜住首帧。 */
+  ok('每次页面加载完都重算裁边区域（用户手动刷新能修好，就说明这个时机对）',
+    /on_page_load\(\|_webview, _payload\|/.test(mainRs)
+    && /on_page_load[\s\S]{0,700}clip_system_border\(raw\)/.test(mainRs));
+  ok('建窗后延时重算两次，兜住首帧那组错的非客户区尺寸',
+    /std::thread::spawn\(move \|\| \{[\s\S]{0,300}for ms in \[250u64, 700\]/.test(mainRs));
+  ok('区域没变就不重设（SetWindowRgn 每次都整窗重绘，会闪）',
+    /LAST_RGN/.test(mainRs) && /if \*last == Some\(key\) \{\s*return;/.test(mainRs));
   /* 无 frost（Win10 壳内）不能直接沿用浏览器版：那是「侧栏 var(--bg) + 内容区
      var(--surface) 纯白」，在壳里就是"左边浅灰、右边一整片白"；本机 Mica 下三栏
      同色（实测侧栏与列表都 237,247,250、卡片 238,246,250）。这里按本机压平。 */

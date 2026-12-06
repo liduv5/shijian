@@ -166,6 +166,17 @@ fn clip_system_border(hwnd_raw: *mut core::ffi::c_void) {
         }
         // 区域 = 客户区本身（四边外的非客户区一律不画）；区域恰好等于整窗时，
         // 这行等价于"不裁"，最大化后不需要额外清区域。
+        //
+        // 去重：SetWindowRgn 每调一次都会整窗重绘（页面加载后、延迟修正时都会
+        // 再调），区域没变就别碰，否则会看到闪一下。
+        let key = (left, top, left + cw, top + ch);
+        {
+            let mut last = LAST_RGN.lock().unwrap_or_else(|e| e.into_inner());
+            if *last == Some(key) {
+                return;
+            }
+            *last = Some(key);
+        }
         let rgn = CreateRectRgn(left, top, left + cw, top + ch);
         if rgn.is_null() {
             return;
@@ -181,6 +192,13 @@ fn clip_system_border(_hwnd: *mut core::ffi::c_void) {}
 
 /// 裁边状态：主窗 HWND（0 = 不裁）。Win11 那条路（有背板）不写这个值。
 static EDGE_HWND: std::sync::atomic::AtomicIsize = std::sync::atomic::AtomicIsize::new(0);
+
+/// 上一次设过的区域（窗口坐标 left/top/right/bottom）。
+///
+/// 为什么要有它：`clip_system_border` 会在启动首帧、页面加载完成、延迟修正、
+/// 窗口尺寸变化时各调一次；`SetWindowRgn` 每次都会让窗口整块重绘，区域没变
+/// 还调就会闪。先比一遍，相同直接返回。
+static LAST_RGN: std::sync::Mutex<Option<(i32, i32, i32, i32)>> = std::sync::Mutex::new(None);
 
 #[cfg(windows)]
 fn clip_win_border(win: &tauri::WebviewWindow) {
@@ -379,6 +397,21 @@ fn main() {
                 .min_inner_size(min_w, min_h)
                 .center()
                 .transparent(frosted)
+                // 页面每次加载完都重算一次裁边区域。
+                // 起因：Win10 上首次启动时客户区还是"标准可缩放窗口"的值（四边各
+                // 8px 边框），照那个值裁会把窗口四周削掉一圈 —— 内容缩进 8px、
+                // 外面露出一圈桌面。用户手动刷新（Ctrl+R）时重新算一次就好了，
+                // 说明"页面加载完成"这个时机拿到的值已经正确，所以直接挂在这里。
+                .on_page_load(|_webview, _payload| {
+                    #[cfg(windows)]
+                    {
+                        let raw = EDGE_HWND.load(std::sync::atomic::Ordering::Relaxed)
+                            as *mut core::ffi::c_void;
+                        if !raw.is_null() {
+                            clip_system_border(raw);
+                        }
+                    }
+                })
                 .additional_browser_args("--no-sandbox");
             let win = builder.build()?;
             if frosted {
@@ -386,6 +419,17 @@ fn main() {
             } else {
                 // Win10：把窗口最外那 1px 裁掉，去掉左右下那圈系统深灰边框
                 clip_win_border(&win);
+                // 首帧那次算出来的值可能是错的（见 on_page_load 上的说明）：
+                // 窗口刚建好时样式与 DPI 还在消息队列里没落地，客户区报告的
+                // 非客户区宽度是标准边框的 8px。隔一会儿再算两次兜住它 ——
+                // 有 LAST_RGN 去重，值没变不会重绘，不会闪。
+                let w = win.clone();
+                std::thread::spawn(move || {
+                    for ms in [250u64, 700] {
+                        std::thread::sleep(std::time::Duration::from_millis(ms));
+                        clip_win_border(&w);
+                    }
+                });
             }
             create_tray(app.handle())?;
             Ok(())
