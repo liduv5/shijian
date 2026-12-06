@@ -288,7 +288,7 @@
     panel.innerHTML =
       '<div class="sync-head"><strong>同步到云端</strong>' +
         '<button class="icon-btn sm" id="syncClose" title="关闭">✕</button></div>' +
-      '<div class="sync-sub">本地优先：打开时自动接收云端更新，上传仍由你决定</div>' +
+      '<div class="sync-sub">本地优先：自动接收云端更新，上传仍由你决定</div>' +
       (loggedIn
         ? '<div class="sync-info">已登录：<b>' + escapeHtml(email) + '</b><br>上次同步：' + last + '</div>' +
           '<p class="auth-msg" id="syncMsg"></p>' +
