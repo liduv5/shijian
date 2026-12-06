@@ -3731,9 +3731,12 @@ html.shell .titlebar {
   display: flex;
   align-items: stretch;
   flex: none;
-  height: 34px;
+  height: 38px;
   background: var(--frost-chrome);
-  border-bottom: 1px solid var(--border);
+  /* 标题栏与内容的分界：保留，但不用 --border（#d3dce6 偏蓝、太实），
+     换中性灰。它存在的意义是把三栏那三条竖分隔线在窗口上沿兜住；
+     去掉后竖线断裂，hover 窗口按钮的灰块也会变成孤立悬浮块。 */
+  border-bottom: 1px solid rgba(0, 0, 0, .11);
   user-select: none;
 }
 /* 拖拽区：整条留白都是抓取面，双击最大化（shell-init.js 绑）。
@@ -3745,24 +3748,25 @@ html.shell .titlebar-drag {
   align-items: center;
   min-width: 0;
 }
-/* 标题栏品牌：20px 图标 + 「拾笺」15px 汇文明朝体，读作系统标题而不是界面里的品牌横幅。
+/* 标题栏品牌：26px 图标 + 「拾笺」18px 汇文明朝体，读作系统标题而不是界面里的品牌横幅。
+   38px 高的条里 18px 字上下各留 10px，比 34px/15px 那版更从容。
    悬停出「N 篇 · M 类」——由页面的全局 data-tip 提示接管（非 .rail-btn）。 */
 html.shell .titlebar-brand {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 11px;
   flex: none;
-  padding-left: 14px;
+  padding-left: 16px;
   cursor: default;
 }
 html.shell .titlebar-brand img {
-  width: 20px; height: 20px;
+  width: 26px; height: 26px;
   display: block;
   flex: none;
 }
 html.shell .titlebar-brand span {
   font-family: "Shijian Mincho", var(--font-ui);
-  font-size: 15px;
+  font-size: 18px;
   line-height: 1;
   letter-spacing: .1em;
   color: var(--text);
@@ -3792,6 +3796,7 @@ html.shell .win-close:active { background: #b12a1c; color: #fff; }
 html.shell .win-btn .ic-restore { display: none; }
 html.shell body.win-max .win-btn .ic-max { display: none; }
 html.shell body.win-max .win-btn .ic-restore { display: block; }
+html.shell[data-theme="dark"] .titlebar { border-bottom-color: rgba(255, 255, 255, .10); }
 html.shell[data-theme="dark"] .win-btn:hover { background: rgba(255, 255, 255, .09); }
 html.shell[data-theme="dark"] .win-btn:active { background: rgba(255, 255, 255, .15); }
 html.shell[data-theme="dark"] .win-close:hover { background: #c42b1c; color: #fff; }
