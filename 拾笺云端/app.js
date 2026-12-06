@@ -541,13 +541,30 @@
     return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`;
   };
 
+  /* 纯文本正文按对象缓存。plainText 走 DOMParser 是防 XSS 的正确做法（游离节点
+     不会发起图片请求、不执行 onerror），但代价是每次都要把 HTML 解析成 DOM 树：
+     一篇 152KB 的笔记解析一次十几毫秒，而列表每次重绘、首页每次刷新、搜索回退
+     都要对每篇再算一遍。用 WeakMap 按对象缓存，键取 updatedAt + 内容长度 + 标题
+     长度 —— 笔记对象换新（同步 / 刷新 / 重新拉取）时缓存自动失效，内容改了键就变，
+     不需要在任何调用点手工清理。 */
+  const plainCache = new WeakMap();
   function plainText(note) {
+    const cacheable = note && typeof note === 'object';
+    const key = cacheable
+      ? (note.updatedAt || 0) + ':' + String(note.content || '').length + ':' + String(note.title || '').length
+      : '';
+    if (cacheable) {
+      const hit = plainCache.get(note);
+      if (hit && hit.key === key) return hit.text;
+    }
     /* 用 DOMParser 取纯文本：不挂载节点、不加载资源、不触发 onerror。
        直接 innerHTML 会让 <img onerror> 在游离节点里也发起加载并执行，
        恶意备份/云端数据可借此窃取全部笔记（存储型 XSS）。 */
     const t = new DOMParser()
-      .parseFromString(String(note.content || ''), 'text/html').body.textContent || '';
-    return t.replace(/\s+/g, ' ').trim();
+      .parseFromString(String((cacheable ? note.content : note) || ''), 'text/html').body.textContent || '';
+    const text = t.replace(/\s+/g, ' ').trim();
+    if (cacheable) plainCache.set(note, { key, text });
+    return text;
   }
 
   /* ---------------------------------------------------------- 列表批量整理（-72）

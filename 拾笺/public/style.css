@@ -227,7 +227,8 @@ body.nav-list-collapse .divider.div2 { pointer-events: none; }
 body:not(.nav-sb-collapse):not(.nav-list-collapse) .nav-resume { display: none; }
 .nav-resume:hover { color: var(--text); background: var(--surface-3); }
 
-/* 窄屏走抽屉逻辑：不显示分隔条，且无论收起类是否存在，.app 强制单列（!important 压过收起态规则） */
+/* 窄屏走抽屉逻辑：不显示分隔条，且无论收起类是否存在，.app 强制单列（!important 压过收起态规则）
+   @bp layout-mobile */
 @media (max-width: 980px) {
   .divider { display: none !important; }
   body.nav-sb-collapse .app,
@@ -2092,6 +2093,7 @@ html[data-theme="dark"] .sj-tip {
 /* 同步面板打开时，为它让出右侧空间，让窄弹窗在剩余区域居中，避免贴在一起。
    只对「设置口令」这类窄弹窗生效——历史版本对比那种 820px 宽弹窗若也让位会被挤扁。 */
 .modal-root.with-side-panel:has(> .modal.pwd-box) { padding-right: 356px; }
+/* 组件自身宽度断点，不是布局层级：只让设置口令弹窗在窄屏时不再给侧面板让位 */
 @media (max-width: 960px) {
   .modal-root.with-side-panel:has(> .modal.pwd-box) { padding-right: 0; }
 }
@@ -2610,7 +2612,25 @@ html[data-theme="dark"] .sj-tip {
   @page { margin: 18mm 16mm; }
 }
 
-/* ============================================================ 响应式 */
+/* ============================================================ 响应式
+
+   断点地图（改布局前先看这里，别凭感觉新增数值）
+   ------------------------------------------------------------------
+   @bp layout-wide   1180px  三栏收窄：侧栏 320→290、列表 312→268、编辑区左右留白
+   @bp layout-mobile  980px  真正的布局切换点：三栏并排 → 手机顶栏 + 抽屉。
+                             窗口逻辑宽必须 >980，否则壳里直接进手机形态
+                             （2026-12 就因为设成 960 掉进过这个分支）
+   @bp layout-tight   520px  窄手机：图片缩放器、裁剪弹窗等小屏控件
+
+   另外三个数值（960 / 560）不属于布局层级，它们只管单个弹窗的可用宽度：
+   设置口令弹窗在窄屏时不再给侧面板让位（960），标签管理弹窗贴边显示（560）。
+   这类"组件自己的宽度断点"可以随组件走，但不要拿去当布局断点用。
+
+   同名的 980 有多处，是就近放在各自组件后面（网格、顶栏、卡片操作、长按），
+   合并成一处会打乱层叠顺序，所以按语义分组、统一打标记，不做数值合并。
+   ------------------------------------------------------------------ */
+
+/* @bp layout-wide */
 @media (max-width: 1180px) {
   :root { --sidebar-w: 290px; --list-w: 268px; }
   .editor-head { padding-left: 24px; padding-right: 16px; }
@@ -2620,6 +2640,7 @@ html[data-theme="dark"] .sj-tip {
 /* 手机端顶栏与抽屉遮罩：宽屏不出现 */
 .m-bar, .m-mask { display: none; }
 
+/* @bp layout-mobile */
 @media (max-width: 980px) {
   body { --m-bar-h: 52px; --m-bar-total: calc(52px + env(safe-area-inset-top, 0px)); }
 
@@ -2896,6 +2917,7 @@ img.sj-img-picked {
   font-variant-numeric: tabular-nums;
 }
 
+/* @bp layout-tight */
 @media (max-width: 520px) {
   .img-sizer { gap: 3px; padding: 7px 8px; bottom: 14px; }
   .img-sizer-label { display: none; }
@@ -3038,6 +3060,7 @@ body.crop-open { overflow: hidden; }
 }
 .crop-foot button.primary:hover { filter: brightness(1.06); }
 
+/* @bp layout-tight */
 @media (max-width: 520px) {
   .crop-ui { padding: 10px; }
   .crop-dialog { width: calc(100vw - 20px); max-height: calc(100vh - 20px); border-radius: 12px; }
@@ -3194,6 +3217,7 @@ body.crop-open { overflow: hidden; }
 .tm-merge-input { margin-bottom: 14px; }
 .tm-merge-acts { display: flex; justify-content: flex-end; gap: 8px; padding-bottom: 10px; }
 
+/* 组件自身宽度断点，不是布局层级：标签管理弹窗贴边显示 */
 @media (max-width: 560px) {
   .modal.tag-mgr { width: calc(100vw - 20px); padding: 15px 13px 12px; }
   .tm-list { max-height: 54vh; }
@@ -3238,6 +3262,7 @@ body.crop-open { overflow: hidden; }
 .note-card-title { padding-right: 20px; }
 .note-card.pressed { background: var(--surface-3); }
 
+/* @bp layout-mobile */
 @media (max-width: 980px) {
   .note-more { opacity: .82; width: 30px; height: 30px; top: 3px; right: 3px; }
   .note-more svg { width: 16px; height: 16px; }
@@ -3250,6 +3275,7 @@ body.crop-open { overflow: hidden; }
 }
 
 /* 手机端长按要用来唤出菜单，别让系统弹出文字选择 / 复制气泡 */
+/* @bp layout-mobile */
 @media (max-width: 980px) {
   .note-card {
     -webkit-user-select: none;

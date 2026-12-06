@@ -2034,7 +2034,22 @@ html[data-theme="dark"] .sj-tip {
   @page { margin: 18mm 16mm; }
 }
 
-/* ============================================================ 响应式 */
+/* ============================================================ 响应式
+
+   断点地图（数量比桌面端多，因为 PWA 要覆盖更多设备；改布局先看这里）
+   ------------------------------------------------------------------
+   @bp layout-wide   1180px  宽屏收窄三栏
+   @bp layout-mobile  980px  主布局切换：三栏 → 单列 + 抽屉（本节有 9 处，
+                             就近放在各自组件后面，按语义分组、不做数值合并）
+   @bp layout-tight   520px  窄手机的小屏控件
+   1440px  只放大首页网格的列宽；720px / 360px 是单个组件的宽度断点（顶栏标签、
+           快捷页文字），不属于布局层级。
+
+   桌面端窗口逻辑宽必须 >980，否则直接进手机形态 —— 2026-12 就因为设成 960
+   掉进过这个分支。新增断点前先确认是不是已经被上面几档覆盖。
+   ------------------------------------------------------------------ */
+
+/* @bp layout-wide */
 @media (max-width: 1180px) {
   :root { --sidebar-w: 290px; --list-w: 268px; }
   .editor-head { padding-left: 24px; padding-right: 16px; }
@@ -2465,6 +2480,7 @@ img.sj-img-picked {
   font-variant-numeric: tabular-nums;
 }
 
+/* @bp layout-tight */
 @media (max-width: 520px) {
   .img-sizer { gap: 3px; padding: 7px 8px; bottom: 14px; }
   .img-sizer-label { display: none; }
@@ -2606,6 +2622,7 @@ body.crop-open { overflow: hidden; }
 }
 .crop-foot button.primary:hover { filter: brightness(1.06); }
 
+/* @bp layout-tight */
 @media (max-width: 520px) {
   .crop-ui { padding: 10px; }
   .crop-dialog { width: calc(100vw - 20px); max-height: calc(100vh - 20px); border-radius: 12px; }
