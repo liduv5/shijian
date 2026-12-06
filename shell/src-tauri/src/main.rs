@@ -55,8 +55,9 @@ fn main() {
             let url = format!("http://127.0.0.1:{PORT}/");
             WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url.parse().unwrap()))
                 .title("拾笺")
-                // 宽度须 >980px CSS 断点，否则桌面三栏切换成手机顶栏+抽屉；比例≈1.6
-                .inner_size(1000.0, 620.0)
+                // 宽度须 >980px CSS 断点，否则桌面三栏切换成手机顶栏+抽屉
+                // 默认比例取当前使用中的 1088×620（≈1.755）
+                .inner_size(1088.0, 620.0)
                 .min_inner_size(1000.0, 560.0)
                 .center()
                 .additional_browser_args("--no-sandbox")
