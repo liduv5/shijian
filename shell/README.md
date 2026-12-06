@@ -80,9 +80,14 @@ GUI 说明：Tauri 没有官方图形打包按钮。想要「双击打包」，�
 
 - 壳以 `http://127.0.0.1:5173/?shell=1` 打开；`拾笺/public/shell-init.js` 在样式表前同步加 `html.shell`。
   用外部脚本而不是内联：`server.js` 的 CSP 是 `script-src 'self'`，内联会被拦。
-- 窗口 `transparent(true)` + `Effect::Mica`（不再用 Acrylic：Win11 24H2+ 上实测退化成纯灰背板）。
-  只用 `is_win11()` 守卫（`RtlGetVersion` build ≥ 22000）；Win10 保持不透明，避免露出未模糊的桌面。
-- 颜色只改 `拾笺/public/style.css` 末尾的 `--frost-chrome` / `--frost-main`（以下方两行现值为准）：
-  `.34 / .44`（浅色）、`.46 / .58`（深色）。侧栏与编辑区透出壁纸色调，卡片保持实白保证正文可读。
-- `.sync-panel` / `.modal` 另加 `backdrop-filter: blur(18px)`，模糊的是应用自身内容。
+- 背板只认 DWM 属性：`apply_backdrop()` 用 `DwmSetWindowAttribute(hwnd, DWMWA_SYSTEMBACKDROP_TYPE, n)`，
+  **2 = Mica 优先、3 = 亚克力兜底**。Tauri 自带的 `Effect::Mica/Acrylic`（旧 ACCENT 接口）在 Win11 24H2+ 会退化。
+- **本机实测（build 26300）**：3（亚克力）只有均匀灰 `233,233,233`，无壁纸色；2（Mica）才是 `241,249,251` 的青色调。
+  所以不要为了"更强模糊"切回 3，它更灰更死。
+- 强度只能靠 CSS 的白色占比调：`拾笺/public/style.css` 末尾 `--frost-chrome` / `--frost-main` / `--frost-card`。
+  现值 `.10 / .14 / .24`（浅色）。数值越小越透；低于 `.10` 文字对比开始掉。
+- 编辑态的"纸"`\.rich-pane` 单独设 `rgba(255,255,255,.46)`，比栏底高一档才像一张纸。
+- `.sync-panel` / `.modal` 另加 `backdrop-filter: blur(20px) saturate(1.25)`，模糊的是应用自身内容。
 - Edge PWA 不带 `?shell=1`，视觉与旧版完全一致。
+- 天花板：Mica 不模糊桌面、只取色调。壁纸是平滑渐变（如本机湖景）时，磨砂只能表现为"蒙一层淡蓝玻璃"，
+  要颗粒/强模糊感得自己叠噪点纹理或换壁纸，不是参数没调够。

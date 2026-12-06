@@ -52,6 +52,35 @@ fn is_win11() -> bool {
     false
 }
 
+/// 给窗口挂系统磨砂背板。
+/// Tauri 的 `Effect::Mica` / `Effect::Acrylic` 走旧的 SetWindowCompositionAttribute，
+/// Win11 24H2+ 上会退化成纯灰，所以直接调 DWM：2 = DWMSBT_MAINWINDOW（Mica，取壁纸色调），
+/// 3 = DWMSBT_TRANSIENTWINDOW（亚克力）。本机实测 3 是均匀灰 233、没有壁纸色，2 才有青色调，
+/// 所以顺序是 Mica 优先、亚克力兜底。
+#[cfg(windows)]
+fn apply_backdrop(win: &tauri::WebviewWindow) {
+    use windows_sys::Win32::Graphics::Dwm::{DwmSetWindowAttribute, DWMWA_SYSTEMBACKDROP_TYPE};
+    let Ok(hwnd) = win.hwnd() else { return };
+    // Tauri 返回 windows crate 的 HWND（newtype），windows-sys 收的是裸 *mut c_void
+    let raw = hwnd.0;
+    for kind in [2i32, 3i32] {
+        let hr = unsafe {
+            DwmSetWindowAttribute(
+                raw,
+                DWMWA_SYSTEMBACKDROP_TYPE as u32,
+                &kind as *const i32 as *const core::ffi::c_void,
+                std::mem::size_of::<i32>() as u32,
+            )
+        };
+        if hr >= 0 {
+            return;
+        }
+    }
+}
+
+#[cfg(not(windows))]
+fn apply_backdrop(_win: &tauri::WebviewWindow) {}
+
 /// 持有 node 子进程句柄；退出时由 Job Object 兜底清理。
 struct Server(Mutex<Option<Child>>);
 
@@ -94,14 +123,10 @@ fn main() {
                 .center()
                 .transparent(frosted)
                 .additional_browser_args("--no-sandbox");
+            let win = builder.build()?;
             if frosted {
-                builder = builder.effects(
-                    tauri::window::EffectsBuilder::new()
-                        .effect(tauri::window::Effect::Mica)
-                        .build(),
-                );
+                apply_backdrop(&win);
             }
-            builder.build()?;
             create_tray(app.handle())?;
             Ok(())
         })

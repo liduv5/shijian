@@ -3658,30 +3658,49 @@ body.sj-note-edit .title-input { font-size: 22px; }
 
 /* ============================================================
    壳内磨砂（仅 Tauri：html.shell 由 initialization_script 注入）
-   Windows 侧用 Acrylic 模糊窗口后面的桌面；这里负责让外壳层透出来。
+   Windows 侧由 DWM 的 Mica 提供壁纸色调（无强模糊）；这里负责让外壳层透出来。
    Edge PWA 没有 shell 类，视觉完全不变。
    ============================================================ */
 html.shell {
-  --frost-chrome: rgba(255, 255, 255, .34);
-  --frost-main: rgba(255, 255, 255, .44);
+  /* Mica 只给壁纸色调、不带强模糊，所以"能看到磨砂"取决于白色盖得多薄。
+     .16/.22 是壁纸偏浅时仍能保文字对比的下限附近；要更淡再往下压。 */
+  --frost-chrome: rgba(255, 255, 255, .10);
+  --frost-main: rgba(255, 255, 255, .14);
+  --frost-card: rgba(255, 255, 255, .24);
 }
 html.shell[data-theme="dark"] {
-  --frost-chrome: rgba(20, 24, 28, .46);
-  --frost-main: rgba(22, 26, 31, .58);
+  --frost-chrome: rgba(18, 22, 26, .38);
+  --frost-main: rgba(20, 24, 29, .50);
+  --frost-card: rgba(30, 36, 43, .58);
 }
 html.shell, html.shell body { background: transparent !important; }
+/* 三栏都透：侧栏、列表、编辑区。之前只做了侧栏+编辑区，中间列表还是实白，
+   占了窗口一大半，所以磨砂"看不出来"。 */
 html.shell .sidebar,
-html.shell .sb-rail { background: var(--frost-chrome); }
+html.shell .sb-rail,
+html.shell .list-pane { background: var(--frost-chrome); }
 html.shell .editor-pane { background: var(--frost-main); }
+/* 卡片留一档白：全透会把卡片和栏底糊成一片，没有层次 */
+html.shell .note-card { background: var(--frost-card); }
+html.shell .note-card:hover { background: rgba(255, 255, 255, .44); }
+html.shell .note-card.active { background: var(--accent-soft); }
 @media (min-width: 981px) {
   html.shell body.sj-note-edit .editor-pane { background: var(--frost-main); }
+  /* 编辑态的"纸"也跟着半透明，但仍比底高一档，读起来还是一张纸 */
+  html.shell body.sj-note-edit .rich-pane {
+    background: rgba(255, 255, 255, .46);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, .04), 0 10px 28px rgba(0, 0, 0, .05);
+  }
 }
-/* 浮层面板：模糊的是应用自身内容，与窗口 Acrylic 叠出两层磨砂 */
+html.shell[data-theme="dark"] .note-card { background: var(--frost-card); }
+html.shell[data-theme="dark"] .note-card:hover { background: rgba(52, 60, 70, .66); }
+html.shell[data-theme="dark"] body.sj-note-edit .rich-pane { background: rgba(38, 45, 54, .62); }
+/* 浮层面板：模糊的是应用自身内容，与 Mica 叠出两层 */
 html.shell .sync-panel,
 html.shell .modal {
-  background: rgba(255, 255, 255, .74);
-  -webkit-backdrop-filter: blur(18px) saturate(1.15);
-  backdrop-filter: blur(18px) saturate(1.15);
+  background: rgba(255, 255, 255, .58);
+  -webkit-backdrop-filter: blur(20px) saturate(1.25);
+  backdrop-filter: blur(20px) saturate(1.25);
 }
 html.shell[data-theme="dark"] .sync-panel,
-html.shell[data-theme="dark"] .modal { background: rgba(28, 33, 39, .78); }
+html.shell[data-theme="dark"] .modal { background: rgba(24, 29, 34, .70); }
