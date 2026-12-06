@@ -99,7 +99,9 @@ html[data-theme="dark"] {
   --ct7: #222737;
   --text: #eef2f6;
   --text-2: #bcc8d4;
-  --text-3: #8494a3;
+  /* 深色下 --text-3 原来 #8494a3，在 #262a2e 的栏底上只有 4.2:1，树里的子项
+     和时间戳看上去是"灰糊"。提到 #93a2b0（约 5.4:1），仍明显弱于正文。 */
+  --text-3: #93a2b0;
   /* 深色主题同理：一级略亮，二级及更深统一 */
   --lv-0: #dfe8f0;   /* 12.2:1 */
   --lv-1: #aebcc9;   /*  9.3:1 */
@@ -3659,9 +3661,16 @@ html.shell {
   --frost-card: rgba(255, 255, 255, .24);
 }
 html.shell[data-theme="dark"] {
-  --frost-chrome: rgba(18, 22, 26, .38);
-  --frost-main: rgba(20, 24, 29, .50);
-  --frost-card: rgba(30, 36, 43, .58);
+  /* 深色 + 半透明是这套视觉最容易翻车的地方。Mica 取的是壁纸色调，而壁纸往往
+     偏浅；38%/50% 的深色叠上去只到中灰（实测 #939aa3），文字却是 #eef2f6，
+     对比度约 2.6:1 —— 整屏糊成一片灰，字浮在灰上。深色要"暗"，只能把不透明度
+     提上来，壁纸色只留一点点：.90/.93 落在 #262a2e 一带，正文对比 12:1，
+     仍能看出壁纸冷暖，但不再是灰罩子。 */
+  --frost-chrome: rgba(18, 21, 25, .90);
+  --frost-main: rgba(15, 18, 22, .93);
+  /* 卡片不能再叠"深色"——越叠越暗，和栏底分不开。深色主题的层级靠提亮，
+     改成 5.5% 白叠在栏底上，比 main 亮一档，卡片才浮得起来。 */
+  --frost-card: rgba(255, 255, 255, .055);
 }
 html.shell, html.shell body { background: transparent !important; }
 /* 三栏都透：侧栏、列表、编辑区。之前只做了侧栏+编辑区，中间列表还是实白，
@@ -3683,8 +3692,8 @@ html.shell .note-card.active { background: var(--accent-soft); }
   }
 }
 html.shell[data-theme="dark"] .note-card { background: var(--frost-card); }
-html.shell[data-theme="dark"] .note-card:hover { background: rgba(52, 60, 70, .66); }
-html.shell[data-theme="dark"] body.sj-note-edit .rich-pane { background: rgba(38, 45, 54, .62); }
+html.shell[data-theme="dark"] .note-card:hover { background: rgba(255, 255, 255, .09); }
+html.shell[data-theme="dark"] body.sj-note-edit .rich-pane { background: rgba(255, 255, 255, .04); }
 /* 浮层面板：模糊的是应用自身内容，与 Mica 叠出两层 */
 html.shell .sync-panel,
 html.shell .modal {
