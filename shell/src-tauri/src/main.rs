@@ -140,9 +140,12 @@ fn apply_backdrop(_win: &tauri::WebviewWindow) {}
 /// 代价：窗口最外那 1px 不再属于窗口，边缘缩放热区退到 4px 内（tao 的命中测试
 /// 是自己在 WM_NCHITTEST 里按 SM_CXFRAME 算的，不依赖这个区域）。
 #[cfg(windows)]
-fn clip_system_border(hwnd_raw: *mut core::ffi::c_void) {
+fn clip_system_border(hwnd_raw: *mut core::ffi::c_void, tag: &str) {
     use windows_sys::Win32::Foundation::{POINT, RECT};
-    use windows_sys::Win32::Graphics::Gdi::{ClientToScreen, CreateRectRgn, SetWindowRgn};
+    use windows_sys::Win32::Graphics::Gdi::{
+        ClientToScreen, CreateRectRgn, RedrawWindow, SetWindowRgn, RDW_ALLCHILDREN, RDW_FRAME,
+        RDW_INVALIDATE, RDW_UPDATENOW,
+    };
     use windows_sys::Win32::UI::WindowsAndMessaging::{GetClientRect, GetWindowRect};
     if hwnd_raw.is_null() {
         return;
@@ -158,16 +161,37 @@ fn clip_system_border(hwnd_raw: *mut core::ffi::c_void) {
         {
             return;
         }
+        let win_w = wr.right - wr.left;
+        let win_h = wr.bottom - wr.top;
+        let (cw, ch) = (cr.right - cr.left, cr.bottom - cr.top);
+        if cw <= 0 || ch <= 0 || win_w <= 0 || win_h <= 0 {
+            return;
+        }
         let left = origin.x - wr.left;
         let top = origin.y - wr.top;
-        let (cw, ch) = (cr.right, cr.bottom);
-        if cw <= 0 || ch <= 0 {
+        let ncx = win_w - cw;
+        let ncy = win_h - ch;
+        /* 幻影测量闸（2026-12-06 办公电脑实测）：窗口刚建好、样式与 DPI 还没在
+           消息队列里落地时，GetClientRect 报的仍是「标准可缩放窗口」的客户区 ——
+           非客户区四边各 8px（合计 16）。无标题栏窗口不可能有这么大的非客户区，
+           一旦照它裁，窗口四周/右缘就会被削掉一圈，露出桌面。
+           所以超过 6px 一律判为"还没稳定"，不应用，交给看门狗下一轮再算。
+           （实测稳定值是 left=1 / right=1 / top=0 / bottom=2，合计 2~3。） */
+        if ncx > 6 || ncy > 6 {
+            let bad = (win_w, win_h, cw, ch);
+            let mut last = LAST_BAD.lock().unwrap_or_else(|e| e.into_inner());
+            if *last != Some(bad) {
+                *last = Some(bad);
+                clip_log(&format!(
+                    "[{tag}] 弃用未稳定客户区 win={win_w}x{win_h} client={cw}x{ch} nc={ncx}x{ncy}"
+                ));
+            }
             return;
         }
         // 区域 = 客户区本身（四边外的非客户区一律不画）；区域恰好等于整窗时，
         // 这行等价于"不裁"，最大化后不需要额外清区域。
         //
-        // 去重：SetWindowRgn 每调一次都会整窗重绘（页面加载后、延迟修正时都会
+        // 去重：SetWindowRgn 每调一次都会整窗重绘（页面加载、看门狗、尺寸变化都会
         // 再调），区域没变就别碰，否则会看到闪一下。
         let key = (left, top, left + cw, top + ch);
         {
@@ -184,31 +208,62 @@ fn clip_system_border(hwnd_raw: *mut core::ffi::c_void) {
         // SetWindowRgn 成功时接管区域所有权（不要自己 DeleteObject）；
         // 重画标志给 1，否则要等下一次重绘才擦掉旧边框。
         SetWindowRgn(hwnd_raw, rgn, 1);
+        /* 区域一变就强制整窗连非客户区一起重画一次。
+           办公电脑那轮的"只有右侧一条白、刷新页面无效、拖一下窗口就恢复"
+           就是典型的"区域换了但 DWM 只重画了一部分"—— 拖窗口会触发系统整
+           窗重绘，所以拖完就好。这里主动做掉，不必等用户去拖。 */
+        RedrawWindow(
+            hwnd_raw,
+            std::ptr::null(),
+            std::ptr::null_mut(),
+            RDW_FRAME | RDW_INVALIDATE | RDW_ALLCHILDREN | RDW_UPDATENOW,
+        );
+        let (right, bottom) = (left + cw, top + ch);
+        clip_log(&format!(
+            "[{tag}] 应用区域 ({left},{top})-({right},{bottom}) win={win_w}x{win_h} client={cw}x{ch}"
+        ));
     }
 }
 
 #[cfg(not(windows))]
-fn clip_system_border(_hwnd: *mut core::ffi::c_void) {}
+fn clip_system_border(_hwnd: *mut core::ffi::c_void, _tag: &str) {}
+
+/// 裁边诊断日志，追加到 exe 同目录的 `shell.log`（`bin/` 已 gitignore）。
+/// 只在「真的应用了新区域」或「测量特征变化被弃用」时写，看门狗轮询不会刷屏。
+#[cfg(windows)]
+fn clip_log(msg: &str) {
+    use std::io::Write;
+    let path = std::env::current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(|d| d.join("shell.log")))
+        .unwrap_or_else(|| std::path::PathBuf::from("shell.log"));
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
+        let _ = writeln!(f, "{msg}");
+    }
+}
 
 /// 裁边状态：主窗 HWND（0 = 不裁）。Win11 那条路（有背板）不写这个值。
 static EDGE_HWND: std::sync::atomic::AtomicIsize = std::sync::atomic::AtomicIsize::new(0);
 
 /// 上一次设过的区域（窗口坐标 left/top/right/bottom）。
 ///
-/// 为什么要有它：`clip_system_border` 会在启动首帧、页面加载完成、延迟修正、
-/// 窗口尺寸变化时各调一次；`SetWindowRgn` 每次都会让窗口整块重绘，区域没变
-/// 还调就会闪。先比一遍，相同直接返回。
+/// 为什么要有它：`clip_system_border` 会被很多地方调用（启动首帧、页面加载、
+/// 看门狗轮询、窗口尺寸/位置变化）；`SetWindowRgn` 每次都会让窗口整块重绘，
+/// 区域没变还调就会闪。先比一遍，相同直接返回。
 static LAST_RGN: std::sync::Mutex<Option<(i32, i32, i32, i32)>> = std::sync::Mutex::new(None);
 
+/// 上一次被判为「客户区还没稳定」的那组测量值，用来给日志去重。
+static LAST_BAD: std::sync::Mutex<Option<(i32, i32, i32, i32)>> = std::sync::Mutex::new(None);
+
 #[cfg(windows)]
-fn clip_win_border(win: &tauri::WebviewWindow) {
+fn clip_win_border(win: &tauri::WebviewWindow, tag: &str) {
     let Ok(hwnd) = win.hwnd() else { return };
     EDGE_HWND.store(hwnd.0 as isize, std::sync::atomic::Ordering::Relaxed);
-    clip_system_border(hwnd.0);
+    clip_system_border(hwnd.0, tag);
 }
 
 #[cfg(not(windows))]
-fn clip_win_border(_win: &tauri::WebviewWindow) {}
+fn clip_win_border(_win: &tauri::WebviewWindow, _tag: &str) {}
 
 /// 持有 node 子进程句柄；退出时由 Job Object 兜底清理。
 struct Server(Mutex<Option<Child>>);
@@ -397,18 +452,15 @@ fn main() {
                 .min_inner_size(min_w, min_h)
                 .center()
                 .transparent(frosted)
-                // 页面每次加载完都重算一次裁边区域。
-                // 起因：Win10 上首次启动时客户区还是"标准可缩放窗口"的值（四边各
-                // 8px 边框），照那个值裁会把窗口四周削掉一圈 —— 内容缩进 8px、
-                // 外面露出一圈桌面。用户手动刷新（Ctrl+R）时重新算一次就好了，
-                // 说明"页面加载完成"这个时机拿到的值已经正确，所以直接挂在这里。
+                // 页面每次加载完都重算一次裁边区域（这是能自动收敛的最后一环：
+                // 页面加载 = WebView2 首帧呈现，此时窗口样式与 DPI 一定已落地）。
                 .on_page_load(|_webview, _payload| {
                     #[cfg(windows)]
                     {
                         let raw = EDGE_HWND.load(std::sync::atomic::Ordering::Relaxed)
                             as *mut core::ffi::c_void;
                         if !raw.is_null() {
-                            clip_system_border(raw);
+                            clip_system_border(raw, "page-load");
                         }
                     }
                 })
@@ -417,17 +469,23 @@ fn main() {
             if frosted {
                 apply_backdrop(&win);
             } else {
-                // Win10：把窗口最外那 1px 裁掉，去掉左右下那圈系统深灰边框
-                clip_win_border(&win);
-                // 首帧那次算出来的值可能是错的（见 on_page_load 上的说明）：
-                // 窗口刚建好时样式与 DPI 还在消息队列里没落地，客户区报告的
-                // 非客户区宽度是标准边框的 8px。隔一会儿再算两次兜住它 ——
-                // 有 LAST_RGN 去重，值没变不会重绘，不会闪。
+                // Win10：把窗口外那圈 1px 深灰边框裁掉
+                clip_win_border(&win, "create");
+                /* 看门狗：不依赖任何一个事件时机。
+                   之前几轮都栽在「某个时刻算出来是错的」上 —— 建窗太早（非客户区
+                   还是标准窗口的 8px）、页面加载太晚或根本没触发、窗口被系统改了
+                   尺寸又没发 Resized（办公电脑实测：只有右侧一条白、刷新页面无效、
+                   拖一下窗口就好 = 区域没重算，系统整窗重绘后才对）。
+                   与其继续找"哪个时机对"，不如让它自己收敛：前 20 秒每 250ms
+                   比一次，之后每 2 秒一次，永远。clip 内部有去重，值没变就只做
+                   几次 Win32 查询，不重绘、不闪、开销可忽略。 */
                 let w = win.clone();
                 std::thread::spawn(move || {
-                    for ms in [250u64, 700] {
+                    let start = std::time::Instant::now();
+                    loop {
+                        let ms = if start.elapsed().as_secs() < 20 { 250 } else { 2000 };
                         std::thread::sleep(std::time::Duration::from_millis(ms));
-                        clip_win_border(&w);
+                        clip_win_border(&w, "watchdog");
                     }
                 });
             }
@@ -440,14 +498,35 @@ fn main() {
                 api.prevent_close();
                 let _ = window.hide();
             }
-            // 尺寸变了窗口区域也得跟着重算，否则那圈边框会在新露出的边上冒出来
+            // 尺寸/位置/DPI/焦点变化都重算一次。尺寸变化是最常见的漏点（拖窗口
+            // 边缘、最大化还原）；位置与焦点是为了覆盖"系统窗口管理器在移动或
+            // 激活时重排了框"的情形 —— 办公电脑实测拖一下窗口边框才好，就是这条。
             #[cfg(windows)]
-            if let tauri::WindowEvent::Resized(_) = event {
-                let raw = EDGE_HWND.load(std::sync::atomic::Ordering::Relaxed)
-                    as *mut core::ffi::c_void;
-                if !raw.is_null() {
-                    clip_system_border(raw);
+            match event {
+                tauri::WindowEvent::Resized(_) => {
+                    let raw = EDGE_HWND.load(std::sync::atomic::Ordering::Relaxed)
+                        as *mut core::ffi::c_void;
+                    if !raw.is_null() {
+                        clip_system_border(raw, "resized");
+                    }
                 }
+                tauri::WindowEvent::Moved(_) => {
+                    let raw = EDGE_HWND.load(std::sync::atomic::Ordering::Relaxed)
+                        as *mut core::ffi::c_void;
+                    if !raw.is_null() {
+                        clip_system_border(raw, "moved");
+                    }
+                }
+                tauri::WindowEvent::Focused(true) | tauri::WindowEvent::ScaleFactorChanged { .. } => {
+                    // 注意：这里只能用 EDGE_HWND（Win10 裁边分支才写它）。
+                    // 走 clip_win_border 会把 Win11 那台也拉进裁边路径，切掉圆角。
+                    let raw = EDGE_HWND.load(std::sync::atomic::Ordering::Relaxed)
+                        as *mut core::ffi::c_void;
+                    if !raw.is_null() {
+                        clip_system_border(raw, "focus-dpi");
+                    }
+                }
+                _ => {}
             }
         })
         .run(tauri::generate_context!())

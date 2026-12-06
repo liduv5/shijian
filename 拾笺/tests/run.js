@@ -1835,7 +1835,7 @@ console.log('\nAcrylic 背板与专用配色（2026-12-06）');
     /SetWindowRgn/.test(mainRs)
     && /ClientToScreen/.test(mainRs)
     && /CreateRectRgn\(left, top, left \+ cw, top \+ ch\)/.test(mainRs)
-    && /if frosted \{\s*apply_backdrop\(&win\);\s*\} else \{[\s\S]{0,80}clip_win_border\(&win\);/.test(mainRs));
+    && /if frosted \{\s*apply_backdrop\(&win\);\s*\} else \{[\s\S]{0,80}clip_win_border\(&win, "create"\);/.test(mainRs));
   /* 不能按 (外框-客户区)/2 四边均分：Win10 无 caption 窗口是 top=0 / left=1 /
      right=1 / bottom=2，均分会把区域起点压到 y=1，底部那行线正好留在区域内
      （办公电脑实测：左右干净了、下方还有边线），顶部还白切 1px 内容。 */
@@ -1843,17 +1843,32 @@ console.log('\nAcrylic 背板与专用配色（2026-12-06）');
     !/saturating_sub\(client\.0\) \/ 2/.test(mainRs)
     && /let left = origin\.x - wr\.left;/.test(mainRs)
     && /let top = origin\.y - wr\.top;/.test(mainRs));
-  ok('缩放后重新裁（否则新露出的边又冒线）',
-    /WindowEvent::Resized\(_\) = event[\s\S]{0,400}clip_system_border\(raw/.test(mainRs));
-  /* 首帧的客户区还是「标准可缩放窗口」的值（Win10 四边各 8px），照它裁会把窗口
-     四周削掉一圈：内容缩进 8px、外面露出桌面（用户截图里是白，截图工具填的）。
-     Ctrl+R 刷新就好了 —— 说明页面加载完那个时机拿到的值已经正确，所以挂在
-     on_page_load 上，并在建窗后延时再算两次兜住首帧。 */
-  ok('每次页面加载完都重算裁边区域（用户手动刷新能修好，就说明这个时机对）',
+  ok('尺寸/位置/DPI/焦点变化都重算（四类事件都在 match 里）',
+    /WindowEvent::Resized\(_\)[\s\S]{0,400}clip_system_border\(raw/.test(mainRs)
+    && /WindowEvent::Moved\(_\)[\s\S]{0,400}clip_system_border\(raw/.test(mainRs)
+    && /WindowEvent::Focused\(true\) \| tauri::WindowEvent::ScaleFactorChanged[\s\S]{0,400}clip_system_border\(raw/.test(mainRs));
+  /* 首帧的客户区还是「标准可缩放窗口」的值（Win10 四边各 8px = 合计 16），照它裁
+     会把窗口削掉一圈。之前靠"某个时机"兜，几轮都没兜住（办公电脑最新一轮：只有
+     右侧一条白、刷新页面无效、拖一下窗口才好 = 区域压根没重算）。 */
+  ok('幻影测量闸：非客户区合计超过 6px 就判为未稳定、不应用',
+    /if ncx > 6 \|\| ncy > 6 \{/.test(mainRs)
+    && /LAST_BAD/.test(mainRs)
+    && /弃用未稳定客户区/.test(mainRs));
+  ok('看门狗自愈：前 20 秒 250ms、之后 2s 轮询，不依赖任何事件时机',
+    /std::thread::spawn\(move \|\| \{[\s\S]{0,500}elapsed\(\)\.as_secs\(\) < 20 \{ 250 \} else \{ 2000 \}/
+      .test(mainRs)
+    && /clip_win_border\(&w, "watchdog"\)/.test(mainRs));
+  ok('每次页面加载完也重算（WebView2 首帧呈现 = 样式与 DPI 一定已落地）',
     /on_page_load\(\|_webview, _payload\|/.test(mainRs)
-    && /on_page_load[\s\S]{0,700}clip_system_border\(raw\)/.test(mainRs));
-  ok('建窗后延时重算两次，兜住首帧那组错的非客户区尺寸',
-    /std::thread::spawn\(move \|\| \{[\s\S]{0,300}for ms in \[250u64, 700\]/.test(mainRs));
+    && /on_page_load[\s\S]{0,700}clip_system_border\(raw, "page-load"\)/.test(mainRs));
+  /* 办公电脑那轮"只有右侧一条白、刷新无效、拖一下就好"就是典型的"区域换了但 DWM
+     只重画了一部分"—— 拖窗口会触发系统整窗重绘。这里主动做掉。 */
+  ok('区域一变就强制整窗连框重画（RedrawWindow + RDW_FRAME/UPDATENOW）',
+    /RedrawWindow\([\s\S]{0,200}RDW_FRAME \| RDW_INVALIDATE \| RDW_ALLCHILDREN \| RDW_UPDATENOW/
+      .test(mainRs));
+  ok('把每次裁边结果写进 bin/shell.log（下轮出问题不必再猜时机）',
+    /fn clip_log\(msg: &str\)/.test(mainRs)
+    && /join\("shell\.log"\)/.test(mainRs));
   ok('区域没变就不重设（SetWindowRgn 每次都整窗重绘，会闪）',
     /LAST_RGN/.test(mainRs) && /if \*last == Some\(key\) \{\s*return;/.test(mainRs));
   /* 无 frost（Win10 壳内）不能直接沿用浏览器版：那是「侧栏 var(--bg) + 内容区
