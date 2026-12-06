@@ -249,8 +249,10 @@ ok('空正文占位符改用 data-empty（<p><br></p> 不再命中 :empty）',
   /\.rich-pane\[data-empty\] > p:first-child::before/.test(css));
 /* 段距 0：顶层虽然统一成 <p>，但视觉上必须等同裸文本换行。
    叠 1em 段距会让相邻两行出现 28px 行高 + 16px 空隙 ≈ 44px（2026-12-03 实测）。 */
-ok('正文段距为 0，行距只由 --sj-rich-lh 决定',
-  /\.markdown-body p \{ margin: 0; \}/.test(css)
+/* 2026-12-06：段距从 0 回调到 .5em —— 归零后多段正文黏成一块，反倒是列表项
+   有 .3em、同屏两套规则打架。这里同时守住「不要回到 1em」那一端。 */
+ok('正文段距 .5em：段落边界靠它，行距仍只由 --sj-rich-lh 决定',
+  /\.markdown-body p \{ margin: 0 0 \.5em; \}/.test(css)
   && !/\.markdown-body p \{[^}]*0 1em/.test(css));
 
 /* 代码框底是深色，正文那套 --sel 叠上去看不出选中。 */
@@ -266,8 +268,10 @@ ok('正文字号不小于 11px（中文 10px 在 100% 缩放下发虚）',
   !/font-size:\s*(?:[0-9]|10)(?:\.\d+)?px/.test(css));
 ok('字重只用字体实际提供的 400/500/700（550/600/650 浏览器会凑成 700，代码与渲染脱节）',
   !/font-weight:\s*(?:550|600|650)/.test(css));
-ok('编辑态标题 22px，明显高于正文 16px（原来 19px 只高 19%）',
-  /body\.sj-note-edit \.title-input \{ font-size: 22px; \}/.test(css));
+ok('编辑态标题 26px，明显高于正文 16px，且与阅读态 30px 不跳档',
+  /body\.sj-note-edit \.title-input \{ font-size: 26px; \}/.test(css));
+ok('文档内 H1 收在页面大标题之下（1.5em × 17px ≈ 25.5px < 30px）',
+  /\.markdown-body h1 \{ font-size: 1\.5em; \}/.test(css));
 ok('列表卡片之间留 4px，圆角卡片不视觉粘连',
   /\.note-card \{[\s\S]{0,420}margin-bottom: 4px/.test(css));
 ok('行距默认值按当前字号算，不写死 28',

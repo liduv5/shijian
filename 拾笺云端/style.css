@@ -1049,22 +1049,24 @@ html[data-theme="dark"] .tb-select {
   margin: 1.6em 0 .6em;
   letter-spacing: -.01em;
 }
-.markdown-body h1 { font-size: 1.62em; }
+/* 标题层级：与桌面端同源（1.62/1.32 会让文档内 H1 顶到页面大标题，
+   手机端 27px 大标题下更是贴脸）。收成 1.5 / 1.25 / 1.1。 */
+.markdown-body h1 { font-size: 1.5em; }
 .markdown-body h2 {
-  font-size: 1.32em;
+  font-size: 1.25em;
   padding-bottom: .28em;
   border-bottom: 1px solid var(--border);
 }
-.markdown-body h3 { font-size: 1.12em; }
+.markdown-body h3 { font-size: 1.1em; }
 .markdown-body h4 { font-size: 1em; color: var(--text-2); }
 /* H5 / H6：工具栏只到 H3，但导入的 Markdown 会有 —— 不写就掉回浏览器默认的
    0.83em，上下留白反而比 H1 还大。 */
 .markdown-body h5 { font-size: .92em; color: var(--text-3); }
 .markdown-body h6 { font-size: .9em; color: var(--text-3); font-weight: 500; }
 
-/* 同桌面端：段距为 0，行与行之间只留用户设定的行距。
-   手机屏窄，1em 段距叠在 1.8 行高上更显松散，这里一并收掉。 */
-.markdown-body p { margin: 0; }
+/* 同桌面端：原为 0，段落与软换行分不开（多段正文黏成一块，反倒是 li 有间距）。
+   取 .5em，手机端 16px 字下约 8px，段间仍明显轻于行间。 */
+.markdown-body p { margin: 0 0 .5em; }
 
 .markdown-body a {
   color: var(--accent);

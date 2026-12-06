@@ -867,8 +867,9 @@ ok('输入过程中也守顶层结构（新建第一行 / 粘贴 / 全选删除�
 ok('空正文占位符改用 data-empty（<p><br></p> 不再命中 :empty）',
   /\.rich-pane\[data-empty\] > p:first-child::before/.test(styleSrc));
 /* 同桌面端：段距 0，否则每行之间会多出 1em 空隙，手机上更明显。 */
-ok('正文段距为 0，行距只由 --sj-rich-lh 决定',
-  /\.markdown-body p \{ margin: 0; \}/.test(styleSrc)
+/* 2026-12-06 与桌面端同源：段距从 0 回调到 .5em，归零会让多段正文黏成一块。 */
+ok('正文段距 .5em：段落边界靠它，行距仍只由 --sj-rich-lh 决定',
+  /\.markdown-body p \{ margin: 0 0 \.5em; \}/.test(styleSrc)
   && !/\.markdown-body p \{[^}]*0 1em/.test(styleSrc));
 
 /* 排版基线（与桌面端同一套）：手机上小字更伤眼，字号下限同样是 11px。 */
