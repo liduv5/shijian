@@ -39,7 +39,7 @@
     if (rail) {
       btn.className = 'rail-btn';
       btn.dataset.tip = '本地服务';
-      btn.innerHTML = ICON;
+      btn.innerHTML = ICON + '<span class="rail-label">设置</span>';
       // 排在主题按钮之前（与「更多工具」同一组，主题永远是最后一个）
       rail.insertBefore(btn, rail.querySelector('#themeBtn') || null);
     } else {

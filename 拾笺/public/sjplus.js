@@ -208,7 +208,7 @@
     if (rail) {
       btn.className = 'rail-btn';
       btn.dataset.tip = '回收站';
-      btn.innerHTML = ico;
+      btn.innerHTML = ico + '<span class="rail-label">回收</span>';
       rail.insertBefore(btn, rail.querySelector('#themeBtn') || null);
     } else {
       btn.className = 'foot-tool';

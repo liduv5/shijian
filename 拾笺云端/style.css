@@ -2160,7 +2160,23 @@ html[data-theme="dark"] .sj-tip {
     border-top: 1px solid var(--border);
   }
   .rail-sep, .rail-grow { display: none; }
-  .rail-btn { flex: 1; width: auto; height: 40px; }
+  /* 触屏没有 hover，悬停提示在手机上永远不会出现 —— 纯图标等于让用户猜。
+     底部横条改成「图标在上、两个字在下」：每格均分，380px 抽屉里约 40px 宽。 */
+  .rail-btn {
+    flex: 1; width: auto; height: 48px;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 1px;
+  }
+  .rail-btn svg.ico { width: 18px; height: 18px; }
+  .rail-label {
+    display: block;
+    font-size: 11px;
+    line-height: 1.1;
+    letter-spacing: .01em;
+    color: var(--text-3);
+  }
+  .rail-new .rail-label { color: inherit; }
   .rail-btn[data-tip]::after { display: none; }
   /* 底部横条是「一排同规格图标」，不是「一个主按钮 + 若干附属图标」。
      原来这里给新建 flex:1.7 + 实心深绿 + 白字「新建」，在那排 24px 线性图标里
@@ -2181,7 +2197,6 @@ html[data-theme="dark"] .sj-tip {
   /* 触屏上 :hover 会粘住，必须显式拉回浅底，否则点过一次就一直是实心绿块 */
   .rail-new:hover { background: var(--accent-soft); color: var(--accent); }
   .rail-new:active { background: var(--accent); color: #fff; }
-  .rail-new .rail-label { display: none; }
 
   .m-mask {
     display: block;

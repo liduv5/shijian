@@ -1154,7 +1154,8 @@
     if (note && value) {
       const tags = note.tags || [];
       /* 标签没有独立表，同名判定只能靠名字：忽略大小写与空白后相同就算
-         同一个标签，复用已有写法。规则与分类共用 cat-core.js 的 normTag。 */
+         同一个标签，直接复用已有写法，别让「工作 / 工作  / Work」在侧栏
+         长成三个。归一规则与分类共用内核（cat-core.js 的 normTag）。 */
       const norm = (t) => (window.SJCats ? window.SJCats.normTag(t) : String(t).trim().toLowerCase());
       const dup = tags.find((t) => norm(t) === norm(value));
       if (dup) {
@@ -4613,7 +4614,8 @@ window.addEventListener('hashchange', () => {
     const submit = async () => {
       const v = input.value.trim();
       if (!v) { input.focus(); return; }
-      /* 重名时保留弹窗与已输入的名字，改一下就能重试。 */
+      /* validate 返回错误时不关弹窗：用户填的名字还在，改一下就能重试，
+         不用重新点一遍「新建」再从头输入。 */
       if (typeof validate === 'function') {
         const bad = validate(v);
         if (bad) { toast(bad.message || String(bad)); input.focus(); input.select(); return; }

@@ -159,6 +159,7 @@
     b.innerHTML = '<svg viewBox="0 0 24 24" class="ico"><rect x="4.6" y="10.8" width="14.8" height="9.4" rx="2.5"/><path d="M7.9 10.8V7.9a4.1 4.1 0 0 1 8.2 0v2.9"/></svg>';
     if (rail) {
       b.className = 'rail-btn';
+      b.innerHTML += '<span class="rail-label">加密</span>';
       /* 图标栏的提示统一走 data-tip（原生 title 是带边框白框，改不了样式） */
       b.dataset.tip = '加密备份';
       b.setAttribute('aria-label', '加密备份');
