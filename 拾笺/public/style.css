@@ -17,8 +17,10 @@
     "Microsoft YaHei", "HarmonyOS Sans SC", "Noto Sans SC", "Source Han Sans CN",
     "Segoe UI", system-ui, Roboto, sans-serif;
   --font-read: "Georgia", "Songti SC", "Noto Serif SC", "Source Han Serif SC", serif;
-  /* --font-brand 已移除：左上角品牌是 /icons/brand-nobg.png 图标，不再有行楷「拾笺」字样。
-     云端 2026-12-04 也统一成同一枚图标，两端的品牌字体（含 sj-brand.woff2）全部下线。 */
+  /* --font-brand 已移除：早期「拾笺」用的是行楷自嵌字体，随品牌整行一起下线。
+     2026-12-06 壳的自绘标题栏把文字请回来，只用了汇文明朝体的两个字形子集
+     （/fonts/huiwen-shi|jian.woff2，各约 1KB，见文件末尾 @font-face），
+     不再是当年那套 3–4MB 的分片字体。 */
   --font-mono: "JetBrains Mono", "SF Mono", "Cascadia Code", Consolas,
     "Liberation Mono", Menlo, monospace;
 
@@ -3693,6 +3695,25 @@ html.shell .modal {
 html.shell[data-theme="dark"] .sync-panel,
 html.shell[data-theme="dark"] .modal { background: rgba(24, 29, 34, .70); }
 
+/* ============ 汇文明朝体，只带「拾」「笺」两个字形 ============
+   整份汇文明朝体十几 MB、官方分发还是 296 个分片，引进来就是当年那套首屏 3–4MB 的
+   老路。标题栏只用到两个字，所以从分片里各抽一个字形（unicode-range 限定），
+   一个约 1.1KB、一个约 1.0KB；浏览器只在真的要渲染 U+62FE / U+7B3A 时才请求，
+   界面其它文字仍然走系统字体栈，零额外请求。
+   载体格式用 woff2（比原 ttf 小得多），字体许可：汇文明朝体免费可商用。 */
+@font-face {
+  font-family: "Shijian Mincho";
+  src: url("/fonts/huiwen-shi.woff2") format("woff2");
+  unicode-range: U+62FE;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Shijian Mincho";
+  src: url("/fonts/huiwen-jian.woff2") format("woff2");
+  unicode-range: U+7B3A;
+  font-display: swap;
+}
+
 /* ============ 自绘标题栏（仅 Tauri 壳） ============
    系统标题栏那行「图标 + 拾笺」没法只删一半：清空 WM_SETICON 只会退回系统默认
    占位图标，所以壳改成 decorations(false)，这一条自己画。浏览器 / Edge PWA 不带
@@ -3724,25 +3745,27 @@ html.shell .titlebar-drag {
   align-items: center;
   min-width: 0;
 }
-/* 标题栏品牌：16px 图标 + 「拾笺」12px，读作系统标题而不是界面里的品牌横幅。
+/* 标题栏品牌：20px 图标 + 「拾笺」15px 汇文明朝体，读作系统标题而不是界面里的品牌横幅。
    悬停出「N 篇 · M 类」——由页面的全局 data-tip 提示接管（非 .rail-btn）。 */
 html.shell .titlebar-brand {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 9px;
   flex: none;
-  padding-left: 12px;
+  padding-left: 14px;
   cursor: default;
 }
 html.shell .titlebar-brand img {
-  width: 16px; height: 16px;
+  width: 20px; height: 20px;
   display: block;
   flex: none;
 }
 html.shell .titlebar-brand span {
-  font-size: 12px;
-  letter-spacing: .12em;
-  color: var(--text-2);
+  font-family: "Shijian Mincho", var(--font-ui);
+  font-size: 15px;
+  line-height: 1;
+  letter-spacing: .1em;
+  color: var(--text);
   white-space: nowrap;
 }
 /* 右侧按钮：尺寸取 Windows 惯例 46×34，hover 走浅灰，关闭 hover 才是系统红 */
