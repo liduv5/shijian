@@ -237,11 +237,17 @@ fn main() {
             let project = find_server_dir(&exe_dir)
                 .ok_or("找不到 拾笺/server.js —— 壳必须放在仓库目录树内（向上查找最多 8 层）")?;
             ensure_server(app.handle(), &project);
-            // 代码建窗：必须带 --no-sandbox，否则 WebView2 初始化死锁（白屏）
-            // shell=1 让前端启用磨砂样式（Edge PWA 路径不带这个参数）
-            let url = format!("http://127.0.0.1:{PORT}/?shell=1");
             // 磨砂只在 Win11 开：Mica 会取壁纸色调；Win10 没有该背板，透明会露出未模糊的桌面
             let frosted = is_win11();
+            // 代码建窗：必须带 --no-sandbox，否则 WebView2 初始化死锁（白屏）
+            // shell=1 让前端启用磨砂样式（Edge PWA 路径不带这个参数）
+            // frost=1/0 告诉前端要不要套磨砂配色：Win10 没有 Mica，窗口是不透明白底，
+            // 再叠 10%~24% 白就是白叠白（整屏纯白扁平，2026-12-06 办公电脑实测）。
+            // 这个判断必须在建窗前定下来（放在 URL 里，前端同步上类，不会闪一下）。
+            let url = format!(
+                "http://127.0.0.1:{PORT}/?shell=1&frost={}",
+                if frosted { 1 } else { 0 }
+            );
             let builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url.parse().unwrap()))
                 .title("拾笺")
                 // 无系统标题栏：那行「图标 + 拾笺」无法单独去掉（清空 WM_SETICON 只会

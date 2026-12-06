@@ -3699,18 +3699,23 @@ body.sj-note-edit .title-input { font-size: 26px; }
 }
 
 /* ============================================================
-   壳内磨砂（仅 Tauri：html.shell 由 initialization_script 注入）
+   壳内磨砂（仅 Tauri **且拿得到系统背板**：html.shell.frost）
    Windows 侧由 DWM 的 Mica 提供壁纸色调（无强模糊）；这里负责让外壳层透出来。
+
+   **为什么要有 .frost 这道门**：Win10 没有 Mica，窗口是不透明白底；若还套这套
+   10%~24% 白，白叠白 → 整屏纯白扁平、卡片只剩描边（2026-12-06 办公电脑实测）。
+   所以壳在背板拿不到时改带 `frost=0` 打开，这里整段跳过，直接沿用浏览器版的
+   实色纸面（米白侧栏 + 白纸列表/编辑区）——Win10 上照样是设计过的样子。
    Edge PWA 没有 shell 类，视觉完全不变。
    ============================================================ */
-html.shell {
+html.shell.frost {
   /* Mica 只给壁纸色调、不带强模糊，所以"能看到磨砂"取决于白色盖得多薄。
      .16/.22 是壁纸偏浅时仍能保文字对比的下限附近；要更淡再往下压。 */
   --frost-chrome: rgba(255, 255, 255, .10);
   --frost-main: rgba(255, 255, 255, .14);
   --frost-card: rgba(255, 255, 255, .24);
 }
-html.shell[data-theme="dark"] {
+html.shell.frost[data-theme="dark"] {
   /* 深色 + 半透明是这套视觉最容易翻车的地方。Mica 取的是壁纸色调，而壁纸往往
      偏浅；38%/50% 的深色叠上去只到中灰（实测 #939aa3），文字却是 #eef2f6，
      对比度约 2.6:1 —— 整屏糊成一片灰，字浮在灰上。深色要"暗"，只能把不透明度
@@ -3722,28 +3727,28 @@ html.shell[data-theme="dark"] {
      改成 5.5% 白叠在栏底上，比 main 亮一档，卡片才浮得起来。 */
   --frost-card: rgba(255, 255, 255, .055);
 }
-html.shell, html.shell body { background: transparent !important; }
+html.shell.frost, html.shell.frost body { background: transparent !important; }
 /* 三栏都透：侧栏、列表、编辑区。之前只做了侧栏+编辑区，中间列表还是实白，
    占了窗口一大半，所以磨砂"看不出来"。 */
-html.shell .sidebar,
-html.shell .sb-rail,
-html.shell .list-pane { background: var(--frost-chrome); }
-html.shell .editor-pane { background: var(--frost-main); }
+html.shell.frost .sidebar,
+html.shell.frost .sb-rail,
+html.shell.frost .list-pane { background: var(--frost-chrome); }
+html.shell.frost .editor-pane { background: var(--frost-main); }
 /* 卡片留一档白：全透会把卡片和栏底糊成一片，没有层次 */
-html.shell .note-card { background: var(--frost-card); }
-html.shell .note-card:hover { background: rgba(255, 255, 255, .44); }
-html.shell .note-card.active { background: var(--accent-soft); }
+html.shell.frost .note-card { background: var(--frost-card); }
+html.shell.frost .note-card:hover { background: rgba(255, 255, 255, .44); }
+html.shell.frost .note-card.active { background: var(--accent-soft); }
 @media (min-width: 981px) {
-  html.shell body.sj-note-edit .editor-pane { background: var(--frost-main); }
+  html.shell.frost body.sj-note-edit .editor-pane { background: var(--frost-main); }
   /* 编辑态的"纸"也跟着半透明，但仍比底高一档，读起来还是一张纸 */
-  html.shell body.sj-note-edit .rich-pane {
+  html.shell.frost body.sj-note-edit .rich-pane {
     background: rgba(255, 255, 255, .46);
     box-shadow: 0 1px 2px rgba(0, 0, 0, .04), 0 10px 28px rgba(0, 0, 0, .05);
   }
 }
-html.shell[data-theme="dark"] .note-card { background: var(--frost-card); }
-html.shell[data-theme="dark"] .note-card:hover { background: rgba(255, 255, 255, .09); }
-html.shell[data-theme="dark"] body.sj-note-edit .rich-pane { background: rgba(255, 255, 255, .04); }
+html.shell.frost[data-theme="dark"] .note-card { background: var(--frost-card); }
+html.shell.frost[data-theme="dark"] .note-card:hover { background: rgba(255, 255, 255, .09); }
+html.shell.frost[data-theme="dark"] body.sj-note-edit .rich-pane { background: rgba(255, 255, 255, .04); }
 
 /* ---------- Acrylic 专用配色（仅 html.bd-acrylic，当前默认**不生效**） ----------
    2026-12-06 晚用户改回 Mica：Mica 底更亮更中性、不透明度高，看正文更省眼，
@@ -3864,7 +3869,9 @@ html.shell .titlebar {
   align-items: stretch;
   flex: none;
   height: 38px;
-  background: var(--frost-chrome);
+  /* 磨砂模式下跟着栏底色走；Win10 没有 --frost-chrome（不加 .frost），
+     回退到 --bg，跟左侧栏同一个色，不至于在顶上露出一条渐变。 */
+  background: var(--frost-chrome, var(--bg));
   /* 标题栏与内容的分界：保留，但不用 --border（#d3dce6 偏蓝、太实），
      换中性灰。它存在的意义是把三栏那三条竖分隔线在窗口上沿兜住；
      去掉后竖线断裂，hover 窗口按钮的灰块也会变成孤立悬浮块。 */

@@ -1794,7 +1794,23 @@ console.log('\nAcrylic 背板与专用配色（2026-12-06）');
     /kind === 3/.test(shellInitJs)
     && /classList\.add\('bd-acrylic'\)/.test(shellInitJs));
   ok('Mica 默认值仍是亮底那套（.10/.14/.24），别被亚克力值污染',
-    /html\.shell \{\r?\n[\s\S]*?--frost-chrome: rgba\(255, 255, 255, \.10\)[\s\S]*?--frost-main: rgba\(255, 255, 255, \.14\)[\s\S]*?--frost-card: rgba\(255, 255, 255, \.24\)/.test(css));
+    /html\.shell\.frost \{\r?\n[\s\S]*?--frost-chrome: rgba\(255, 255, 255, \.10\)[\s\S]*?--frost-main: rgba\(255, 255, 255, \.14\)[\s\S]*?--frost-card: rgba\(255, 255, 255, \.24\)/.test(css));
+  /* Win10 没有 Mica：窗口是不透明白底，套这套 10%~24% 白会白叠白、整屏发白
+     （2026-12-06 办公电脑实测：内容区纯 #FFFFFF、卡片只剩描边）。
+     所以磨砂段整体挂在 .frost 上，拿不到背板时直接走浏览器版的实色纸面。 */
+  ok('磨砂样式全部挂在 html.shell.frost 上，没有漏掉的无门版选择器',
+    /html\.shell\.frost \.sidebar,/.test(css)
+    && /html\.shell\.frost \.editor-pane \{/.test(css)
+    && /html\.shell\.frost, html\.shell\.frost body \{ background: transparent !important; \}/.test(css)
+    && !/html\.shell \.sidebar,/.test(css)
+    && !/^html\.shell \{/m.test(css));
+  ok('壳按 frosted 决定 URL 里的 frost=1/0（建窗前定，前端同步上类不闪）',
+    /if frosted \{ 1 \} else \{ 0 \}/.test(mainRs)
+    && /shell=1&frost=\{\}/.test(mainRs));
+  ok('前端同步加 .frost，且背板返回 0 时把 frost 摘掉退回实色纸面',
+    /indexOf\('frost=0'\) < 0/.test(shellInitJs)
+    && /classList\.add\('frost'\)/.test(shellInitJs)
+    && /el\.classList\.remove\('frost'\)/.test(shellInitJs));
   ok('bd-acrylic 下卡片降到 7% 白 + 一道白边（玻璃片而非白纸）',
     /html\.shell\.bd-acrylic \{[\s\S]*?--frost-card: rgba\(255, 255, 255, \.07\)/.test(css)
     && /html\.shell\.bd-acrylic \.note-card \{[\s\S]*?border: 1px solid rgba\(255, 255, 255, \.58\)/.test(css));

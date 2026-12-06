@@ -1,8 +1,15 @@
 /* 壳内标记：只有 Tauri 壳以 ?shell=1 打开时才加 html.shell。
    必须在 <head> 里、样式表之前同步加载，先上类再首绘，避免磨砂背景闪一下。
-   Edge PWA 路径不带该参数，视觉完全不变。 */
+   Edge PWA 路径不带该参数，视觉完全不变。
+
+   .frost 只在拿得到系统背板时才加（壳在 Win11 带 frost=1、Win10 带 frost=0）：
+   Win10 没有 Mica，窗口是不透明白底，再套那套 10%~24% 白会白叠白、整屏糊成一片。
+   不加 .frost 时整段磨砂样式跳过，直接走浏览器版的实色纸面。 */
 if (location.search.indexOf('shell=1') >= 0) {
   document.documentElement.classList.add('shell');
+  if (location.search.indexOf('frost=0') < 0) {
+    document.documentElement.classList.add('frost');
+  }
   document.addEventListener('DOMContentLoaded', initTitlebar);
 }
 
@@ -64,10 +71,18 @@ function initTitlebar() {
      Acrylic(3) 的底是壁纸原色、比 Mica 暗约 40 级，纯白叠上去会往蓝紫漂，
      卡片和胶囊要另算一套值（见 style.css 的 bd-acrylic 段）。
      Mica(2) 与 Win10 无背板(0) 用原值 —— 底色亮且中性，降低卡片白度会糊成一片。
-     壳里现在 Mica 优先，这段只在个别没有 Mica 的机器上才会真的加类。 */
+     壳里现在 Mica 优先，这段只在个别没有 Mica 的机器上才会真的加类。
+     返回 0 = 这台机器根本拿不到背板（Win10，或被系统关掉透明效果）：把 .frost
+     摘掉退回实色纸面，否则那套低白度值叠在不透明白底上会整屏发白。 */
   try {
     invoke('win_backdrop', {}).then(function (kind) {
-      if (kind === 3) document.documentElement.classList.add('bd-acrylic');
+      var el = document.documentElement;
+      if (kind === 3) {
+        el.classList.add('bd-acrylic');
+      } else if (!kind) {
+        el.classList.remove('frost');
+        el.classList.remove('bd-acrylic');
+      }
     }).catch(function () {});
   } catch (_) {}
 }
