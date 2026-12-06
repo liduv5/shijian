@@ -1820,12 +1820,20 @@ console.log('\nAcrylic 背板与专用配色（2026-12-06）');
   ok('关边框色必须排在背板循环之前（循环命中就 return，放后面永远走不到）',
     mainRs.indexOf('DWMWA_BORDER_COLOR as u32') > 0
     && mainRs.indexOf('DWMWA_BORDER_COLOR as u32') < mainRs.indexOf('for kind in [2i32, 3i32]'));
-  ok('Win10 走 SetWindowRgn 裁掉外框那 1px（只在 !frosted 分支里）',
-    /SetWindowRgn/.test(mainRs) && /CreateRectRgn\(dx as i32, dy as i32/.test(mainRs)
+  ok('Win10 用 SetWindowRgn 裁边，区域精确等于客户区（只在 !frosted 分支里）',
+    /SetWindowRgn/.test(mainRs)
+    && /ClientToScreen/.test(mainRs)
+    && /CreateRectRgn\(left, top, left \+ cw, top \+ ch\)/.test(mainRs)
     && /if frosted \{\s*apply_backdrop\(&win\);\s*\} else \{[\s\S]{0,80}clip_win_border\(&win\);/.test(mainRs));
-  ok('内缩量按 (外框-客户区)/2 实时算，缩放后重新裁（否则新露出的边又冒线）',
-    /saturating_sub\(client\.0\) \/ 2/.test(mainRs)
-    && /WindowEvent::Resized\(_\) = event[\s\S]{0,700}clip_system_border\(raw/.test(mainRs));
+  /* 不能按 (外框-客户区)/2 四边均分：Win10 无 caption 窗口是 top=0 / left=1 /
+     right=1 / bottom=2，均分会把区域起点压到 y=1，底部那行线正好留在区域内
+     （办公电脑实测：左右干净了、下方还有边线），顶部还白切 1px 内容。 */
+  ok('四边各算各的（ClientToScreen 取客户区真实左上角，不假设对称）',
+    !/saturating_sub\(client\.0\) \/ 2/.test(mainRs)
+    && /let left = origin\.x - wr\.left;/.test(mainRs)
+    && /let top = origin\.y - wr\.top;/.test(mainRs));
+  ok('缩放后重新裁（否则新露出的边又冒线）',
+    /WindowEvent::Resized\(_\) = event[\s\S]{0,400}clip_system_border\(raw/.test(mainRs));
   ok('bd-acrylic 下卡片降到 7% 白 + 一道白边（玻璃片而非白纸）',
     /html\.shell\.bd-acrylic \{[\s\S]*?--frost-card: rgba\(255, 255, 255, \.07\)/.test(css)
     && /html\.shell\.bd-acrylic \.note-card \{[\s\S]*?border: 1px solid rgba\(255, 255, 255, \.58\)/.test(css));

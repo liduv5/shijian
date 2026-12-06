@@ -123,36 +123,50 @@ fn apply_backdrop(win: &tauri::WebviewWindow) {
 #[cfg(not(windows))]
 fn apply_backdrop(_win: &tauri::WebviewWindow) {}
 
-/// Win10 专用：把窗口最外那 1px 裁掉，去掉左右下那圈深灰「黑边」。
+/// Win10 专用：把窗口可见区域**精确**收到客户区，去掉外面那圈 1px 深灰边框。
 ///
 /// 成因：tao 建无边框窗时只摘 WS_CAPTION、**保留 WS_THICKFRAME**（缩放要靠它），
-/// Win10 的 DWM 会给这种「有 thickframe、没 caption」的窗口画一圈 1px 边框——实测
-/// 色 #5B6064，左/右/下三面，上沿被标题栏区域吃掉（办公电脑 2026-12-06 实测：
-/// 内容区 1088×620，窗口外框 1090×622，这圈线正好落在客户区之外的那 1px）。
-/// Win11 上它被 Mica 背板和圆角吸收，所以本机一直看不见。
+/// Win10 的 DWM 会给这种窗口画一圈 1px 边框（实测 #5B6064）。它在客户区**外面**，
+/// CSS 碰不到；`DWMWA_BORDER_COLOR(34)` 又是 Win11 22000+ 才有的属性（Win10 忽略），
+/// 所以只能用 `SetWindowRgn` 把窗口区域收到客户区。
 ///
-/// 这圈线在**客户区外面**，CSS 碰不到，DWM 的 DWMWA_BORDER_COLOR(34) 又是 Win11
-/// 才认的属性，所以只能用 `SetWindowRgn` 把窗口区域往里收 —— 收掉的正是那 1px，
-/// 客户区一像素不少。内缩量按 (外框-客户区)/2 实时算，100%/150% 缩放都对。
-/// 代价：窗口最外 1px 不再属于窗口，边缘的缩放热区退到 4px 内（tao 的命中测试
-/// 是自己在 WM_NCHITTEST 里算的，仍能拉边框改大小）。
+/// **关键坑：非客户区四边不对称。** 早前按 (外框-客户区)/2 四边均分，办公电脑
+/// （内容区 1088×620、窗口 1090×622 → 差 2）算出 dx=dy=1，区域从 y=1 开始、到
+/// y=621 结束（不含）：左边 x=0 那列裁掉了、右边 x=1089 也裁掉了，但底部实际是
+/// **bottom=2**（top=0），线压在 y=620 这行、正好落在区域内 → 用户看到「左右去了、
+/// 下方还有边线」，同时顶部还白切了 1px 内容。
+///
+/// 所以改用 `ClientToScreen` 取客户区真实左上角，四边各算各的，区域恒等于客户区。
+/// 代价：窗口最外那 1px 不再属于窗口，边缘缩放热区退到 4px 内（tao 的命中测试
+/// 是自己在 WM_NCHITTEST 里按 SM_CXFRAME 算的，不依赖这个区域）。
 #[cfg(windows)]
-fn clip_system_border(hwnd_raw: *mut core::ffi::c_void, outer: (u32, u32), client: (u32, u32)) {
-    use windows_sys::Win32::Graphics::Gdi::{CreateRectRgn, SetWindowRgn};
+fn clip_system_border(hwnd_raw: *mut core::ffi::c_void) {
+    use windows_sys::Win32::Foundation::{POINT, RECT};
+    use windows_sys::Win32::Graphics::Gdi::{ClientToScreen, CreateRectRgn, SetWindowRgn};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{GetClientRect, GetWindowRect};
     if hwnd_raw.is_null() {
         return;
     }
-    let dx = outer.0.saturating_sub(client.0) / 2;
-    let dy = outer.1.saturating_sub(client.1) / 2;
     unsafe {
-        // 没有外框（Win11 那条路不会进来，这里是最大化/缩放变化后的情形）：
-        // 把区域清掉，否则窗口会被上一次的旧区域裁出缺口
-        if dx == 0 && dy == 0 {
-            SetWindowRgn(hwnd_raw, std::ptr::null_mut(), 1);
+        let mut wr: RECT = std::mem::zeroed();
+        let mut cr: RECT = std::mem::zeroed();
+        // 客户区左上角在窗口坐标系里的位置：用屏幕坐标相减，不假设对称
+        let mut origin = POINT { x: 0, y: 0 };
+        if GetWindowRect(hwnd_raw, &mut wr) == 0
+            || GetClientRect(hwnd_raw, &mut cr) == 0
+            || ClientToScreen(hwnd_raw, &mut origin) == 0
+        {
             return;
         }
-        let (w, h) = (outer.0 as i32, outer.1 as i32);
-        let rgn = CreateRectRgn(dx as i32, dy as i32, w - dx as i32, h - dy as i32);
+        let left = origin.x - wr.left;
+        let top = origin.y - wr.top;
+        let (cw, ch) = (cr.right, cr.bottom);
+        if cw <= 0 || ch <= 0 {
+            return;
+        }
+        // 区域 = 客户区本身（四边外的非客户区一律不画）；区域恰好等于整窗时，
+        // 这行等价于"不裁"，最大化后不需要额外清区域。
+        let rgn = CreateRectRgn(left, top, left + cw, top + ch);
         if rgn.is_null() {
             return;
         }
@@ -163,7 +177,7 @@ fn clip_system_border(hwnd_raw: *mut core::ffi::c_void, outer: (u32, u32), clien
 }
 
 #[cfg(not(windows))]
-fn clip_system_border(_hwnd: *mut core::ffi::c_void, _outer: (u32, u32), _client: (u32, u32)) {}
+fn clip_system_border(_hwnd: *mut core::ffi::c_void) {}
 
 /// 裁边状态：主窗 HWND（0 = 不裁）。Win11 那条路（有背板）不写这个值。
 static EDGE_HWND: std::sync::atomic::AtomicIsize = std::sync::atomic::AtomicIsize::new(0);
@@ -171,9 +185,8 @@ static EDGE_HWND: std::sync::atomic::AtomicIsize = std::sync::atomic::AtomicIsiz
 #[cfg(windows)]
 fn clip_win_border(win: &tauri::WebviewWindow) {
     let Ok(hwnd) = win.hwnd() else { return };
-    let (Ok(o), Ok(c)) = (win.outer_size(), win.inner_size()) else { return };
     EDGE_HWND.store(hwnd.0 as isize, std::sync::atomic::Ordering::Relaxed);
-    clip_system_border(hwnd.0, (o.width, o.height), (c.width, c.height));
+    clip_system_border(hwnd.0);
 }
 
 #[cfg(not(windows))]
@@ -363,9 +376,7 @@ fn main() {
                 let raw = EDGE_HWND.load(std::sync::atomic::Ordering::Relaxed)
                     as *mut core::ffi::c_void;
                 if !raw.is_null() {
-                    let o = window.outer_size().unwrap_or_default();
-                    let c = window.inner_size().unwrap_or_default();
-                    clip_system_border(raw, (o.width, o.height), (c.width, c.height));
+                    clip_system_border(raw);
                 }
             }
         })
