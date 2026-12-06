@@ -55,8 +55,12 @@ fn is_win11() -> bool {
 /// 给窗口挂系统磨砂背板。
 /// Tauri 的 `Effect::Mica` / `Effect::Acrylic` 走旧的 SetWindowCompositionAttribute，
 /// Win11 24H2+ 上会退化成纯灰，所以直接调 DWM：2 = DWMSBT_MAINWINDOW（Mica，取壁纸色调），
-/// 3 = DWMSBT_TRANSIENTWINDOW（亚克力）。本机实测 3 是均匀灰 233、没有壁纸色，2 才有青色调，
-/// 所以顺序是 Mica 优先、亚克力兜底。
+/// 3 = DWMSBT_TRANSIENTWINDOW（亚克力，壁纸原色 + 弱模糊）。
+///
+/// 顺序是**亚克力优先**（2026-12-06 用户选型）：直接调 DWM 的 3 不是纯灰，而是
+/// 高透明有色玻璃——左栏实测 RGB(173,201,209)，壁纸的蓝绿斑块会透出来，正是想要的
+/// 观感。Mica 只留作兜底（它只取色调、不提透明，玻璃感弱）。
+/// 早前记的「3 = 均匀灰 233」是 Tauri `Effect::Acrylic` 那条路径的现象，别混为一谈。
 #[cfg(windows)]
 fn apply_backdrop(win: &tauri::WebviewWindow) {
     use windows_sys::Win32::Graphics::Dwm::{DwmSetWindowAttribute, DWMWA_SYSTEMBACKDROP_TYPE};
@@ -74,7 +78,7 @@ fn apply_backdrop(win: &tauri::WebviewWindow) {
             std::mem::size_of::<i32>() as u32,
         );
     }
-    for kind in [2i32, 3i32] {
+    for kind in [3i32, 2i32] {
         let hr = unsafe {
             DwmSetWindowAttribute(
                 raw,
@@ -181,6 +185,33 @@ fn win_is_max(w: tauri::WebviewWindow, st: tauri::State<'_, MaxState>) -> bool {
     }
 }
 
+/// 读回当前背板类型，供前端决定是否启用 Acrylic 专用配色。
+/// 返回值：0 = 无背板（Win10 或调用失败），2 = Mica，3 = 亚克力。
+/// 前端只在 3 时加 `html.bd-acrylic`：Acrylic 底是壁纸原色、更暗，配色要另算一套；
+/// Mica 和不透明兜底仍用原值，否则 Win10 上卡片会和白底糊成一片。
+#[tauri::command]
+fn win_backdrop(w: tauri::WebviewWindow) -> i32 {
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_SYSTEMBACKDROP_TYPE};
+        if let Ok(hwnd) = w.hwnd() {
+            let mut kind: i32 = 0;
+            let hr = unsafe {
+                DwmGetWindowAttribute(
+                    hwnd.0,
+                    DWMWA_SYSTEMBACKDROP_TYPE as u32,
+                    &mut kind as *mut i32 as *mut core::ffi::c_void,
+                    std::mem::size_of::<i32>() as u32,
+                )
+            };
+            if hr >= 0 {
+                return kind;
+            }
+        }
+    }
+    0
+}
+
 fn main() {
     tauri::Builder::default()
         // 必须第一个注册：二次启动时把已有窗口拉到前台
@@ -194,7 +225,7 @@ fn main() {
         .manage(Server(Mutex::new(None)))
         .manage(Job(Mutex::new(0)))
         .manage(MaxState(Mutex::new(None)))
-        .invoke_handler(tauri::generate_handler![win_min, win_toggle_max, win_close, win_drag, win_is_max])
+        .invoke_handler(tauri::generate_handler![win_min, win_toggle_max, win_close, win_drag, win_is_max, win_backdrop])
         .setup(|app| {
             let exe_dir = std::env::current_exe()
                 .ok()

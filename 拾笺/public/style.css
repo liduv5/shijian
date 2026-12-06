@@ -3744,6 +3744,73 @@ html.shell .note-card.active { background: var(--accent-soft); }
 html.shell[data-theme="dark"] .note-card { background: var(--frost-card); }
 html.shell[data-theme="dark"] .note-card:hover { background: rgba(255, 255, 255, .09); }
 html.shell[data-theme="dark"] body.sj-note-edit .rich-pane { background: rgba(255, 255, 255, .04); }
+
+/* ---------- Acrylic 专用配色（仅 html.bd-acrylic） ----------
+   只有 DWM 真的给了 Acrylic(3) 背板时前端才加这个类（shell-init.js 里问 win_backdrop）。
+   Acrylic 的底是「壁纸原色 + 弱模糊」，比 Mica 暗约 40 级，而且带明显的青绿色相。
+   在这种底上继续叠纯白会整体往蓝紫漂：实测卡片 RGB(199,220,235)、周围底色
+   (191,212,221) —— 差 14 个蓝，冷暖直接打架，卡片看着就是"贴在玻璃上的白纸"。
+
+   所以这一套换思路：底色少留白（.22/.20）把色斑压柔，卡片只留 .07 白 + 一道白边，
+   层次靠「边」而不是「白」。卡片于是成了玻璃薄片，和背景同一个色系。
+   胶囊同理：原来 --surface-2 是实色灰，在玻璃上就是一块脏贴片，改成半透明白。
+   次要文字必须同步加深：底压到 195 一带后 --text-3(#8a98a6) 只剩 1.7:1，肉眼发虚。
+
+   Mica 与 Win10 不透明兜底**不套这一层**：它们没有壁纸色、底色亮，原值才是对的。 */
+html.shell.bd-acrylic {
+  --frost-chrome: rgba(255, 255, 255, .22);
+  --frost-main: rgba(255, 255, 255, .20);
+  --frost-card: rgba(255, 255, 255, .07);
+  --text-3: #6b7885;
+}
+html.shell.bd-acrylic .note-card {
+  border: 1px solid rgba(255, 255, 255, .58);
+  box-shadow: 0 1px 3px rgba(20, 40, 50, .05);
+}
+html.shell.bd-acrylic .note-card:hover {
+  background: rgba(255, 255, 255, .16);
+  border-color: rgba(255, 255, 255, .8);
+}
+/* 选中态要压过上面的浅白：底色回到强调色浅底，边框换成强调线 */
+html.shell.bd-acrylic .note-card.active {
+  background: var(--accent-soft);
+  border-color: var(--accent-line);
+}
+html.shell.bd-acrylic .tree-count {
+  background: rgba(255, 255, 255, .32);
+  color: #5d6a77;
+}
+html.shell.bd-acrylic .tree-row.active .tree-count {
+  background: rgba(255, 255, 255, .62);
+  color: var(--accent);
+}
+/* 深色 + Acrylic：仍然靠高不透明度压住浅壁纸（.88/.90 落在 #262a2e 一带），
+   只比 Mica 版松 2 个点，换取一点壁纸冷暖；卡片靠 1px 白边分层，不靠提亮。 */
+html.shell.bd-acrylic[data-theme="dark"] {
+  --frost-chrome: rgba(18, 21, 25, .88);
+  --frost-main: rgba(15, 18, 22, .90);
+  --frost-card: rgba(255, 255, 255, .07);
+  --text-3: #93a2b0;
+}
+html.shell.bd-acrylic[data-theme="dark"] .note-card {
+  border: 1px solid rgba(255, 255, 255, .09);
+}
+html.shell.bd-acrylic[data-theme="dark"] .note-card:hover {
+  background: rgba(255, 255, 255, .12);
+  border-color: rgba(255, 255, 255, .16);
+}
+html.shell.bd-acrylic[data-theme="dark"] .note-card.active {
+  background: var(--accent-soft);
+  border-color: var(--accent-line);
+}
+html.shell.bd-acrylic[data-theme="dark"] .tree-count {
+  background: rgba(255, 255, 255, .09);
+  color: #a9b7c5;
+}
+html.shell.bd-acrylic[data-theme="dark"] .tree-row.active .tree-count {
+  background: rgba(255, 255, 255, .16);
+  color: #d6e4f5;
+}
 /* 浮层面板：模糊的是应用自身内容，与 Mica 叠出两层 */
 html.shell .sync-panel,
 html.shell .modal {

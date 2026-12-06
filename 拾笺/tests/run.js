@@ -1778,5 +1778,30 @@ console.log('\n附件被内容扫描拦截后的编码重传（2026-12-06）');
     && /&& !attBlockIds\.has\(x\.id\)\)/.test(syncJs));
 }
 
+console.log('\nAcrylic 背板与专用配色（2026-12-06）');
+{
+  /* 背景：Acrylic 的底是壁纸原色（比 Mica 暗约 40 级、带青绿色相），继续叠纯白
+     会把卡片漂成蓝紫，看着像贴在玻璃上的白纸。所以 Acrylic 下另算一套值，
+     且只在 DWM 真的给了 3 时才启用 —— Mica / Win10 不透明兜底用原值。 */
+  const shellInitJs = read('shell-init.js');
+  const mainRs = fs.readFileSync(
+    path.join(__dirname, '..', '..', 'shell', 'src-tauri', 'src', 'main.rs'), 'utf8');
+
+  ok('DWM 背板顺序是亚克力优先 [3, 2]（Mica 只作兜底）',
+    /for kind in \[3i32, 2i32\]/.test(mainRs));
+  ok('壳把实际背板类型暴露给前端（win_backdrop 已注册进 handler）',
+    /fn win_backdrop/.test(mainRs) && /win_backdrop\]/.test(mainRs));
+  ok('前端只在 kind === 3 时加 bd-acrylic，Mica 与 Win10 不套这套值',
+    /kind === 3/.test(shellInitJs)
+    && /classList\.add\('bd-acrylic'\)/.test(shellInitJs));
+  ok('bd-acrylic 下卡片降到 7% 白 + 一道白边（玻璃片而非白纸）',
+    /html\.shell\.bd-acrylic \{[\s\S]*?--frost-card: rgba\(255, 255, 255, \.07\)/.test(css)
+    && /html\.shell\.bd-acrylic \.note-card \{[\s\S]*?border: 1px solid rgba\(255, 255, 255, \.58\)/.test(css));
+  ok('bd-acrylic 下计数胶囊改半透明白，不再是实色 --surface-2',
+    /html\.shell\.bd-acrylic \.tree-count \{[\s\S]*?background: rgba\(255, 255, 255, \.32\)/.test(css));
+  ok('bd-acrylic 下次要文字同步加深（底色压暗后原色只剩 1.7:1）',
+    /html\.shell\.bd-acrylic \{[\s\S]*?--text-3: #6b7885/.test(css));
+}
+
 console.log(`\n结果：${pass} 通过，${fail} 失败`);
 process.exit(fail ? 1 : 0);
