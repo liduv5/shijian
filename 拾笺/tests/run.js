@@ -1811,8 +1811,15 @@ console.log('\nAcrylic 背板与专用配色（2026-12-06）');
     /indexOf\('frost=0'\) < 0/.test(shellInitJs)
     && /classList\.add\('frost'\)/.test(shellInitJs)
     && /el\.classList\.remove\('frost'\)/.test(shellInitJs));
-  /* Win10 那圈 1px 深灰边框在客户区外面，CSS 碰不到，DWM 的 BORDER_COLOR(34) 又是
-     Win11 才认的属性 —— 只能用 SetWindowRgn 把窗口区域收到客户区。 */
+  /* 那圈线是 DWM 在客户区外侧画的一列 1px 边框，不是阴影、也不是我们 CSS。
+     实测因果：DEFAULT→灰(179,179,179)、红→纯红(255,0,0)、NONE→消失且内容像素不动。
+     Win11 直接用 BORDER_COLOR(34) 关掉；Win10 不认这个属性，那条路仍走 SetWindowRgn。 */
+  ok('Win11 用 DWMWA_BORDER_COLOR = DWMWA_COLOR_NONE 关掉窗口那圈 1px 边线',
+    /DWMWA_BORDER_COLOR as u32/.test(mainRs)
+    && /let no_border = DWMWA_COLOR_NONE;/.test(mainRs));
+  ok('关边框色必须排在背板循环之前（循环命中就 return，放后面永远走不到）',
+    mainRs.indexOf('DWMWA_BORDER_COLOR as u32') > 0
+    && mainRs.indexOf('DWMWA_BORDER_COLOR as u32') < mainRs.indexOf('for kind in [2i32, 3i32]'));
   ok('Win10 走 SetWindowRgn 裁掉外框那 1px（只在 !frosted 分支里）',
     /SetWindowRgn/.test(mainRs) && /CreateRectRgn\(dx as i32, dy as i32/.test(mainRs)
     && /if frosted \{\s*apply_backdrop\(&win\);\s*\} else \{[\s\S]{0,80}clip_win_border\(&win\);/.test(mainRs));

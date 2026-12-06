@@ -66,7 +66,10 @@ fn is_win11() -> bool {
 /// 早前记的「3 = 均匀灰 233」是 Tauri `Effect::Acrylic` 那条路径的现象，别混为一谈。
 #[cfg(windows)]
 fn apply_backdrop(win: &tauri::WebviewWindow) {
-    use windows_sys::Win32::Graphics::Dwm::{DwmSetWindowAttribute, DWMWA_SYSTEMBACKDROP_TYPE};
+    use windows_sys::Win32::Graphics::Dwm::{
+        DwmSetWindowAttribute, DWMWA_BORDER_COLOR, DWMWA_COLOR_NONE, DWMWA_SYSTEMBACKDROP_TYPE,
+        DWMWA_WINDOW_CORNER_PREFERENCE,
+    };
     let Ok(hwnd) = win.hwnd() else { return };
     // Tauri 返回 windows crate 的 HWND（newtype），windows-sys 收的是裸 *mut c_void
     let raw = hwnd.0;
@@ -76,9 +79,30 @@ fn apply_backdrop(win: &tauri::WebviewWindow) {
     unsafe {
         DwmSetWindowAttribute(
             raw,
-            33u32,
+            DWMWA_WINDOW_CORNER_PREFERENCE as u32,
             &round as *const i32 as *const core::ffi::c_void,
             std::mem::size_of::<i32>() as u32,
+        );
+    }
+    // 去掉 DWM 给窗口画的那一圈 1px 边框。
+    //
+    // 这条线一直都有，不是改背板改出来的（2026-12-06 21:10 用户指"边框有线条"后实测确认）：
+    // 位置在**客户区外侧**那一列，CSS 碰不到；本机 Win11 实测色 #B3B3B3（亮度 179），
+    // 150% 缩放下占 2 个物理像素，左/上/右/下四条边都连续。之前在 Win10 上量到的
+    // 1px #5B6064 深线是同一个东西（Win10 的 DWM 用更深的默认色），当时归因成
+    // "Win11 被 Mica 圆角吸收所以看不见"——错的，只是中灰在白底上不刺眼。
+    //
+    // 因果验证：设为 DWMWA_COLOR_DEFAULT(0xFFFFFFFF) 线回来(179,179,179)；
+    // 设为红色 0x000000FF 线变纯红(255,0,0)；设为 DWMWA_COLOR_NONE(0xFFFFFFFE) 线消失，
+    // 内容像素一列不动（圆角、缩放热区都不受影响）。
+    // 属性 34 是 Win11 22000+ 才有，Win10 上会被忽略 —— 那条路仍用 SetWindowRgn 兜底。
+    let no_border = DWMWA_COLOR_NONE;
+    unsafe {
+        DwmSetWindowAttribute(
+            raw,
+            DWMWA_BORDER_COLOR as u32,
+            &no_border as *const u32 as *const core::ffi::c_void,
+            std::mem::size_of::<u32>() as u32,
         );
     }
     for kind in [2i32, 3i32] {
