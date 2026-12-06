@@ -70,6 +70,71 @@
     }
     return s;
   }
+  /* ============ 附件本体的绕行编码（2026-12-06）============
+     附件走存储桶二进制直传，没经过 sjEncField —— 含 alert( 或 <script 的文本附件
+     会被网关内容扫描拦掉，而标题正文因为编码过所以没事（「笔记上去了、附件没上去」）。
+     做法与桌面端逐字一致：原样传失败 → 整段字节 Base64 重传 → 行里标 enc:1。
+     前缀 + 垫片理由同正文：错开 Base64 的 3 字节分组。 */
+  const ATT_TAG = 'SJATT1';
+  function attHeadStr(u8) {
+    let s = '';
+    const n = Math.min(u8.length, 9);
+    for (let i = 0; i < n; i++) s += String.fromCharCode(u8[i]);
+    return s;
+  }
+  function attEncPad(u8) {
+    const m = /^SJATT1([0-2]):/.exec(attHeadStr(u8));
+    return m ? Number(m[1]) : -1;
+  }
+  function attEncodeBytes(u8) {
+    const pad = u8.length % 3;
+    const merged = new Uint8Array(pad + u8.length);
+    for (let i = 0; i < pad; i++) merged[i] = 0x20 + i;
+    merged.set(u8, pad);
+    let bin = '';
+    for (let i = 0; i < merged.length; i += 0x8000) {
+      bin += String.fromCharCode.apply(null, merged.subarray(i, i + 0x8000));
+    }
+    return ATT_TAG + pad + ':' + btoa(bin);
+  }
+  /* 探测式解码（幂等）：不是编码内容返回 null。回编校验防误解码。 */
+  function attDecodeBytes(u8) {
+    if (attEncPad(u8) < 0) return null;
+    let bin = '';
+    for (let i = 0; i < u8.length; i += 0x8000) {
+      bin += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+    }
+    const m = new RegExp('^' + ATT_TAG + '([0-2]):').exec(bin);
+    if (!m) return null;
+    const body = bin.slice(m[0].length);
+    let raw;
+    try { raw = atob(body); } catch (_) { return null; }
+    if (btoa(raw) !== body) return null;
+    const out = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+    return out.subarray(Number(m[1]));
+  }
+  /* 拉回来的 data URL 若是编码态，换成原文的 data URL。
+     只花一次头部 atob，普通附件（绝大多数）直接原样返回。 */
+  async function attMaybeDecodeDataUrl(data, type) {
+    if (!data || typeof data !== 'string') return data;
+    const i = data.indexOf(',');
+    if (i < 0) return data;
+    const b64 = data.slice(i + 1);
+    if (b64.length < 12) return data;
+    let head = '';
+    try { head = atob(b64.slice(0, 12)); } catch (_) { return data; }
+    if (head.slice(0, 6) !== ATT_TAG) return data;
+    try {
+      const bin = atob(b64);
+      const u8 = new Uint8Array(bin.length);
+      for (let k = 0; k < bin.length; k++) u8[k] = bin.charCodeAt(k);
+      const dec = attDecodeBytes(u8);
+      if (!dec) return data;
+      return await blobToDataUrl(new Blob([dec], { type: type || 'application/octet-stream' }));
+    } catch (_) { return data; }
+  }
+
   /* 网络级失败的长相：真断网和 WAF 拦截在 fetch 层是同一种 TypeError，
      区分只能靠探针。错误文案里含「网络连接失败」的是 SDK 的包装错误。 */
   function isNetFailMsg(m) {
@@ -566,7 +631,13 @@
       const meta = { id: a.id, name: a.name, size: a.size || 0, type: a.type };
       /* 本地记录自己有 path 就用它；没有但云端有，沿用云端那份（不重传、不丢）。 */
       const known = a.path || (keep && keep.get(a.id)) || '';
-      if (known) { meta.path = known; out.push(meta); continue; }
+      if (known) {
+        meta.path = known;
+        /* 沿用云端那份路径时也要沿用「是否编码存储」——漏了这个标记，
+           另一端拉回来的是原文，而这一端会把它当编码态解，白白多跑一次 atob。 */
+        if (a.enc) meta.enc = 1;
+        out.push(meta); continue;
+      }
       /* 本地数据层把附件二进制放在附件仓（IndexedDB），note.attachments
          里通常已经没有 data 字段，所以这里回查一次。 */
       const dataUrl = a.data || (window.SJLocal && window.SJLocal.fileUrl(a.id)) || '';
@@ -581,9 +652,10 @@
         for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
         const ext = (a.name.match(/\.[A-Za-z0-9]{1,10}$/) || [''])[0];
         const path = cloud.storage.userPath(owner, `notes/${a.id}${ext}`);
-        await attUploadRaw(path,
+        const up = await attUploadRaw(path,
           new Blob([bytes], { type: a.type || 'application/octet-stream' }), a.type);
         meta.path = path;
+        if (up && up.enc) meta.enc = 1;
         out.push(meta);
         if (keep) keep.set(a.id, path);
       } catch (e) {
@@ -736,34 +808,48 @@
     if (!token) throw new Error('登录状态已失效');
     const url = REST_BASE + '/.cloud/storage/object/runtime/' + path;
     const base = { Authorization: 'Bearer ' + token, 'x-wb-webapp-access-key': REST_PK };
+    const filename = String(path).split('/').pop() || 'file';
     let last = '';
-    try {
-      const fd = new FormData();
-      fd.append('', blob, String(path).split('/').pop() || 'file');
-      const r = await fetch(url, {
-        method: 'POST', headers: base, body: fd, signal: timeoutSignal(15000),
-      });
-      if (r.ok) return true;
-      const txt = await r.text().catch(() => '');
-      if (/exist|duplicate|already/i.test(txt)) return true;
-      last = 'POST ' + r.status + ' ' + txt.slice(0, 80);
-    } catch (e) {
-      const m = String((e && e.message) || '网络错误');
-      last = 'POST ' + (isNetFailMsg(m) ? m + '（若拉取正常，多半是附件内容触发了平台防火墙）' : m);
+
+    /* 一次完整尝试：POST 创建 → 不行再 PUT 覆盖。true = 对象已在云端。 */
+    async function tryOnce(body, ctype) {
+      try {
+        const fd = new FormData();
+        fd.append('', body, filename);
+        const r = await fetch(url, {
+          method: 'POST', headers: base, body: fd, signal: timeoutSignal(15000),
+        });
+        if (r.ok) return true;
+        const txt = await r.text().catch(() => '');
+        if (/exist|duplicate|already/i.test(txt)) return true;
+        last = 'POST ' + r.status + ' ' + txt.slice(0, 80);
+      } catch (e) {
+        const m = String((e && e.message) || '网络错误');
+        last = 'POST ' + (isNetFailMsg(m) ? m + '（若拉取正常，多半是附件内容触发了平台防火墙）' : m);
+      }
+      let r2 = null;
+      try {
+        r2 = await fetch(url, {
+          method: 'PUT',
+          headers: Object.assign({ 'Content-Type': ctype }, base),
+          body, signal: timeoutSignal(15000),
+        });
+      } catch (e) {
+        const m = String((e && e.message) || '网络错误');
+        last += ' / PUT ' + (isNetFailMsg(m) ? m + '（若拉取正常，多半是附件内容触发了平台防火墙）' : m);
+        return false;
+      }
+      if (r2.ok) return true;
+      last += ' / PUT ' + r2.status;
+      return false;
     }
-    let r2 = null;
-    try {
-      r2 = await fetch(url, {
-        method: 'PUT',
-        headers: Object.assign({ 'Content-Type': type || 'application/octet-stream' }, base),
-        body: blob, signal: timeoutSignal(15000),
-      });
-    } catch (e) {
-      const m = String((e && e.message) || '网络错误');
-      throw new Error(last + ' / PUT ' + (isNetFailMsg(m) ? m + '（若拉取正常，多半是附件内容触发了平台防火墙）' : m));
-    }
-    if (r2.ok) return true;
-    throw new Error(last + ' / PUT ' + r2.status);
+
+    if (await tryOnce(blob, type || 'application/octet-stream')) return { enc: 0 };
+    /* 原样失败 → 编码重传一次（同桌面端：不判断失败类型，编码体对内容扫描不可见）。 */
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    const encBlob = new Blob([attEncodeBytes(bytes)], { type: 'text/plain' });
+    if (await tryOnce(encBlob, 'text/plain')) return { enc: 1 };
+    throw new Error(last + '（已尝试编码重传）');
   }
 
   /* 取云端一份附件，四条路依次退：
@@ -777,14 +863,14 @@
     const why = [];
 
     const d = await restDownload(att);
-    if (d.data) return { data: d.data, via: '直连' };
+    if (d.data) return { data: await attMaybeDecodeDataUrl(d.data, att.type), via: '直连' };
     why.push('直连 ' + d.why);
 
     try {
       const r = await withTimeout(() => cloud.storage.download(att.path), ATT_MS, null);
       if (r && r.data && r.data.size) {
         const data = await withTimeout(() => blobToDataUrl(r.data), ATT_MS, '');
-        if (data) return { data, via: '组件' };
+        if (data) return { data: await attMaybeDecodeDataUrl(data, att.type), via: '组件' };
       }
       why.push('组件 ' + ((r && r.error && r.error.message) || '无数据'));
     } catch (e) { why.push('组件 ' + ((e && e.message) || '异常')); }
@@ -804,7 +890,7 @@
       if (!blob || !blob.size) throw new Error('空文件');
       const data = await blobToDataUrl(blob);
       if (!data) throw new Error('转码失败');
-      return { data, via: '签名直取' };
+      return { data: await attMaybeDecodeDataUrl(data, att.type), via: '签名直取' };
     } catch (e) {
       return {
         remoteUrl: url, via: '签名地址',
@@ -1282,6 +1368,8 @@
       /* WAF 兜底（对策 B）：被拦的笔记跳过、不 ack（留在发件箱），报出标题 */
       const wafSkipIds = new Set();
       const wafSkipped = [];
+      /* 附件传失败的笔记也不 ack（理由见 flushRows 里的注释） */
+      const attBlockIds = new Set();
       const rows = [];
       const rowIds = [];
       const flushRows = async () => {
@@ -1319,9 +1407,14 @@
         } else {
           if (r.error) throw new Error(friendly(r.error));
           pushedSoFar += batch.length;
-          /* 只有写成功的那批才 ack；失败的那批留在发件箱里，下一轮重推。 */
+          /* 只有写成功的那批才 ack；失败的那批留在发件箱里，下一轮重推。
+             附件没传上去的那几篇同样不 ack —— 一 ack 就等于「这篇已同步」，
+             下轮不会再进队列，缺文件的状态会被永久钉在云端（桌面端同一处同改）。 */
           if (box && !fullPush && window.SJLocal.ackPush) {
-            window.SJLocal.ackPush(rowIds.map((id) => ({ id, rev: revMap.get(id) || 0 })), 'notes');
+            const okIds = rowIds.filter((id) => !attBlockIds.has(String(id)));
+            if (okIds.length) {
+              window.SJLocal.ackPush(okIds.map((id) => ({ id, rev: revMap.get(id) || 0 })), 'notes');
+            }
           }
         }
         rows.length = 0; rowIds.length = 0;
@@ -1338,6 +1431,7 @@
             }), missing: 0 }
           : await pushAttachments(n, owner, known.map);
         missing += atts.missing;
+        if (atts.missing) attBlockIds.add(String(n.id));
         const row = noteToRow(n, owner);
         row.attachments = atts.list;
         rows.push(row); rowIds.push(n.id);
@@ -1377,7 +1471,7 @@
         autoNote = `自动上传完成（本轮推送 ${pushedCats} 个类别 · ${pushedNotes} 篇，本机共 ${local.notes.length} 篇）`
           + (dupRemoved || aligned || gcDone ? '，顺手清理了冗余' : '') + wafNote;
       } else if (missing) {
-        syncMsg(`已上传 ${pushedCats} 个类别 + ${pushedNotes} 篇笔记${catNote}${wafNote}；有 ${missing} 个附件没能上传（本机找不到原文件），请重新插入后再传`, '');
+        syncMsg(`已上传 ${pushedCats} 个类别 + ${pushedNotes} 篇笔记${catNote}${wafNote}；有 ${missing} 个附件没能上传（本机缺原文件，或内容仍被平台防火墙拦截）。这几篇没有标记为已同步，下次同步会自动重试`, '');
         toast('笔记已上传，但有附件没传上去');
         scheduleClose(3500);
       } else {

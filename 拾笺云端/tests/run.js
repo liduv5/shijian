@@ -1833,8 +1833,12 @@ ok('云端落地（external）不记账，拉完不会立刻整库推回去',
   && /\}, \{ external: true \}\);/.test(mobileSrc));
 ok('上传成功后 ack 发件箱，失败的那批留着下轮重推',
   /function ackPush\(items, kind\)/.test(localSrc)
-  && /ackPush\(rowIds\.map\(\(id\) => \(\{ id, rev: revMap\.get\(id\) \|\| 0 \}\)\), 'notes'\)/.test(mobileSrc)
-  && mobileSrc.indexOf('ackPush(rowIds.map') > mobileSrc.indexOf('if (r.error) throw new Error(friendly(r.error));'));
+  && /ackPush\(okIds\.map\(\(id\) => \(\{ id, rev: revMap\.get\(id\) \|\| 0 \}\)\), 'notes'\)/.test(mobileSrc)
+  && /const okIds = rowIds\.filter\(\(id\) => !attBlockIds\.has\(String\(id\)\)\)/.test(mobileSrc)
+  && mobileSrc.indexOf('ackPush(okIds.map') > mobileSrc.indexOf('if (r.error) throw new Error(friendly(r.error));'));
+ok('附件没传上去的笔记不 ack，否则附件永久缺在云端（2026-12-06 修）',
+  /if \(atts\.missing\) attBlockIds\.add\(String\(n\.id\)\)/.test(mobileSrc)
+  && /const attBlockIds = new Set\(\)/.test(mobileSrc));
 ok('ack 带 rev 保护：上传期间又改过的篇留着下轮推，不会永久漏推',
   /rev && rev < \(Number\(e\.rev\) \|\| 0\)\) continue/.test(localSrc)
   && /if \(e\.pushed < done\) \{ e\.pushed = done; n\+\+; \}/.test(localSrc));

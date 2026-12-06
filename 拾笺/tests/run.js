@@ -1752,5 +1752,31 @@ console.log('\n全文检索索引');
   ok('invalidate() 之后重建仍正确', (() => { fts.invalidate(); return fts.rank('西瓜', notes).join(',') === 'n2'; })());
 }
 
+console.log('\n附件被内容扫描拦截后的编码重传（2026-12-06）');
+{
+  /* 背景：附件走存储桶二进制直传，没经过 sjEncField。含 alert( 或 <script 的
+     文本附件会被网关 403（实测同尺寸只插零宽空格就通过），表现是「笔记上去了、
+     附件没上去」。对策：原样失败 → Base64 重传 → 行里标 enc，下载侧解码。 */
+  ok('附件编码前缀与垫片（SJATT1）存在，二进制不经 TextDecoder 以免破坏字节',
+    /const ATT_TAG = 'SJATT1';/.test(syncJs)
+    && /function attEncodeBytes\(u8\)/.test(syncJs)
+    && /merged\[i\] = 0x20 \+ i;/.test(syncJs));
+  ok('解码是探测式 + 回编校验：不是编码态返回 null，绝不误解码用户文件',
+    /function attDecodeBytes\(u8\)/.test(syncJs)
+    && /if \(btoa\(raw\) !== body\) return null;/.test(syncJs)
+    && /if \(attEncPad\(u8\) < 0\) return null;/.test(syncJs));
+  ok('原样上传失败后自动编码重传一次',
+    /if \(await tryOnce\(blob, type\)\) return \{ enc: 0 \};/.test(syncJs)
+    && /if \(await tryOnce\(encBlob, 'text\/plain'\)\) return \{ enc: 1 \};/.test(syncJs));
+  ok('上传成功且是编码态时，行里标 enc:1 供下载侧识别',
+    /if \(enc\) item\.enc = 1;/.test(syncJs));
+  ok('下载落盘前探测式解码（老附件与正常附件原样通过）',
+    /const blob = await attMaybeDecodeBlob\(got, att\.type \|\| got\.type\);/.test(syncJs));
+  ok('附件没传上去的笔记不 ack，否则下轮不再进队列、附件永久缺失',
+    /const attBlockIds = new Set\(\);/.test(syncJs)
+    && /if \(noteAttFail\) attBlockIds\.add\(n\.id\);/.test(syncJs)
+    && /&& !attBlockIds\.has\(x\.id\)\)/.test(syncJs));
+}
+
 console.log(`\n结果：${pass} 通过，${fail} 失败`);
 process.exit(fail ? 1 : 0);
