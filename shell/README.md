@@ -75,3 +75,14 @@ GUI 说明：Tauri 没有官方图形打包按钮。想要「双击打包」，�
 - 关窗 = 缩到托盘；托盘「退出」才会结束后台 node 服务。
 - node 查找顺序（与 `拾笺/启动.vbs` 一致）：`拾笺/runtime/win/node.exe` → PATH →
   `%ProgramFiles%\nodejs` → `%LOCALAPPDATA%\Programs\nodejs` → WorkBuddy 内置 node。
+
+## 磨砂（Win11，2026-12-06）
+
+- 壳以 `http://127.0.0.1:5173/?shell=1` 打开；`拾笺/public/shell-init.js` 在样式表前同步加 `html.shell`。
+  用外部脚本而不是内联：`server.js` 的 CSP 是 `script-src 'self'`，内联会被拦。
+- 窗口 `transparent(true)` + `Effect::Mica`（不再用 Acrylic：Win11 24H2+ 上实测退化成纯灰背板）。
+  只用 `is_win11()` 守卫（`RtlGetVersion` build ≥ 22000）；Win10 保持不透明，避免露出未模糊的桌面。
+- 颜色只改 `拾笺/public/style.css` 末尾的 `--frost-chrome` / `--frost-main`（以下方两行现值为准）：
+  `.34 / .44`（浅色）、`.46 / .58`（深色）。侧栏与编辑区透出壁纸色调，卡片保持实白保证正文可读。
+- `.sync-panel` / `.modal` 另加 `backdrop-filter: blur(18px)`，模糊的是应用自身内容。
+- Edge PWA 不带 `?shell=1`，视觉与旧版完全一致。

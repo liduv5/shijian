@@ -3655,3 +3655,33 @@ body.sj-note-edit .title-input { font-size: 22px; }
      也不刺眼。只影响深色主题。 */
   html[data-theme="dark"] body.sj-note-edit .rich-pane { background: var(--surface-2); }
 }
+
+/* ============================================================
+   壳内磨砂（仅 Tauri：html.shell 由 initialization_script 注入）
+   Windows 侧用 Acrylic 模糊窗口后面的桌面；这里负责让外壳层透出来。
+   Edge PWA 没有 shell 类，视觉完全不变。
+   ============================================================ */
+html.shell {
+  --frost-chrome: rgba(255, 255, 255, .34);
+  --frost-main: rgba(255, 255, 255, .44);
+}
+html.shell[data-theme="dark"] {
+  --frost-chrome: rgba(20, 24, 28, .46);
+  --frost-main: rgba(22, 26, 31, .58);
+}
+html.shell, html.shell body { background: transparent !important; }
+html.shell .sidebar,
+html.shell .sb-rail { background: var(--frost-chrome); }
+html.shell .editor-pane { background: var(--frost-main); }
+@media (min-width: 981px) {
+  html.shell body.sj-note-edit .editor-pane { background: var(--frost-main); }
+}
+/* 浮层面板：模糊的是应用自身内容，与窗口 Acrylic 叠出两层磨砂 */
+html.shell .sync-panel,
+html.shell .modal {
+  background: rgba(255, 255, 255, .74);
+  -webkit-backdrop-filter: blur(18px) saturate(1.15);
+  backdrop-filter: blur(18px) saturate(1.15);
+}
+html.shell[data-theme="dark"] .sync-panel,
+html.shell[data-theme="dark"] .modal { background: rgba(28, 33, 39, .78); }

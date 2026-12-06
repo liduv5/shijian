@@ -23,6 +23,35 @@ use tauri::{
 
 const PORT: u16 = 5173;
 
+/// 运行时判断是否 Windows 11（build 22000+）。
+/// Mica/Acrylic 这类 DWM 背板只在 Win11 稳定可用；Win10 上透明窗口会露出未模糊的桌面。
+#[cfg(windows)]
+fn is_win11() -> bool {
+    #[repr(C)]
+    struct OsVersionInfoW {
+        size: u32,
+        major: u32,
+        minor: u32,
+        build: u32,
+        platform: u32,
+        csd: [u16; 128],
+    }
+    #[link(name = "ntdll")]
+    extern "system" {
+        fn RtlGetVersion(info: *mut OsVersionInfoW) -> i32;
+    }
+    unsafe {
+        let mut info: OsVersionInfoW = std::mem::zeroed();
+        info.size = std::mem::size_of::<OsVersionInfoW>() as u32;
+        RtlGetVersion(&mut info) == 0 && info.build >= 22000
+    }
+}
+
+#[cfg(not(windows))]
+fn is_win11() -> bool {
+    false
+}
+
 /// 持有 node 子进程句柄；退出时由 Job Object 兜底清理。
 struct Server(Mutex<Option<Child>>);
 
@@ -52,16 +81,27 @@ fn main() {
                 .ok_or("找不到 拾笺/server.js —— 壳必须放在仓库目录树内（向上查找最多 8 层）")?;
             ensure_server(app.handle(), &project);
             // 代码建窗：必须带 --no-sandbox，否则 WebView2 初始化死锁（白屏）
-            let url = format!("http://127.0.0.1:{PORT}/");
-            WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url.parse().unwrap()))
+            // shell=1 让前端启用磨砂样式（Edge PWA 路径不带这个参数）
+            let url = format!("http://127.0.0.1:{PORT}/?shell=1");
+            // 磨砂只在 Win11 开：Mica 会取壁纸色调；Win10 没有该背板，透明会露出未模糊的桌面
+            let frosted = is_win11();
+            let mut builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url.parse().unwrap()))
                 .title("拾笺")
                 // 宽度须 >980px CSS 断点，否则桌面三栏切换成手机顶栏+抽屉
                 // 默认比例取当前使用中的 1088×620（≈1.755）
                 .inner_size(1088.0, 620.0)
                 .min_inner_size(1000.0, 560.0)
                 .center()
-                .additional_browser_args("--no-sandbox")
-                .build()?;
+                .transparent(frosted)
+                .additional_browser_args("--no-sandbox");
+            if frosted {
+                builder = builder.effects(
+                    tauri::window::EffectsBuilder::new()
+                        .effect(tauri::window::Effect::Mica)
+                        .build(),
+                );
+            }
+            builder.build()?;
             create_tray(app.handle())?;
             Ok(())
         })
