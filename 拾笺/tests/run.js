@@ -1850,10 +1850,19 @@ console.log('\nAcrylic 背板与专用配色（2026-12-06）');
   /* 首帧的客户区还是「标准可缩放窗口」的值（Win10 四边各 8px = 合计 16），照它裁
      会把窗口削掉一圈。之前靠"某个时机"兜，几轮都没兜住（办公电脑最新一轮：只有
      右侧一条白、刷新页面无效、拖一下窗口才好 = 区域压根没重算）。 */
-  ok('幻影测量闸：非客户区合计超过 6px 就判为未稳定、不应用',
-    /if ncx > 6 \|\| ncy > 6 \{/.test(mainRs)
+  /* 判据必须跟着 DPI 走：100% 下真实非客户区就是 16x8（可缩放窗口的不可见边框），
+     写死 6 会把办公电脑那台的真实值也废掉 —— 结果是白边没了、黑线全回来。
+     上限取 2×(SM_CXSIZEFRAME+SM_CXPADDEDBORDER)+4：100% → 20，150% → 28。 */
+  ok('幻影测量闸的门槛按系统边框宽度算（写死数值会误杀真实值）',
+    /let limit = frame \* 2 \+ 4;/.test(mainRs)
+    && /SM_CXSIZEFRAME/.test(mainRs)
+    && /SM_CXPADDEDBORDER/.test(mainRs)
+    && /if \(ncx > limit \|\| ncy > limit\) && !clip_gate_disabled\(\)/.test(mainRs)
     && /LAST_BAD/.test(mainRs)
     && /弃用未稳定客户区/.test(mainRs));
+  /* 兜底：万一区域比内容小，露出来的那条缝至少是页面底色而不是纯白。 */
+  ok('Win10 把窗口背景设成页面底色 #EEF2F6（缝也不刺眼）',
+    /background_color\(tauri::window::Color\(238, 242, 246, 255\)\)/.test(mainRs));
   ok('看门狗自愈：前 20 秒 250ms、之后 2s 轮询，不依赖任何事件时机',
     /std::thread::spawn\(move \|\| \{[\s\S]{0,500}elapsed\(\)\.as_secs\(\) < 20 \{ 250 \} else \{ 2000 \}/
       .test(mainRs)

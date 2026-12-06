@@ -171,19 +171,47 @@ fn clip_system_border(hwnd_raw: *mut core::ffi::c_void, tag: &str) {
         let top = origin.y - wr.top;
         let ncx = win_w - cw;
         let ncy = win_h - ch;
+        // DWM 认定的"可见窗口"边界（不含可缩放窗口那圈不可见的热区），
+        // 用于对照"线画在哪"：诊断日志里带上它的相对偏移。
+        let (mut vis, mut vx, mut vy) = (std::mem::zeroed::<RECT>(), 0, 0);
+        let vis_ok = windows_sys::Win32::Graphics::Dwm::DwmGetWindowAttribute(
+            hwnd_raw,
+            9u32, // DWMWA_EXTENDED_FRAME_BOUNDS
+            &mut vis as *mut RECT as *mut core::ffi::c_void,
+            std::mem::size_of::<RECT>() as u32,
+        ) >= 0;
+        if vis_ok {
+            vx = vis.left - wr.left;
+            vy = vis.top - wr.top;
+        }
         /* 幻影测量闸（2026-12-06 办公电脑实测）：窗口刚建好、样式与 DPI 还没在
            消息队列里落地时，GetClientRect 报的仍是「标准可缩放窗口」的客户区 ——
            非客户区四边各 8px（合计 16）。无标题栏窗口不可能有这么大的非客户区，
            一旦照它裁，窗口四周/右缘就会被削掉一圈，露出桌面。
            所以超过 6px 一律判为"还没稳定"，不应用，交给看门狗下一轮再算。
            （实测稳定值是 left=1 / right=1 / top=0 / bottom=2，合计 2~3。） */
-        if ncx > 6 || ncy > 6 {
+        /* 幻影测量闸：判据必须跟着 DPI 走，不能写死。
+           实测（本机 150%）：outer 1654x943 / client 1632x930 → 非客户区 22x13
+           （左 11 / 右 11 / 上 2 / 下 11）；办公电脑 100% 是 16x8。两者都是**真实值**
+           —— 那是可缩放窗口的不可见边框（SM_CXSIZEFRAME + SM_CXPADDEDBORDER），
+           不是测量错误。之前写死 6 把办公电脑那台的 16x8 也当成"未稳定"废弃，
+           结果区域一次都没应用上，白边没了、黑线全回来了（2026-12-06 实测）。
+           现在按系统边框宽度算上限：2×边框 + 4。100% → 20，150% → 28。
+           真正离谱的值（比如两倍于此）仍然会被挡住。 */
+        let frame = {
+            use windows_sys::Win32::UI::WindowsAndMessaging::{
+                GetSystemMetrics, SM_CXPADDEDBORDER, SM_CXSIZEFRAME,
+            };
+            (GetSystemMetrics(SM_CXSIZEFRAME) + GetSystemMetrics(SM_CXPADDEDBORDER)) as i32
+        };
+        let limit = frame * 2 + 4;
+        if (ncx > limit || ncy > limit) && !clip_gate_disabled() {
             let bad = (win_w, win_h, cw, ch);
             let mut last = LAST_BAD.lock().unwrap_or_else(|e| e.into_inner());
             if *last != Some(bad) {
                 *last = Some(bad);
                 clip_log(&format!(
-                    "[{tag}] 弃用未稳定客户区 win={win_w}x{win_h} client={cw}x{ch} nc={ncx}x{ncy}"
+                    "[{tag}] 弃用未稳定客户区 win={win_w}x{win_h} client={cw}x{ch} nc={ncx}x{ncy} vis=({vx},{vy})"
                 ));
             }
             return;
@@ -220,13 +248,21 @@ fn clip_system_border(hwnd_raw: *mut core::ffi::c_void, tag: &str) {
         );
         let (right, bottom) = (left + cw, top + ch);
         clip_log(&format!(
-            "[{tag}] 应用区域 ({left},{top})-({right},{bottom}) win={win_w}x{win_h} client={cw}x{ch}"
+            "[{tag}] 应用区域 ({left},{top})-({right},{bottom}) win={win_w}x{win_h} client={cw}x{ch} vis=({vx},{vy})-({},{})",
+            vis.right - wr.left,
+            vis.bottom - wr.top
         ));
     }
 }
 
 #[cfg(not(windows))]
 fn clip_system_border(_hwnd: *mut core::ffi::c_void, _tag: &str) {}
+
+#[cfg(windows)]
+fn clip_gate_disabled() -> bool {
+    static V: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *V.get_or_init(|| std::env::var("SHIJIAN_CLIP_ANY").is_ok())
+}
 
 /// 裁边诊断日志，追加到 exe 同目录的 `shell.log`（`bin/` 已 gitignore）。
 /// 只在「真的应用了新区域」或「测量特征变化被弃用」时写，看门狗轮询不会刷屏。
@@ -404,7 +440,9 @@ fn main() {
                 .ok_or("找不到 拾笺/server.js —— 壳必须放在仓库目录树内（向上查找最多 8 层）")?;
             ensure_server(app.handle(), &project);
             // 磨砂只在 Win11 开：Mica 会取壁纸色调；Win10 没有该背板，透明会露出未模糊的桌面
-            let frosted = is_win11();
+            // SHIJIAN_FORCE_NOFROST=1 可在 Win11 上强制走 Win10 那条不透明路径，
+            // 用来复现/验证裁边逻辑（本机是 Win11，否则那条分支永远跑不到）。
+            let frosted = is_win11() && std::env::var("SHIJIAN_FORCE_NOFROST").is_err();
             // 代码建窗：必须带 --no-sandbox，否则 WebView2 初始化死锁（白屏）
             // shell=1 让前端启用磨砂样式（Edge PWA 路径不带这个参数）
             // frost=1/0 告诉前端要不要套磨砂配色：Win10 没有 Mica，窗口是不透明白底，
@@ -441,7 +479,7 @@ fn main() {
             // 最小尺寸跟着下调：三栏布局要求 >980 逻辑像素，所以下限仍是 1000×560；
             // 但要是算出来的初始尺寸本来就比它小（极窄屏），别把初始值硬撑大。
             let (min_w, min_h) = (init_w.min(1000.0), init_h.min(560.0));
-            let builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url.parse().unwrap()))
+            let mut builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url.parse().unwrap()))
                 .title("拾笺")
                 // 无系统标题栏：那行「图标 + 拾笺」无法单独去掉（清空 WM_SETICON 只会
                 // 退回系统默认占位图标），只能整条自绘。标题栏由 index.html 的
@@ -451,7 +489,15 @@ fn main() {
                 .inner_size(init_w, init_h)
                 .min_inner_size(min_w, min_h)
                 .center()
-                .transparent(frosted)
+                .transparent(frosted);
+            /* Win10（无 frost）把窗口背景设成页面底色 #EEF2F6。
+               万一区域哪天算得比内容小（窗口被系统改尺寸、我们又还没重算），
+               露出来的那条缝会是这个颜色，而不是刺眼的纯白 —— 观感上等于不存在。
+               Win11 是透明窗 + Mica，不能设（会盖住背板）。 */
+            if !frosted {
+                builder = builder.background_color(tauri::window::Color(238, 242, 246, 255));
+            }
+            let builder = builder
                 // 页面每次加载完都重算一次裁边区域（这是能自动收敛的最后一环：
                 // 页面加载 = WebView2 首帧呈现，此时窗口样式与 DPI 一定已落地）。
                 .on_page_load(|_webview, _payload| {
