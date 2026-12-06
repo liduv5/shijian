@@ -51,7 +51,14 @@ fn main() {
             let project = find_server_dir(&exe_dir)
                 .ok_or("找不到 拾笺/server.js —— 壳必须放在仓库目录树内（向上查找最多 8 层）")?;
             ensure_server(app.handle(), &project);
-            // 窗口由 tauri.conf.json 声明创建（加载 bundled index.html → meta refresh 到 5173）
+            // 代码建窗：必须带 --no-sandbox，否则 WebView2 初始化死锁（白屏）
+            let url = format!("http://127.0.0.1:{PORT}/");
+            WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url.parse().unwrap()))
+                .title("拾笺")
+                .inner_size(1280.0, 860.0)
+                .min_inner_size(960.0, 640.0)
+                .additional_browser_args("--no-sandbox")
+                .build()?;
             create_tray(app.handle())?;
             Ok(())
         })

@@ -8,17 +8,7 @@
   },
   "app": {
     "withGlobalTauri": false,
-    "windows": [
-      {
-        "label": "main",
-        "title": "拾笺",
-        "url": "index.html",
-        "width": 1280,
-        "height": 860,
-        "minWidth": 960,
-        "minHeight": 640
-      }
-    ],
+    "windows": [],
     "security": {
       "csp": null,
       "capabilities": ["default-capability"]
