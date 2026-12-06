@@ -101,7 +101,8 @@ GUI 说明：Tauri 没有官方图形打包按钮。想要「双击打包」，�
   /* DWMWA_WINDOW_CORNER_PREFERENCE */, 2 /* ROUND */)`。不设就是直角怼屏幕角。
 - 标题栏 DOM 在 `拾笺/public/index.html` 的 `.titlebar`，只在 `html.shell` 下显示；
   浏览器 / Edge PWA 不带 `?shell=1`，这条规则不生效。
-- 四个动作走 Rust 自定义 command：`win_min` / `win_toggle_max` / `win_close` / `win_drag`。
+- 四个动作走 Rust 自定义 command：`win_min` / `win_toggle_max` / `win_close` / `win_drag`，
+  外加查询用的 `win_is_max`。
 - **两个必踩的坑**：
   1. **ACL**：自定义 command 也会被拦（报 `Command win_min not allowed by ACL`）。
      要在 `src-tauri/permissions/window-controls.toml` 里声明 `[[permission]]` 并让
@@ -116,3 +117,16 @@ GUI 说明：Tauri 没有官方图形打包按钮。想要「双击打包」，�
 - 边框没丢：`decorations(false)` 下 tao 仍保留 `WS_THICKFRAME`，实测拖左边缘能改宽度，
   拖标题栏空白能移动窗口；任务栏图标与标题（`title("拾笺")`）不受影响。
 - 关闭仍走 `close()` → 命中 `CloseRequested` → `hide()` 缩托盘，与服务生命周期无关。
+
+### 标题栏品牌与最大化图标状态
+
+- 品牌（16px 图标 + 「拾笺」12px）在 `.titlebar-drag` **里面**：mousedown 冒泡到拖拽区，
+  点着图标/文字也能拖窗；双击同样最大化。`data-tip` 交给页面的全局悬停提示，
+  显示「N 篇 · M 类」（`app.js` 的 `updateBrandStat` 写入，挂在 `#brandMark` 上）。
+  图标栏里原来那个 30px 品牌已删，同屏只留这一处。
+- **最大化图标（单框 ↔ 还原双框）只信 `win_toggle_max` 的返回值会出错**：页面一刷新
+  `body.win-max` 就丢，窗口还在最大化而图标退回单框；用 Win+↑ 最大化也根本不经过它。
+  所以加了 `win_is_max`：`MaxState` 里有原 rect 或外框≈工作区（容 2px）即视为最大化，
+  `shell-init.js` 在初始化时问一次。**改这条命令要同步三处**：`main.rs` 的实现、
+  `generate_handler!` 列表、`permissions/window-controls.toml` 的 `commands.allow`，
+  漏了 ACL 会静默拒绝。

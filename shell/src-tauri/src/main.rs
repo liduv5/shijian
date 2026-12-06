@@ -158,6 +158,29 @@ fn win_drag(w: tauri::WebviewWindow) {
     let _ = w.start_dragging();
 }
 
+/// 当前是否处于最大化，供前端在页面加载/刷新后恢复按钮图标（单框 ↔ 还原双框）。
+/// 之前只靠 win_toggle_max 的返回值，刷新一次 class 就丢，图标会退回单框；
+/// 而且用户用 Win+↑ 或拖到屏幕顶端最大化时也不经过那个返回值。
+/// 判定以 Rust 侧状态为准：原 rect 还在 MaxState 里 = 我们自己铺的工作区；
+/// 否则比一次外框与工作区尺寸，容 2px（系统最大化也认）。
+#[tauri::command]
+fn win_is_max(w: tauri::WebviewWindow, st: tauri::State<'_, MaxState>) -> bool {
+    if st.0.lock().map(|s| s.is_some()).unwrap_or(false) {
+        return true;
+    }
+    let Some(mon) = w.current_monitor().ok().flatten() else { return false };
+    let wa = mon.work_area();
+    match (w.outer_position(), w.outer_size()) {
+        (Ok(p), Ok(s)) => {
+            (p.x - wa.position.x).abs() <= 2
+                && (p.y - wa.position.y).abs() <= 2
+                && (s.width as i32 - wa.size.width as i32).abs() <= 2
+                && (s.height as i32 - wa.size.height as i32).abs() <= 2
+        }
+        _ => false,
+    }
+}
+
 fn main() {
     tauri::Builder::default()
         // 必须第一个注册：二次启动时把已有窗口拉到前台
@@ -171,7 +194,7 @@ fn main() {
         .manage(Server(Mutex::new(None)))
         .manage(Job(Mutex::new(0)))
         .manage(MaxState(Mutex::new(None)))
-        .invoke_handler(tauri::generate_handler![win_min, win_toggle_max, win_close, win_drag])
+        .invoke_handler(tauri::generate_handler![win_min, win_toggle_max, win_close, win_drag, win_is_max])
         .setup(|app| {
             let exe_dir = std::env::current_exe()
                 .ok()

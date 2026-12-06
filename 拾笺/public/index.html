@@ -21,7 +21,16 @@
      占位图标），所以壳用 decorations(false)，这一条自己画。左侧留空只做拖拽区，
      右侧三个按钮走 Rust 的 win_min / win_toggle_max / win_close。 -->
 <header class="titlebar" id="titlebar">
-  <div class="titlebar-drag" data-tauri-drag-region></div>
+  <div class="titlebar-drag" data-tauri-drag-region>
+    <!-- 窗口品牌：16px 图标 + 「拾笺」，读作系统标题而不是界面里的品牌横幅。
+         放在拖拽区里，mousedown 冒泡到 .titlebar-drag，拖它同样能拖窗；
+         data-tip 由全局悬停提示接管，显示「N 篇 · M 类」（updateBrandStat 写入）。
+         图标栏那个 30px 的品牌随即删掉，同屏只留一处标识。 -->
+    <div class="titlebar-brand" id="brandMark" data-tip="拾笺">
+      <img src="/icons/favicon-16.png" alt="" aria-hidden="true">
+      <span>拾笺</span>
+    </div>
+  </div>
   <div class="win-controls">
     <button class="win-btn" id="winMin" aria-label="最小化">
       <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6h7"/></svg>
@@ -57,16 +66,11 @@
 
   <!-- ============ 侧边栏 ============ -->
   <aside class="sidebar">
-    <!-- 图标栏：品牌 / 新建 / 导入 / 导出 / 同步 / 主题。原来这五个按钮占着侧栏底部
+    <!-- 图标栏：新建 / 导入 / 导出 / 同步 / 主题。原来这五个按钮占着侧栏底部
          两行（91px 高），竖排成一条 52px 的窄栏后，省下的高度全给了目录树。
-         窄屏（≤980px）会变成抽屉底部的一横条、并隐藏品牌标识，见 style.css 的媒体查询。 -->
+         窄屏（≤980px）会变成抽屉底部的一横条，见 style.css 的媒体查询。
+         品牌标识 2026-12-06 移入壳的自绘标题栏，这里从「+」开始，不再有装饰项。 -->
     <div class="sb-rail">
-      <!-- 品牌：原来占内容区顶部一整行（44px logo + 统计），2026-12-06 收进图标栏，
-         hover 出「拾笺 · N 篇 · M 类」，内容区因此整体上移约 52px。 -->
-      <div class="rail-btn rail-logo" id="brandLogo" data-tip="拾笺" role="img" aria-label="拾笺">
-        <img class="logo" src="/icons/brand-nobg.png" alt="">
-      </div>
-      <div class="rail-sep" aria-hidden="true"></div>
       <button class="rail-btn rail-new" id="newNoteBtn" data-tip="新建笔记" aria-label="新建笔记">
         <svg viewBox="0 0 24 24" class="ico"><path d="M12 5v14M5 12h14"/></svg>
         <span class="rail-label">新建</span>

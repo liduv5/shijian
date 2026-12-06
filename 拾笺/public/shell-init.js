@@ -42,6 +42,15 @@ function initTitlebar() {
   if (max) max.addEventListener('click', toggleMax);
   if (close) close.addEventListener('click', function () { send('win_close'); });
 
+  /* 刷新 / 重开后恢复最大化图标：只靠 win_toggle_max 的返回值不够，
+     页面一刷新 body 上的 win-max 就丢了，图标会退回单框；
+     用户用 Win+↑ 最大化也不经过那个返回值。以 Rust 侧状态为准问一次。 */
+  try {
+    invoke('win_is_max', {}).then(function (maxed) {
+      document.body.classList.toggle('win-max', !!maxed);
+    }).catch(function () {});
+  } catch (_) {}
+
   var drag = document.querySelector('.titlebar-drag');
   if (drag) {
     drag.addEventListener('mousedown', function (e) {

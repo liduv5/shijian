@@ -365,25 +365,8 @@ html[data-theme="dark"] .rail-btn[data-tip]::after {
 .rail-grow { flex: 1; }
 .rail-label { display: none; }
 
-/* 图标栏顶部品牌：淡蓝便签＋淡粉笔图标（去背景）。原来在内容区顶部占一整行
-   （44px logo + 统计文字），2026-12-06 收进 52px 图标栏并缩到 30px，
-   hover 出「拾笺 · N 篇 · M 类」，内容区因此整体上移约 52px。 */
-.logo {
-  object-fit: contain;
-  flex: none;
-  user-select: none;
-}
-.rail-logo {
-  width: 36px; height: 36px;
-  flex: none;
-  background: transparent;
-}
-.rail-logo .logo { width: 30px; height: 30px; }
-/* 品牌不是按钮：不要 hover 色块，也不要按下的位移 */
-.rail-logo:hover { background: transparent; }
-.rail-logo:active { transform: none; }
-
-/* 窄屏抽屉没有图标栏，补一行字标；桌面 display:none，不占布局 */
+/* 图标栏不再有品牌项：2026-12-06 品牌移入壳的自绘标题栏（.titlebar-brand），
+   栏内从「+」开始，五个按钮同规格。窄屏抽屉补一行字标，见下方 .sb-mini-brand。 */
 .sb-mini-brand { display: none; }
 
 .icon-btn {
@@ -2716,9 +2699,8 @@ html[data-theme="dark"] .sj-tip {
     border-top: 1px solid var(--border);
   }
   .rail-sep, .rail-grow { display: none; }
-  /* 底部横条是「一排同规格图标」：品牌不参与，否则 5 个按钮各 flex:1 会被挤薄；
+  /* 底部横条是「一排同规格图标」：5 个按钮各 flex:1 均分；
      抽屉顶部改用 .sb-mini-brand 一行小字标补品牌名。 */
-  .rail-logo { display: none; }
   /* 抽屉本身就是侧栏，不需要「收起侧栏」 */
   .nav-collapse-sb { display: none; }
   .sb-mini-brand {
@@ -3733,8 +3715,36 @@ html.shell .titlebar {
   border-bottom: 1px solid var(--border);
   user-select: none;
 }
-/* 拖拽区：整条留白都是抓取面，双击最大化（shell-init.js 绑） */
-html.shell .titlebar-drag { flex: 1; align-self: stretch; }
+/* 拖拽区：整条留白都是抓取面，双击最大化（shell-init.js 绑）。
+   品牌放在它里面，mousedown 冒泡到这条规则绑的处理器，拖图标/文字也能拖窗。 */
+html.shell .titlebar-drag {
+  flex: 1;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+/* 标题栏品牌：16px 图标 + 「拾笺」12px，读作系统标题而不是界面里的品牌横幅。
+   悬停出「N 篇 · M 类」——由页面的全局 data-tip 提示接管（非 .rail-btn）。 */
+html.shell .titlebar-brand {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex: none;
+  padding-left: 12px;
+  cursor: default;
+}
+html.shell .titlebar-brand img {
+  width: 16px; height: 16px;
+  display: block;
+  flex: none;
+}
+html.shell .titlebar-brand span {
+  font-size: 12px;
+  letter-spacing: .12em;
+  color: var(--text-2);
+  white-space: nowrap;
+}
 /* 右侧按钮：尺寸取 Windows 惯例 46×34，hover 走浅灰，关闭 hover 才是系统红 */
 html.shell .win-controls { display: flex; align-items: stretch; flex: none; }
 html.shell .win-btn {

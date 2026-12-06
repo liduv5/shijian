@@ -445,12 +445,13 @@
     return row;
   }
 
-  /* 全局计数（N 篇 · M 类）：原来挂在侧栏顶部 .brand 的 #statText 上，
-     2026-12-06 品牌收进图标栏后改挂 logo 的悬停提示，计数不丢也不占高度。 */
+  /* 全局计数（N 篇 · M 类）：原来挂在侧栏顶部 .brand 的 #statText 上，后来跟着
+     品牌挪到图标栏 logo，2026-12-06 品牌移入自绘标题栏后改挂 #brandMark 的悬停提示。
+     计数不丢、不占高度；元素不存在时静默跳过（浏览器 / Edge PWA 没有标题栏）。 */
   function updateBrandStat() {
-    const el = $('#brandLogo');
+    const el = $('#brandMark');
     if (!el) return;
-    el.setAttribute('data-tip', `拾笺 · ${state.notes.length} 篇 · ${state.categories.length} 类`);
+    el.setAttribute('data-tip', `${state.notes.length} 篇 · ${state.categories.length} 类`);
   }
 
   function renderTree() {

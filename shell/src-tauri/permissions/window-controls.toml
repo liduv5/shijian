@@ -4,4 +4,4 @@
 [[permission]]
 identifier = "allow-window-controls"
 description = "自绘标题栏：最小化 / 最大化切换 / 关闭（缩托盘）/ 拖拽"
-commands.allow = ["win_min", "win_toggle_max", "win_close", "win_drag"]
+commands.allow = ["win_min", "win_toggle_max", "win_close", "win_drag", "win_is_max"]
