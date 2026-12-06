@@ -247,9 +247,12 @@ body:not(.nav-sb-collapse):not(.nav-list-collapse) .nav-resume { display: none; 
 /* 拖拽时禁用过渡，避免跟手迟滞 */
 .app.nav-dragging { transition: none; }
 
-/* 收起按钮：默认 display:none（不占布局，默认视图逐像素不变），hover 才入流显示 */
+/* 收起按钮：品牌行收进图标栏后（2026-12-06），「收起侧栏」改常驻图标栏底部、
+   主题按钮之上——不再有可 hover 的 .brand 行来承载它，隐藏式入口会直接消失。
+   窄屏抽屉不需要它（见媒体查询）。「收起列表」仍走 hover：列表头空间紧。 */
 .nav-collapse-sb, .nav-collapse-list { display: none; flex: none; }
-.brand:hover .nav-collapse-sb, .list-head:hover .nav-collapse-list { display: inline-flex; }
+.nav-collapse-sb { display: inline-flex; }
+.list-head:hover .nav-collapse-list { display: inline-flex; }
 
 /* ============================================================ 侧边栏 */
 /* 侧栏现在是「图标栏 + 内容区」两列：左边 52px 竖排图标，右边原来的
@@ -340,15 +343,17 @@ html[data-theme="dark"] .rail-btn[data-tip]::after {
   color: #14212e;
   box-shadow: 0 6px 18px -10px rgba(0, 0, 0, .8);
 }
-/* 新建：中性简约风——透明底线性图标，与其余 rail-btn 一致 */
+/* 新建：全界面唯一的新建入口（首页头部那两个「+ 新建文件夹 / + 新建笔记」已删），
+   必须比邻居显眼，所以从透明底改成主色浅底 + 主色图标——不是实心色块，
+   与窄屏底部横条的 .rail-new 保持同一套视觉。 */
 .rail-new {
   width: 34px; height: 34px;
   border-radius: 11px;
-  background: transparent;
-  color: var(--text-2);
+  background: var(--accent-soft);
+  color: var(--accent);
   box-shadow: none;
 }
-.rail-new:hover { background: rgba(60, 52, 40, .07); color: var(--text); filter: none; }
+.rail-new:hover { background: var(--accent-soft); color: var(--accent); filter: none; }
 .rail-new svg.ico { width: 19px; height: 19px; stroke-width: 1.6; }
 .rail-sep {
   width: 20px;
@@ -360,32 +365,26 @@ html[data-theme="dark"] .rail-btn[data-tip]::after {
 .rail-grow { flex: 1; }
 .rail-label { display: none; }
 
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  padding: 0 6px 4px;
-}
-
-/* 左上角品牌：淡蓝便签＋淡粉笔图标（去背景），放大显示 */
+/* 图标栏顶部品牌：淡蓝便签＋淡粉笔图标（去背景）。原来在内容区顶部占一整行
+   （44px logo + 统计文字），2026-12-06 收进 52px 图标栏并缩到 30px，
+   hover 出「拾笺 · N 篇 · M 类」，内容区因此整体上移约 52px。 */
 .logo {
-  width: 44px; height: 44px;
   object-fit: contain;
   flex: none;
   user-select: none;
 }
-
-.brand-text { flex: 1; min-width: 0; }
-/* 统计单行：恢复上一版字体字号，与图标垂直居中对齐 */
-.brand-text span {
-  display: block;
-  font-size: 11px;
-  color: var(--text-3);
-  letter-spacing: .1em;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.rail-logo {
+  width: 36px; height: 36px;
+  flex: none;
+  background: transparent;
 }
+.rail-logo .logo { width: 30px; height: 30px; }
+/* 品牌不是按钮：不要 hover 色块，也不要按下的位移 */
+.rail-logo:hover { background: transparent; }
+.rail-logo:active { transform: none; }
+
+/* 窄屏抽屉没有图标栏，补一行字标；桌面 display:none，不占布局 */
+.sb-mini-brand { display: none; }
 
 .icon-btn {
   width: 32px; height: 32px;
@@ -755,20 +754,8 @@ mark { background: rgba(255, 193, 7, .42); color: inherit; border-radius: 2px; p
 .btn.primary:hover { background: var(--accent-hover); }
 .btn.primary:active { transform: translateY(1px); }
 
-/* 首页「+ 新建笔记」专属淡蓝：作为界面里唯一的亮色点缀，其他 .btn.primary 保持中性 */
-#homeNewNote {
-  background: #dbeafe;
-  color: #1e5aa8;
-  box-shadow: 0 4px 14px -6px rgba(37, 99, 235, .35);
-}
-#homeNewNote:hover { background: #c7ddf9; }
-#homeNewNote:active { transform: translateY(1px); }
-html[data-theme="dark"] #homeNewNote,
-html[data-theme="dark"] #homeNewNote:hover {
-  background: #bcd6f5;
-  color: #163a68;
-  box-shadow: 0 4px 14px -6px rgba(120, 170, 235, .35);
-}
+/* 首页「+ 新建笔记」专属淡蓝已移除（按钮本身删了，2026-12-06）。
+   界面里那点淡蓝点缀由图标栏的 .rail-new（accent-soft 浅底）接替。 */
 .btn.block { flex: 1; }
 .btn.ghost { color: var(--text-2); }
 .btn.ghost:hover { background: var(--surface-2); color: var(--text); }
@@ -818,7 +805,9 @@ html[data-theme="dark"] #homeNewNote:hover {
 .home-up:hover { color: var(--text); }
 .home-tab:hover { color: var(--text); }
 .home-tab.on { background: var(--surface); color: var(--text); font-weight: 700; }
-.home-acts { margin-left: auto; display: flex; gap: 8px; }
+/* 首页头部右侧的「+ 新建文件夹 / + 新建笔记」已移除（2026-12-06）：两者都只是
+   重复入口——新建笔记 = 图标栏的 +，新建文件夹 = 树头的「新建顶层类别」，
+   同一个 askCreateCategory(null)。少一处三选一。 */
 .home-grid {
   flex: 1;
   min-height: 0;
@@ -2723,6 +2712,19 @@ html[data-theme="dark"] .sj-tip {
     border-top: 1px solid var(--border);
   }
   .rail-sep, .rail-grow { display: none; }
+  /* 底部横条是「一排同规格图标」：品牌不参与，否则 5 个按钮各 flex:1 会被挤薄；
+     抽屉顶部改用 .sb-mini-brand 一行小字标补品牌名。 */
+  .rail-logo { display: none; }
+  /* 抽屉本身就是侧栏，不需要「收起侧栏」 */
+  .nav-collapse-sb { display: none; }
+  .sb-mini-brand {
+    display: block;
+    padding: 2px 4px 10px;
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: .18em;
+    color: var(--text-2);
+  }
   .rail-btn { flex: 1; width: auto; height: 40px; }
   .rail-btn[data-tip]::after { display: none; }
   /* 底部横条是「一排同规格图标」，不是「一个主按钮 + 若干附属图标」。

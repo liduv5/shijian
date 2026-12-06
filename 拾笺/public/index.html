@@ -38,10 +38,16 @@
 
   <!-- ============ 侧边栏 ============ -->
   <aside class="sidebar">
-    <!-- 图标栏：新建 / 导入 / 导出 / 同步 / 主题。原来这五个按钮占着侧栏底部
+    <!-- 图标栏：品牌 / 新建 / 导入 / 导出 / 同步 / 主题。原来这五个按钮占着侧栏底部
          两行（91px 高），竖排成一条 52px 的窄栏后，省下的高度全给了目录树。
-         窄屏（≤980px）会变成抽屉底部的一横条，见 style.css 的媒体查询。 -->
+         窄屏（≤980px）会变成抽屉底部的一横条、并隐藏品牌标识，见 style.css 的媒体查询。 -->
     <div class="sb-rail">
+      <!-- 品牌：原来占内容区顶部一整行（44px logo + 统计），2026-12-06 收进图标栏，
+         hover 出「拾笺 · N 篇 · M 类」，内容区因此整体上移约 52px。 -->
+      <div class="rail-btn rail-logo" id="brandLogo" data-tip="拾笺" role="img" aria-label="拾笺">
+        <img class="logo" src="/icons/brand-nobg.png" alt="">
+      </div>
+      <div class="rail-sep" aria-hidden="true"></div>
       <button class="rail-btn rail-new" id="newNoteBtn" data-tip="新建笔记" aria-label="新建笔记">
         <svg viewBox="0 0 24 24" class="ico"><path d="M12 5v14M5 12h14"/></svg>
         <span class="rail-label">新建</span>
@@ -64,12 +70,9 @@
     </div>
 
     <div class="sb-main">
-    <header class="brand">
-      <img class="logo" src="/icons/brand-nobg.png" alt="" aria-hidden="true">
-      <div class="brand-text">
-        <span id="statText">本地笔记库</span>
-      </div>
-    </header>
+    <!-- 品牌行已收进图标栏（见上）；窄屏抽屉没有图标栏，这里补一行小字标，
+         桌面 display:none，不占高度。 -->
+    <div class="sb-mini-brand" aria-hidden="true">拾笺</div>
 
     <div class="search-box">
       <svg viewBox="0 0 24 24" class="ico"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
@@ -156,10 +159,6 @@
         <div class="home-tabs" role="tablist" aria-label="视图">
           <button class="home-tab on" id="homeTabNotes" data-home-tab="notes" role="tab" aria-selected="true">全部笔记</button>
           <button class="home-tab" id="homeTabFolders" data-home-tab="folders" role="tab" aria-selected="false">文件夹</button>
-        </div>
-        <div class="home-acts">
-          <button class="btn ghost sm" id="homeNewFolder">+ 新建文件夹</button>
-          <button class="btn primary sm" id="homeNewNote">+ 新建笔记</button>
         </div>
       </header>
       <div class="home-grid" id="homeGrid"></div>

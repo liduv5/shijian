@@ -445,13 +445,21 @@
     return row;
   }
 
+  /* 全局计数（N 篇 · M 类）：原来挂在侧栏顶部 .brand 的 #statText 上，
+     2026-12-06 品牌收进图标栏后改挂 logo 的悬停提示，计数不丢也不占高度。 */
+  function updateBrandStat() {
+    const el = $('#brandLogo');
+    if (!el) return;
+    el.setAttribute('data-tip', `拾笺 · ${state.notes.length} 篇 · ${state.categories.length} 类`);
+  }
+
   function renderTree() {
     const tree = $('#tree');
     if (!tree) return;
     tree.innerHTML = '';
     if (state.search.trim()) { renderSearchResults(tree); return; }
 
-    $('#statText').textContent = `${state.notes.length} 篇 · ${state.categories.length} 个类别`;
+    updateBrandStat();
 
     const nodes = [
       { key: 'all', label: '全部笔记', icon: I.grid, list: state.notes },
@@ -6141,8 +6149,6 @@ window.addEventListener('hashchange', () => {
       }
     });
   }
-  if ($('#homeNewNote')) $('#homeNewNote').addEventListener('click', () => createNote());
-  if ($('#homeNewFolder')) $('#homeNewFolder').addEventListener('click', () => askCreateCategory(null));
   if ($('#editorBack')) $('#editorBack').addEventListener('click', () => closeEditor());
   $('#newNoteBtn2').addEventListener('click', () => createNote());
   $('#addRootCatBtn').addEventListener('click', () => askCreateCategory(null));
@@ -6785,7 +6791,7 @@ window.addEventListener('hashchange', () => {
 
     restoreLastCat();
     applyRecentState();
-    $('#statText').textContent = `${state.notes.length} 篇 · ${state.categories.length} 个类别`;
+    updateBrandStat();
     renderTree();
     renderList();
 
@@ -6943,11 +6949,16 @@ window.addEventListener('hashchange', () => {
   }
   function initNavUI(c) {
     const sbBtn = document.createElement('button');
-    sbBtn.className = 'icon-btn nav-collapse-sb';
+    sbBtn.className = 'icon-btn rail-btn nav-collapse-sb';
     sbBtn.setAttribute('data-tip', '收起侧栏'); sbBtn.setAttribute('aria-label', '收起侧栏');
     sbBtn.innerHTML = svgCollapse();
     sbBtn.addEventListener('click', () => toggleNav('sb', c));
-    const brand = document.querySelector('.brand'); if (brand) brand.appendChild(sbBtn);
+    /* 原来是 hover .brand 行才冒出来的隐藏按钮；品牌行收进图标栏后没有那个
+       承载点了，改常驻图标栏底部（主题之上）。侧栏收起时图标栏一并隐藏，
+       由 .nav-resume「展开导航」接回。 */
+    const rail = document.querySelector('.sb-rail'), themeBtn = document.querySelector('#themeBtn');
+    if (rail && themeBtn) rail.insertBefore(sbBtn, themeBtn);
+    else if (rail) rail.appendChild(sbBtn);
 
     const listBtn = document.createElement('button');
     listBtn.className = 'icon-btn nav-collapse-list';
