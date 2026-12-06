@@ -60,9 +60,11 @@ function initTitlebar() {
     drag.addEventListener('dblclick', toggleMax);
   }
 
-  /* 背板类型决定配色：Acrylic(3) 的底是壁纸原色、比 Mica 暗约 40 级，
-     纯白叠上去会往蓝紫漂，卡片和胶囊要另算一套值（见 style.css 的 bd-acrylic 段）。
-     Mica(2) 与 Win10 无背板(0) 继续用原值 —— 不透明底上降低卡片白度会糊成一片。 */
+  /* 背板类型决定配色（2026-12-06 晚起默认 Mica）：
+     Acrylic(3) 的底是壁纸原色、比 Mica 暗约 40 级，纯白叠上去会往蓝紫漂，
+     卡片和胶囊要另算一套值（见 style.css 的 bd-acrylic 段）。
+     Mica(2) 与 Win10 无背板(0) 用原值 —— 底色亮且中性，降低卡片白度会糊成一片。
+     壳里现在 Mica 优先，这段只在个别没有 Mica 的机器上才会真的加类。 */
   try {
     invoke('win_backdrop', {}).then(function (kind) {
       if (kind === 3) document.documentElement.classList.add('bd-acrylic');

@@ -3745,7 +3745,13 @@ html.shell[data-theme="dark"] .note-card { background: var(--frost-card); }
 html.shell[data-theme="dark"] .note-card:hover { background: rgba(255, 255, 255, .09); }
 html.shell[data-theme="dark"] body.sj-note-edit .rich-pane { background: rgba(255, 255, 255, .04); }
 
-/* ---------- Acrylic 专用配色（仅 html.bd-acrylic） ----------
+/* ---------- Acrylic 专用配色（仅 html.bd-acrylic，当前默认**不生效**） ----------
+   2026-12-06 晚用户改回 Mica：Mica 底更亮更中性、不透明度高，看正文更省眼，
+   更适合内容型应用；Acrylic 的玻璃感好看但长时间阅读累。壳的背板顺序已改回
+   [2, 3]（Mica 优先），所以除非某台机器没有 Mica、DWM 落到 3，这段不会命中。
+   **保留不删**：以后要切回亚克力，只需改 main.rs 里的顺序，配色这套已经调好了。
+
+   以下是当初为 Acrylic 定的依据，切回去时仍然成立：
    只有 DWM 真的给了 Acrylic(3) 背板时前端才加这个类（shell-init.js 里问 win_backdrop）。
    Acrylic 的底是「壁纸原色 + 弱模糊」，比 Mica 暗约 40 级，而且带明显的青绿色相。
    在这种底上继续叠纯白会整体往蓝紫漂：实测卡片 RGB(199,220,235)、周围底色

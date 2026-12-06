@@ -1780,20 +1780,21 @@ console.log('\n附件被内容扫描拦截后的编码重传（2026-12-06）');
 
 console.log('\nAcrylic 背板与专用配色（2026-12-06）');
 {
-  /* 背景：Acrylic 的底是壁纸原色（比 Mica 暗约 40 级、带青绿色相），继续叠纯白
-     会把卡片漂成蓝紫，看着像贴在玻璃上的白纸。所以 Acrylic 下另算一套值，
-     且只在 DWM 真的给了 3 时才启用 —— Mica / Win10 不透明兜底用原值。 */
+  /* 背景：2026-12-06 晚用户改回 Mica（阅读为主的应用，Mica 底亮且中性更省眼）。
+     亚克力那一套配色不删，作为 DWM 落到 3 时的休眠分支。 */
   const shellInitJs = read('shell-init.js');
   const mainRs = fs.readFileSync(
     path.join(__dirname, '..', '..', 'shell', 'src-tauri', 'src', 'main.rs'), 'utf8');
 
-  ok('DWM 背板顺序是亚克力优先 [3, 2]（Mica 只作兜底）',
-    /for kind in \[3i32, 2i32\]/.test(mainRs));
+  ok('DWM 背板顺序是 Mica 优先 [2, 3]（亚克力只作兜底）',
+    /for kind in \[2i32, 3i32\]/.test(mainRs));
   ok('壳把实际背板类型暴露给前端（win_backdrop 已注册进 handler）',
     /fn win_backdrop/.test(mainRs) && /win_backdrop\]/.test(mainRs));
-  ok('前端只在 kind === 3 时加 bd-acrylic，Mica 与 Win10 不套这套值',
+  ok('前端只在 kind === 3 时加 bd-acrylic，Mica 与 Win10 不套这套值（默认不开）',
     /kind === 3/.test(shellInitJs)
     && /classList\.add\('bd-acrylic'\)/.test(shellInitJs));
+  ok('Mica 默认值仍是亮底那套（.10/.14/.24），别被亚克力值污染',
+    /html\.shell \{\r?\n[\s\S]*?--frost-chrome: rgba\(255, 255, 255, \.10\)[\s\S]*?--frost-main: rgba\(255, 255, 255, \.14\)[\s\S]*?--frost-card: rgba\(255, 255, 255, \.24\)/.test(css));
   ok('bd-acrylic 下卡片降到 7% 白 + 一道白边（玻璃片而非白纸）',
     /html\.shell\.bd-acrylic \{[\s\S]*?--frost-card: rgba\(255, 255, 255, \.07\)/.test(css)
     && /html\.shell\.bd-acrylic \.note-card \{[\s\S]*?border: 1px solid rgba\(255, 255, 255, \.58\)/.test(css));

@@ -57,9 +57,12 @@ fn is_win11() -> bool {
 /// Win11 24H2+ 上会退化成纯灰，所以直接调 DWM：2 = DWMSBT_MAINWINDOW（Mica，取壁纸色调），
 /// 3 = DWMSBT_TRANSIENTWINDOW（亚克力，壁纸原色 + 弱模糊）。
 ///
-/// 顺序是**亚克力优先**（2026-12-06 用户选型）：直接调 DWM 的 3 不是纯灰，而是
-/// 高透明有色玻璃——左栏实测 RGB(173,201,209)，壁纸的蓝绿斑块会透出来，正是想要的
-/// 观感。Mica 只留作兜底（它只取色调、不提透明，玻璃感弱）。
+/// 顺序是**Mica 优先**（2026-12-06 晚用户改选，推翻当天中午的亚克力优先）：
+/// 3 确实是高透明有色玻璃（左栏实测 RGB(173,201,209)，壁纸的蓝绿斑块会直接透出来），
+/// 好看但不适合阅读为主的应用——底比 Mica 暗约 40 级、带青绿色相，长时间看正文累眼。
+/// Mica 只取壁纸色调、不提透明、底更亮更中性，作为内容型软件的默认背板更稳妥。
+/// 3 留作兜底（万一某台机器没有 Mica）。前端 Acrylic 专用配色因此默认不生效，
+/// 见 style.css 里 html.bd-acrylic 段（休眠分支，别删，切回亚克力只改这里的顺序）。
 /// 早前记的「3 = 均匀灰 233」是 Tauri `Effect::Acrylic` 那条路径的现象，别混为一谈。
 #[cfg(windows)]
 fn apply_backdrop(win: &tauri::WebviewWindow) {
@@ -78,7 +81,7 @@ fn apply_backdrop(win: &tauri::WebviewWindow) {
             std::mem::size_of::<i32>() as u32,
         );
     }
-    for kind in [3i32, 2i32] {
+    for kind in [2i32, 3i32] {
         let hr = unsafe {
             DwmSetWindowAttribute(
                 raw,
