@@ -1845,6 +1845,13 @@ console.log('\nAcrylic 背板与专用配色（2026-12-06）');
     && /let top = origin\.y - wr\.top;/.test(mainRs));
   ok('缩放后重新裁（否则新露出的边又冒线）',
     /WindowEvent::Resized\(_\) = event[\s\S]{0,400}clip_system_border\(raw/.test(mainRs));
+  /* 无 frost（Win10 壳内）不能直接沿用浏览器版：那是「侧栏 var(--bg) + 内容区
+     var(--surface) 纯白」，在壳里就是"左边浅灰、右边一整片白"；本机 Mica 下三栏
+     同色（实测侧栏与列表都 237,247,250、卡片 238,246,250）。这里按本机压平。 */
+  ok('壳内无 frost 时三栏统一 --bg、卡片只浮一档白（不再右半边纯白）',
+    /html\.shell:not\(\.frost\) \.sidebar,[\s\S]{0,220}html\.shell:not\(\.frost\) \.editor-pane \{ background: var\(--bg\); \}/.test(css)
+    && /html\.shell:not\(\.frost\) \.note-card \{ background: #fbfcfd; \}/.test(css)
+    && /html\.shell:not\(\.frost\) body \{ background: var\(--bg\); \}/.test(css));
   ok('bd-acrylic 下卡片降到 7% 白 + 一道白边（玻璃片而非白纸）',
     /html\.shell\.bd-acrylic \{[\s\S]*?--frost-card: rgba\(255, 255, 255, \.07\)/.test(css)
     && /html\.shell\.bd-acrylic \.note-card \{[\s\S]*?border: 1px solid rgba\(255, 255, 255, \.58\)/.test(css));
