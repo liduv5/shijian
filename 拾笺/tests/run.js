@@ -1727,5 +1727,26 @@ ok('后端能判断「代码已更新」，前端底部一键重启',
   && /setInterval\(checkStale, 60000\)/.test(settingsJs)
   && /\.svc-stale \{/.test(css)
   && /\.settings-info \{/.test(css));
+/* ---------- 全文检索：索引必须随数据变化重建 ----------
+   老实现里 ready 只置一次，索引建完就永不更新：新建或编辑笔记后，
+   新写进去的词搜不到，刷新页面也未必修好。这里跑真实行为，不再只断言源码里
+   有没有某个字符串 —— 那条 bug 就是因为只测字符串才活到现在的。 */
+console.log('\n全文检索索引');
+{
+  const fts = require(path.join(ROOT, 'fts.js'));
+  const notes = [
+    { id: 'n1', title: '苹果', content: '<p>香蕉</p>', tags: [], updatedAt: 1 },
+    { id: 'n2', title: '橘子', content: '<p>西瓜</p>', tags: [], updatedAt: 1 },
+  ];
+  ok('初次搜索不存在的词返回空', fts.rank('葡萄', notes).length === 0);
+  notes.push({ id: 'n3', title: '葡萄', content: '<p>紫葡萄</p>', tags: [], updatedAt: 2 });
+  ok('新增笔记后立刻能搜到新词', fts.rank('葡萄', notes).join(',') === 'n3');
+  notes[0].content = '<p>香蕉 菠萝</p>';
+  notes[0].updatedAt = 3;
+  ok('编辑笔记后立刻能搜到新词', fts.rank('菠萝', notes).join(',') === 'n1');
+  ok('数据未变时仍命中旧词', fts.rank('西瓜', notes).join(',') === 'n2');
+  ok('invalidate() 之后重建仍正确', (() => { fts.invalidate(); return fts.rank('西瓜', notes).join(',') === 'n2'; })());
+}
+
 console.log(`\n结果：${pass} 通过，${fail} 失败`);
 process.exit(fail ? 1 : 0);

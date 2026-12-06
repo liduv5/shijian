@@ -7,6 +7,7 @@ const http = require('http');
 const fs = require('fs');
 const fsp = fs.promises;
 const path = require('path');
+const zlib = require('zlib');
 const crypto = require('crypto');
 const { mdToRich, toRichHtml } = require('./lib/mdconv.js');
 /* 分类身份 / 去重判定与云端共用同一个内核（public/cat-core.js，逐字相同）。
@@ -93,6 +94,13 @@ const MIME = {
   '.md': 'text/markdown; charset=utf-8',
   '.txt': 'text/plain; charset=utf-8',
 };
+
+/* gzip：本地回环其实无感（0ms），但 --lan 模式下手机走 WiFi、云端 PWA 走 4G，
+   首屏 22 个脚本共 866KB 原样传是实打实的等待（实测 app.js 319KB → 98KB、
+   style.css 142KB → 39KB）。只压文本类：png/woff2 自带压缩，再压是白烧 CPU；
+   1KB 以下不值得压。ETag 里带 gz 标记，避免"压缩版和原文共用一个 ETag"串缓存。 */
+const COMPRESSIBLE = new Set(['.html', '.css', '.js', '.json', '.svg', '.webmanifest', '.md', '.txt']);
+const GZIP_MIN = 1024;
 
 /* 主应用页的 CSP。已核实 index.html 全部为外链脚本、无内联事件，故 script-src 只放 'self'。
    style-src 必须放 'unsafe-inline'：富文本与 Markdown 图片宽度靠内联 style 生效。
@@ -652,7 +660,7 @@ function assetVersion(cb) {
   });
 }
 
-function sendHtml(res, filePath) {
+function sendHtml(req, res, filePath) {
   assetVersion((v) => {
     fs.readFile(filePath, 'utf8', (err, html) => {
       if (err) {
@@ -663,13 +671,19 @@ function sendHtml(res, filePath) {
         /(src|href)="(\/(?:app\.js|style\.css|export\.js))"/g,
         (m, attr, url) => `${attr}="${url}?v=${v}"`
       );
-      res.writeHead(200, {
+      const raw = Buffer.from(out);
+      const gz = raw.length >= GZIP_MIN && /\bgzip\b/i.test(req.headers['accept-encoding'] || '');
+      const body = gz ? zlib.gzipSync(raw) : raw;
+      const head = {
         'Content-Type': 'text/html; charset=utf-8',
         'Cache-Control': 'no-store',
         'Content-Security-Policy': APP_CSP,
-        'Content-Length': Buffer.byteLength(out),
-      });
-      res.end(out);
+        'Vary': 'Accept-Encoding',
+        'Content-Length': body.length,
+      };
+      if (gz) head['Content-Encoding'] = 'gzip';
+      res.writeHead(200, head);
+      res.end(body);
     });
   });
 }
@@ -685,22 +699,31 @@ function serveStatic(req, res, pathname) {
       return res.end('404 Not Found');
     }
     const ext = path.extname(filePath).toLowerCase();
-    if (ext === '.html') return sendHtml(res, filePath);
+    if (ext === '.html') return sendHtml(req, res, filePath);
 
     // 其余静态资源：允许缓存，但每次必须回源校验（no-cache + ETag），
     // 改了文件立刻生效，没改则走 304，不浪费带宽。
-    const etag = `W/"${stat.size.toString(16)}-${Math.floor(stat.mtimeMs).toString(16)}"`;
+    // 支持 gzip 的资源在 ETag 上带 gz 标记：同一份文件，压缩版与原文的
+    // 字节数、内容都不同，共用一个 ETag 会出现"304 之后拿不到对应编码"。
+    const gz = COMPRESSIBLE.has(ext) && stat.size >= GZIP_MIN &&
+      /\bgzip\b/i.test(req.headers['accept-encoding'] || '');
+    const etag = `W/"${stat.size.toString(16)}-${Math.floor(stat.mtimeMs).toString(16)}${gz ? '-gz' : ''}"`;
     if (req.headers['if-none-match'] === etag) {
-      res.writeHead(304, { ETag: etag, 'Cache-Control': 'no-cache' });
+      res.writeHead(304, { ETag: etag, 'Cache-Control': 'no-cache', Vary: 'Accept-Encoding' });
       return res.end();
     }
-    res.writeHead(200, {
+    const head = {
       'Content-Type': MIME[ext] || 'application/octet-stream',
       'Cache-Control': 'no-cache',
-      'Content-Length': stat.size,
+      Vary: 'Accept-Encoding',
       ETag: etag,
-    });
-    fs.createReadStream(filePath).pipe(res);
+    };
+    if (gz) head['Content-Encoding'] = 'gzip';
+    else head['Content-Length'] = stat.size;
+    res.writeHead(200, head);
+    const stream = fs.createReadStream(filePath);
+    if (gz) stream.pipe(zlib.createGzip({ level: 6 })).pipe(res);
+    else stream.pipe(res);
   });
 }
 

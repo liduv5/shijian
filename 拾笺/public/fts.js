@@ -42,6 +42,24 @@
   var index = new Map(); // token -> Map(noteId -> tf)
   var docText = new Map(); // noteId -> 纯文本（用于摘要）
   var ready = false;
+  var sig = '';
+
+  /* 数据签名。老实现里 ready 只置一次，索引建完就永不更新 —— 后果是新建或
+     编辑笔记之后，新写进去的词搜不到，而刷新页面也不一定修好（同一进程里
+     索引仍是旧的）。这里在 rank 前比一次签名：数据没变就沿用索引
+     （一次 O(n) 字符串拼接，3000 篇也就 0.1ms 量级），变了才重建。
+     签名取「篇数 + 每篇 id/updatedAt/正文长度/标签数」：改完又改回原样
+     不落盘时这几项都不变，白重建也能避免。 */
+  function signature(notes) {
+    var arr = notes || [];
+    var s = String(arr.length);
+    for (var i = 0; i < arr.length; i++) {
+      var n = arr[i];
+      s += '|' + n.id + ':' + (n.updatedAt || 0) + ':' +
+        (n.content ? n.content.length : 0) + ':' + (n.tags ? n.tags.length : 0);
+    }
+    return s;
+  }
 
   function build(notes) {
     index = new Map();
@@ -58,7 +76,15 @@
         counted.add(id);
       });
     });
+    sig = signature(notes);
     ready = true;
+  }
+
+  /* 显式失效：同步拉取 / 导入这类"一次性换掉整库"的路径可以调它，
+     不必等签名比对（签名本身够用，这里只是让意图明确）。 */
+  function invalidate() {
+    ready = false;
+    sig = '';
   }
 
   // 生成一段高亮摘要
@@ -77,7 +103,8 @@
 
   // 核心：返回按相关度排序的笔记 id 数组
   function rank(query, notes) {
-    if (!ready || !notes) build(notes);
+    /* 签名不一致（新增 / 编辑 / 删除 / 同步拉取）就重建，见上面 signature 的说明。 */
+    if (!ready || !notes || signature(notes) !== sig) build(notes);
     var q = String(query || '').trim();
     var tagIdx = q.indexOf('tag:');
     if (tagIdx === 0) {
@@ -124,6 +151,8 @@
   var SJFts = {
     build: build,
     rank: rank,
+    invalidate: invalidate,
+    signature: signature,
     plain: plain,
     tokenize: tokenize,
     snippet: snippet,

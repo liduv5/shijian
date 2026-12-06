@@ -2466,5 +2466,24 @@ ok('正文右键：图片走灯箱、附件行复用行内按钮（云端）',
 ok('格式操作不并入打字撤销步（云端 exec 先关合并窗口）', 
   /function exec\(cmd, value\) \{[\s\S]{0,700}richHistActive = false;\s*richHistRunChars = 0;/.test(appSrc));
 
+/* 全文检索索引必须随数据变化重建（与桌面端同一份 fts.js、同一组断言）。
+   老实现 ready 只置一次：新建或编辑笔记后新词搜不到，是真实的用户可见 bug。 */
+console.log('\n全文检索索引');
+{
+  const fts = require(path.join(CLOUD, 'fts.js'));
+  const notes = [
+    { id: 'n1', title: '苹果', content: '<p>香蕉</p>', tags: [], updatedAt: 1 },
+    { id: 'n2', title: '橘子', content: '<p>西瓜</p>', tags: [], updatedAt: 1 },
+  ];
+  ok('初次搜索不存在的词返回空', fts.rank('葡萄', notes).length === 0);
+  notes.push({ id: 'n3', title: '葡萄', content: '<p>紫葡萄</p>', tags: [], updatedAt: 2 });
+  ok('新增笔记后立刻能搜到新词', fts.rank('葡萄', notes).join(',') === 'n3');
+  notes[0].content = '<p>香蕉 菠萝</p>';
+  notes[0].updatedAt = 3;
+  ok('编辑笔记后立刻能搜到新词', fts.rank('菠萝', notes).join(',') === 'n1');
+  ok('数据未变时仍命中旧词', fts.rank('西瓜', notes).join(',') === 'n2');
+  ok('invalidate() 之后重建仍正确', (() => { fts.invalidate(); return fts.rank('西瓜', notes).join(',') === 'n2'; })());
+}
+
 console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败');
 process.exit(fail ? 1 : 0);
