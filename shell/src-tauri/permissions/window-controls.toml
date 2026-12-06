@@ -1,0 +1,7 @@
+# 自绘标题栏的窗口控制命令（decorations=false 时没有系统按钮，只能自己调）。
+# Tauri 2 的自定义 command 默认被 ACL 拦（"Command win_min not allowed by ACL"），
+# 必须在权限文件里显式放行，再由 capabilities/default.json 引用它。
+[[permission]]
+identifier = "allow-window-controls"
+description = "自绘标题栏：最小化 / 最大化切换 / 关闭（缩托盘）/ 拖拽"
+commands.allow = ["win_min", "win_toggle_max", "win_close", "win_drag"]

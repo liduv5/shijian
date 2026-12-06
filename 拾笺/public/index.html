@@ -16,6 +16,25 @@
 <link rel="manifest" href="/manifest.webmanifest">
 </head>
 <body>
+<!-- ============ 自绘标题栏（仅 Tauri 壳；浏览器 / Edge PWA 隐藏） ============
+     系统标题栏那行「图标 + 拾笺」无法单独去掉（清空窗口图标只会退回系统默认
+     占位图标），所以壳用 decorations(false)，这一条自己画。左侧留空只做拖拽区，
+     右侧三个按钮走 Rust 的 win_min / win_toggle_max / win_close。 -->
+<header class="titlebar" id="titlebar">
+  <div class="titlebar-drag" data-tauri-drag-region></div>
+  <div class="win-controls">
+    <button class="win-btn" id="winMin" aria-label="最小化">
+      <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6h7"/></svg>
+    </button>
+    <button class="win-btn" id="winMax" aria-label="最大化">
+      <svg viewBox="0 0 12 12" aria-hidden="true" class="ic-max"><rect x="2.5" y="2.5" width="7" height="7" rx="1"/></svg>
+      <svg viewBox="0 0 12 12" aria-hidden="true" class="ic-restore"><rect x="2.5" y="3.5" width="6" height="6" rx="1"/><path d="M4.5 3.5V2.5h6v6h-1"/></svg>
+    </button>
+    <button class="win-btn win-close" id="winClose" aria-label="关闭">
+      <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6"/></svg>
+    </button>
+  </div>
+</header>
 <!-- ============ 手机端顶栏（仅窄屏显示） ============ -->
 <header class="m-bar" id="mBar">
   <button class="icon-btn" id="mTreeBtn" aria-label="打开目录" data-tip="目录">

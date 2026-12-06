@@ -2687,7 +2687,11 @@ html[data-theme="dark"] .sj-tip {
     width: min(86vw, 320px);
     display: flex;
     z-index: 66;
-    transform: translateX(-104%);
+    /* 收起来时整块退到视口外。-104% 只是刚好看不见面板本体：它的
+       box-shadow 向右扩 48px（-12px 收缩后仍有 36px），会在视口左沿留下
+       一条几像素到二十几像素的淡影，看起来就像"抽屉没关干净的白边"。留到
+       -110% 才有余量把影子也带走（宽 380 时右缘落在 -38px）。 */
+    transform: translateX(-110%);
     transition: transform .26s var(--ease);
     box-shadow: 0 16px 48px -12px rgba(0, 0, 0, .32);
     padding-bottom: env(safe-area-inset-bottom, 0px);
@@ -3706,3 +3710,58 @@ html.shell .modal {
 }
 html.shell[data-theme="dark"] .sync-panel,
 html.shell[data-theme="dark"] .modal { background: rgba(24, 29, 34, .70); }
+
+/* ============ 自绘标题栏（仅 Tauri 壳） ============
+   系统标题栏那行「图标 + 拾笺」没法只删一半：清空 WM_SETICON 只会退回系统默认
+   占位图标，所以壳改成 decorations(false)，这一条自己画。浏览器 / Edge PWA 不带
+   html.shell，全部规则不生效，视觉与原来一致。 */
+.titlebar { display: none; }
+
+html.shell body {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+}
+html.shell .titlebar {
+  display: flex;
+  align-items: stretch;
+  flex: none;
+  height: 34px;
+  background: var(--frost-chrome);
+  border-bottom: 1px solid var(--border);
+  user-select: none;
+}
+/* 拖拽区：整条留白都是抓取面，双击最大化（shell-init.js 绑） */
+html.shell .titlebar-drag { flex: 1; align-self: stretch; }
+/* 右侧按钮：尺寸取 Windows 惯例 46×34，hover 走浅灰，关闭 hover 才是系统红 */
+html.shell .win-controls { display: flex; align-items: stretch; flex: none; }
+html.shell .win-btn {
+  width: 46px;
+  display: grid;
+  place-items: center;
+  color: var(--text-2);
+  transition: background .12s linear, color .12s linear;
+}
+html.shell .win-btn:hover { background: rgba(0, 0, 0, .06); color: var(--text); }
+html.shell .win-btn:active { background: rgba(0, 0, 0, .12); }
+html.shell .win-btn svg {
+  width: 12px; height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.1;
+  stroke-linecap: round;
+}
+html.shell .win-close:hover { background: #c42b1c; color: #fff; }
+html.shell .win-close:active { background: #b12a1c; color: #fff; }
+/* 最大化态换「还原」图标 */
+html.shell .win-btn .ic-restore { display: none; }
+html.shell body.win-max .win-btn .ic-max { display: none; }
+html.shell body.win-max .win-btn .ic-restore { display: block; }
+html.shell[data-theme="dark"] .win-btn:hover { background: rgba(255, 255, 255, .09); }
+html.shell[data-theme="dark"] .win-btn:active { background: rgba(255, 255, 255, .15); }
+html.shell[data-theme="dark"] .win-close:hover { background: #c42b1c; color: #fff; }
+
+/* 内容区让出标题栏那 34px：.app 原本是 100vh，现在 flex 填满剩余高度 */
+html.shell .app { height: auto; flex: 1; min-height: 0; }

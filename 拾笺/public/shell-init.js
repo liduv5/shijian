@@ -3,4 +3,51 @@
    Edge PWA 路径不带该参数，视觉完全不变。 */
 if (location.search.indexOf('shell=1') >= 0) {
   document.documentElement.classList.add('shell');
+  document.addEventListener('DOMContentLoaded', initTitlebar);
+}
+
+/* 自绘标题栏（壳 decorations(false)）：拖拽 / 最小化 / 最大化 / 关闭。
+   四个动作都走 Rust 侧自定义 command（main.rs 的 win_min / win_toggle_max /
+   win_close / win_drag）。命令要在 capabilities 里放行，而且页面来自
+   http://127.0.0.1:5173 属于远程域 —— 少了 capability 的 "remote.urls"，
+   所有命令都会以 "not allowed by ACL" 被拒。
+   __TAURI_INTERNALS__ 是 Tauri 必定注入的内部对象，拿不到就静默降级
+   （浏览器里开 ?shell=1 时按钮无效，但不报错）。 */
+function initTitlebar() {
+  var internals = window.__TAURI_INTERNALS__;
+  var invoke = internals && internals.invoke;
+  if (!invoke) return;
+
+  function send(cmd) {
+    try {
+      invoke(cmd, {}).catch(function () {});
+    } catch (_) {}
+  }
+
+  var min = document.getElementById('winMin');
+  var max = document.getElementById('winMax');
+  var close = document.getElementById('winClose');
+
+  /* 最大化状态以 Rust 的返回值为主（自己铺工作区，不是系统 maximize），
+     不用视口宽度猜——任务栏高度、DPI 都不可靠。 */
+  function toggleMax() {
+    try {
+      invoke('win_toggle_max', {}).then(function (maxed) {
+        document.body.classList.toggle('win-max', !!maxed);
+      }).catch(function () {});
+    } catch (_) {}
+  }
+
+  if (min) min.addEventListener('click', function () { send('win_min'); });
+  if (max) max.addEventListener('click', toggleMax);
+  if (close) close.addEventListener('click', function () { send('win_close'); });
+
+  var drag = document.querySelector('.titlebar-drag');
+  if (drag) {
+    drag.addEventListener('mousedown', function (e) {
+      if (e.button !== 0) return;
+      send('win_drag');
+    });
+    drag.addEventListener('dblclick', toggleMax);
+  }
 }

@@ -3,5 +3,8 @@
   "identifier": "default-capability",
   "description": "拾笺壳默认权限",
   "windows": ["main"],
-  "permissions": ["core:default"]
+  "remote": {
+    "urls": ["http://127.0.0.1:*"]
+  },
+  "permissions": ["core:default", "allow-window-controls"]
 }

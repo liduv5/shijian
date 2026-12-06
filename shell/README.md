@@ -91,3 +91,28 @@ GUI 说明：Tauri 没有官方图形打包按钮。想要「双击打包」，�
 - Edge PWA 不带 `?shell=1`，视觉与旧版完全一致。
 - 天花板：Mica 不模糊桌面、只取色调。壁纸是平滑渐变（如本机湖景）时，磨砂只能表现为"蒙一层淡蓝玻璃"，
   要颗粒/强模糊感得自己叠噪点纹理或换壁纸，不是参数没调够。
+
+## 自绘标题栏（2026-12-06）
+
+系统标题栏那行「图标 + 拾笺」没法只删一半：`WM_SETICON` 置空只会退回系统默认占位图标
+（实测变成一个灰底小方块，比原来更丑），所以整条改成自绘。
+
+- `main.rs` 建窗用 `.decorations(false)`，圆角另外讨：`DwmSetWindowAttribute(hwnd, 33
+  /* DWMWA_WINDOW_CORNER_PREFERENCE */, 2 /* ROUND */)`。不设就是直角怼屏幕角。
+- 标题栏 DOM 在 `拾笺/public/index.html` 的 `.titlebar`，只在 `html.shell` 下显示；
+  浏览器 / Edge PWA 不带 `?shell=1`，这条规则不生效。
+- 四个动作走 Rust 自定义 command：`win_min` / `win_toggle_max` / `win_close` / `win_drag`。
+- **两个必踩的坑**：
+  1. **ACL**：自定义 command 也会被拦（报 `Command win_min not allowed by ACL`）。
+     要在 `src-tauri/permissions/window-controls.toml` 里声明 `[[permission]]` 并让
+     `capabilities/default.json` 引用；漏了这一步按钮全部静默失效。
+  2. **远程域**：页面来自 `http://127.0.0.1:5173`，capability 必须带
+     `"remote": { "urls": ["http://127.0.0.1:*"] }`，否则连 `core:default` 都不生效。
+- **最大化不能用 `maximize()`**：无边框窗口是 WS_POPUP，系统按整屏铺，会伸到任务栏底下
+  （实测 outer 底 1030 vs 工作区底 1008，最后一行被切）。`win_toggle_max` 改成自己铺
+  `monitor.work_area()`，并扣掉 DWM 边框扩展（`outer - inner`，约 11px/边），
+  否则 outer 又比屏幕多 22×13。原 rect 存在 `MaxState` 里供还原。
+- `set_size` 设的是**客户区**尺寸，`work_area` / `outer_position` 是外框物理尺寸，换算别混。
+- 边框没丢：`decorations(false)` 下 tao 仍保留 `WS_THICKFRAME`，实测拖左边缘能改宽度，
+  拖标题栏空白能移动窗口；任务栏图标与标题（`title("拾笺")`）不受影响。
+- 关闭仍走 `close()` → 命中 `CloseRequested` → `hide()` 缩托盘，与服务生命周期无关。

@@ -63,6 +63,17 @@ fn apply_backdrop(win: &tauri::WebviewWindow) {
     let Ok(hwnd) = win.hwnd() else { return };
     // Tauri 返回 windows crate 的 HWND（newtype），windows-sys 收的是裸 *mut c_void
     let raw = hwnd.0;
+    // 无边框窗口得自己讨圆角：DWMWA_WINDOW_CORNER_PREFERENCE(33) = 2 (DWMWCP_ROUND)。
+    // 不设就是直角，Mica 背板会方方正正怼到屏幕角上。
+    let round = 2i32;
+    unsafe {
+        DwmSetWindowAttribute(
+            raw,
+            33u32,
+            &round as *const i32 as *const core::ffi::c_void,
+            std::mem::size_of::<i32>() as u32,
+        );
+    }
     for kind in [2i32, 3i32] {
         let hr = unsafe {
             DwmSetWindowAttribute(
@@ -89,6 +100,64 @@ struct Server(Mutex<Option<Child>>);
 #[cfg(windows)]
 struct Job(Mutex<isize>);
 
+/// 最大化前的窗口位置与尺寸（物理像素），用于「还原」。
+struct MaxState(Mutex<Option<(i32, i32, u32, u32)>>);
+
+/// 自绘标题栏的三个窗口按钮。用自定义 command 而不是 window 插件命令：
+/// 前者不受 capabilities 权限表约束，少一处配置漂移。
+/// 前端在 shell-init.js 里以 __TAURI_INTERNALS__.invoke('win_min') 调用。
+#[tauri::command]
+fn win_min(w: tauri::WebviewWindow) {
+    let _ = w.minimize();
+}
+
+/// 最大化 / 还原。
+/// 不能用 tao 的 maximize()：无边框窗口是 WS_POPUP，系统按「整屏」最大化，
+/// 窗口会伸到任务栏底下（实测 rect 底 1030 vs 工作区底 1008，最后一行内容被任务栏切掉）。
+/// 所以自己铺满工作区，并记住原 rect 供还原。返回值 = 是否处于铺满态，前端据此换图标。
+#[tauri::command]
+fn win_toggle_max(w: tauri::WebviewWindow, st: tauri::State<'_, MaxState>) -> bool {
+    let mut slot = st.0.lock().unwrap();
+    if let Some((x, y, ww, hh)) = slot.take() {
+        let _ = w.set_size(tauri::PhysicalSize::new(ww, hh));
+        let _ = w.set_position(tauri::PhysicalPosition::new(x, y));
+        return false;
+    }
+    let Some(mon) = w.current_monitor().ok().flatten() else { return false };
+    let wa = mon.work_area();
+    /* set_size 设的是客户区（inner），而 work_area 是外框物理尺寸。
+       无边框窗口的 DWM 边框扩展约 11px/边，不扣掉的话 outer 会比屏幕多出 22×13，
+       右下角又伸到工作区外面。先量一次当前窗口的 outer−inner 差值再抵扣。 */
+    let (mut fx, mut fy) = (0u32, 0u32);
+    if let (Ok(o), Ok(i)) = (w.outer_size(), w.inner_size()) {
+        fx = o.width.saturating_sub(i.width);
+        fy = o.height.saturating_sub(i.height);
+    }
+    if let (Ok(pos), Ok(sz)) = (w.outer_position(), w.inner_size()) {
+        *slot = Some((pos.x, pos.y, sz.width, sz.height));
+    }
+    let _ = w.set_position(tauri::PhysicalPosition::new(wa.position.x, wa.position.y));
+    let _ = w.set_size(tauri::PhysicalSize::new(
+        wa.size.width.saturating_sub(fx),
+        wa.size.height.saturating_sub(fy),
+    ));
+    true
+}
+
+/// 走 close() 而不是 destroy()：命中 on_window_event 里的 CloseRequested，
+/// 行为与点系统关闭按钮一致——缩到托盘，node 服务继续跑。
+#[tauri::command]
+fn win_close(w: tauri::WebviewWindow) {
+    let _ = w.close();
+}
+
+/// 拖拽标题栏。不用 data-tauri-drag-region 的内建实现，改成自己发命令：
+/// 内建路径依赖初始化脚本注入，出问题不好定位；走 command 至少报错能看见。
+#[tauri::command]
+fn win_drag(w: tauri::WebviewWindow) {
+    let _ = w.start_dragging();
+}
+
 fn main() {
     tauri::Builder::default()
         // 必须第一个注册：二次启动时把已有窗口拉到前台
@@ -101,6 +170,8 @@ fn main() {
         }))
         .manage(Server(Mutex::new(None)))
         .manage(Job(Mutex::new(0)))
+        .manage(MaxState(Mutex::new(None)))
+        .invoke_handler(tauri::generate_handler![win_min, win_toggle_max, win_close, win_drag])
         .setup(|app| {
             let exe_dir = std::env::current_exe()
                 .ok()
@@ -114,8 +185,12 @@ fn main() {
             let url = format!("http://127.0.0.1:{PORT}/?shell=1");
             // 磨砂只在 Win11 开：Mica 会取壁纸色调；Win10 没有该背板，透明会露出未模糊的桌面
             let frosted = is_win11();
-            let mut builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url.parse().unwrap()))
+            let builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url.parse().unwrap()))
                 .title("拾笺")
+                // 无系统标题栏：那行「图标 + 拾笺」无法单独去掉（清空 WM_SETICON 只会
+                // 退回系统默认占位图标），只能整条自绘。标题栏由 index.html 的
+                // .titlebar 提供（拖拽区 + 最小化/最大化/关闭），见 shell-init.js。
+                .decorations(false)
                 // 宽度须 >980px CSS 断点，否则桌面三栏切换成手机顶栏+抽屉
                 // 默认比例取当前使用中的 1088×620（≈1.755）
                 .inner_size(1088.0, 620.0)
