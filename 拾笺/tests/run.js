@@ -1786,6 +1786,17 @@ console.log('\nAcrylic 背板与专用配色（2026-12-06）');
   const mainRs = fs.readFileSync(
     path.join(__dirname, '..', '..', 'shell', 'src-tauri', 'src', 'main.rs'), 'utf8');
 
+  /* 窗口初始尺寸不能写死逻辑像素：本机 150% 缩放下 1088×620 折成物理 1632×930
+     占工作区 85%，同一份值到 100% 缩放的大屏只有 56%，显小（办公电脑 2026-12-06）。
+     改成「主显示器工作区逻辑尺寸 × 本机实测占比」。 */
+  ok('初始窗口尺寸按主显示器工作区比例算（85% × 92.3%），不写死 1088×620',
+    /INIT_W_RATIO: f64 = 0\.85/.test(mainRs)
+    && /INIT_H_RATIO: f64 = 0\.923/.test(mainRs)
+    && /primary_monitor\(\)[\s\S]{0,500}work_area\(\)/.test(mainRs)
+    && /\.inner_size\(init_w, init_h\)/.test(mainRs));
+  ok('最小尺寸跟着初始值下调，极窄屏不把窗口硬撑到超屏',
+    /let \(min_w, min_h\) = \(init_w\.min\(1000\.0\), init_h\.min\(560\.0\)\);/.test(mainRs)
+    && /\.min_inner_size\(min_w, min_h\)/.test(mainRs));
   ok('DWM 背板顺序是 Mica 优先 [2, 3]（亚克力只作兜底）',
     /for kind in \[2i32, 3i32\]/.test(mainRs));
   ok('壳把实际背板类型暴露给前端（win_backdrop 已注册进 handler）',

@@ -341,6 +341,33 @@ fn main() {
                 "http://127.0.0.1:{PORT}/?shell=1&frost={}",
                 if frosted { 1 } else { 0 }
             );
+            // 初始尺寸按主显示器**工作区比例**算，而不是写死逻辑像素。
+            //
+            // 为什么：`inner_size` 收的是逻辑像素，会被 DPI 缩放二次放大。本机
+            // （1920×1080 @150%，逻辑工作区 1280×672）下 1088×620 折成物理 1632×930，
+            // 占工作区 85%×92%，观感是"几乎铺满、正合适"；同一份 1088×620 拿到
+            // 办公电脑（100% 缩放）就只有物理 1088×620，只占 56%，明显偏小
+            // （2026-12-06 用户反馈）。所以改成"工作区逻辑尺寸 × 本机实测占比"，
+            // 换机器时铺满程度一致。两个比例就是本机 1088/1280 与 620/672。
+            const INIT_W_RATIO: f64 = 0.85;
+            const INIT_H_RATIO: f64 = 0.923;
+            let (mut init_w, mut init_h) = (1088.0f64, 620.0f64);
+            if let Ok(Some(mon)) = app.primary_monitor() {
+                let scale = mon.scale_factor();
+                let wa = mon.work_area();
+                if scale > 0.0 {
+                    let logical_w = wa.size.width as f64 / scale;
+                    let logical_h = wa.size.height as f64 / scale;
+                    // 工作区已排除任务栏；太小（或拿到怪值）就退回 1088×620
+                    if logical_w >= 800.0 && logical_h >= 600.0 {
+                        init_w = (logical_w * INIT_W_RATIO).round();
+                        init_h = (logical_h * INIT_H_RATIO).round();
+                    }
+                }
+            }
+            // 最小尺寸跟着下调：三栏布局要求 >980 逻辑像素，所以下限仍是 1000×560；
+            // 但要是算出来的初始尺寸本来就比它小（极窄屏），别把初始值硬撑大。
+            let (min_w, min_h) = (init_w.min(1000.0), init_h.min(560.0));
             let builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url.parse().unwrap()))
                 .title("拾笺")
                 // 无系统标题栏：那行「图标 + 拾笺」无法单独去掉（清空 WM_SETICON 只会
@@ -348,9 +375,8 @@ fn main() {
                 // .titlebar 提供（拖拽区 + 最小化/最大化/关闭），见 shell-init.js。
                 .decorations(false)
                 // 宽度须 >980px CSS 断点，否则桌面三栏切换成手机顶栏+抽屉
-                // 默认比例取当前使用中的 1088×620（≈1.755）
-                .inner_size(1088.0, 620.0)
-                .min_inner_size(1000.0, 560.0)
+                .inner_size(init_w, init_h)
+                .min_inner_size(min_w, min_h)
                 .center()
                 .transparent(frosted)
                 .additional_browser_args("--no-sandbox");
