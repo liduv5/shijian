@@ -6,6 +6,8 @@
 # Tauri 壳编译产物
 shell/src-tauri/target/
 shell/src-tauri/gen/
+# 壳成品副本（scripts/build-shell.js 生成，二进制不进 git）
+/bin/
 *.genie
 
 # workbuddy internal memory

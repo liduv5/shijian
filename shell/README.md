@@ -15,23 +15,35 @@
 需要重打包的：`src/main.rs`、`Cargo.toml`、`tauri.conf.json`、`capabilities/`、exe 图标。
 
 ```bash
-# 在仓库任意位置执行均可（路径带空格，必须加引号）
-cargo build --release --manifest-path "D:/Program Files/shijian/shell/src-tauri/Cargo.toml"
+# 推荐：一键编译 + 同步成品到 bin\shijian.exe
+node scripts/build-shell.js
 
-# 或者
-cd shell/src-tauri && cargo build --release
+# 壳在运行时会先报错退出；确定要自动结束它再加 --force
+node scripts/build-shell.js --force
+```
+
+只编译、不动 `bin/`：
+
+```bash
+cargo build --release --manifest-path "D:/Program Files/shijian/shell/src-tauri/Cargo.toml"
+# 或 cd shell/src-tauri && cargo build --release
 ```
 
 前置条件：
 
-1. **先退出正在运行的 `shijian.exe`**（托盘右键「退出」）。exe 被占用时链接会报 `os error 5 / Access is denied`。
+1. **先退出正在运行的 `shijian.exe`**（托盘右键「退出」）。exe 被占用时链接会报 `os error 5 / Access is denied`；`build-shell.js` 会检测并提示。
 2. 不需要管理员权限；不要用 VS 图形界面，命令行就是官方路径。
 3. 只在主力机打包：办公电脑没有 Rust/MSVC，exe 也不随 git 分发。
 
-产物与验收：
+产物位置：
 
-- `shell/src-tauri/target/release/shijian.exe`，约 6.5 MB
-- 直接运行 exe 或双击桌面「拾笺」：三栏渲染正常、单实例、托盘可用、`5173` 监听
+- 编译原始产物：`shell/src-tauri/target/release/shijian.exe`（Cargo 缓存目录，1.5GB，不适合当成品区）
+- 成品副本：`bin\shijian.exe`（`build-shell.js` 自动同步，`/bin/` 已 gitignore）
+- 启动入口：`拾笺\启动.vbs` 优先 `bin\shijian.exe`，缺失时回退 `target\release\shijian.exe`，都没有才走 Edge PWA
+
+验收：
+
+- 双击桌面「拾笺」或运行 `bin\shijian.exe`：三栏渲染正常、单实例、托盘可用、`5173` 监听
 - 回归三件套：`node 拾笺/tests/run.js`、`node 拾笺云端/tests/run.js`、`node scripts/contract-diff.js`
 
 工具链（2026-12-06 主力机实测）：
