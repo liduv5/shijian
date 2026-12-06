@@ -99,6 +99,62 @@ fn apply_backdrop(win: &tauri::WebviewWindow) {
 #[cfg(not(windows))]
 fn apply_backdrop(_win: &tauri::WebviewWindow) {}
 
+/// Win10 专用：把窗口最外那 1px 裁掉，去掉左右下那圈深灰「黑边」。
+///
+/// 成因：tao 建无边框窗时只摘 WS_CAPTION、**保留 WS_THICKFRAME**（缩放要靠它），
+/// Win10 的 DWM 会给这种「有 thickframe、没 caption」的窗口画一圈 1px 边框——实测
+/// 色 #5B6064，左/右/下三面，上沿被标题栏区域吃掉（办公电脑 2026-12-06 实测：
+/// 内容区 1088×620，窗口外框 1090×622，这圈线正好落在客户区之外的那 1px）。
+/// Win11 上它被 Mica 背板和圆角吸收，所以本机一直看不见。
+///
+/// 这圈线在**客户区外面**，CSS 碰不到，DWM 的 DWMWA_BORDER_COLOR(34) 又是 Win11
+/// 才认的属性，所以只能用 `SetWindowRgn` 把窗口区域往里收 —— 收掉的正是那 1px，
+/// 客户区一像素不少。内缩量按 (外框-客户区)/2 实时算，100%/150% 缩放都对。
+/// 代价：窗口最外 1px 不再属于窗口，边缘的缩放热区退到 4px 内（tao 的命中测试
+/// 是自己在 WM_NCHITTEST 里算的，仍能拉边框改大小）。
+#[cfg(windows)]
+fn clip_system_border(hwnd_raw: *mut core::ffi::c_void, outer: (u32, u32), client: (u32, u32)) {
+    use windows_sys::Win32::Graphics::Gdi::{CreateRectRgn, SetWindowRgn};
+    if hwnd_raw.is_null() {
+        return;
+    }
+    let dx = outer.0.saturating_sub(client.0) / 2;
+    let dy = outer.1.saturating_sub(client.1) / 2;
+    unsafe {
+        // 没有外框（Win11 那条路不会进来，这里是最大化/缩放变化后的情形）：
+        // 把区域清掉，否则窗口会被上一次的旧区域裁出缺口
+        if dx == 0 && dy == 0 {
+            SetWindowRgn(hwnd_raw, std::ptr::null_mut(), 1);
+            return;
+        }
+        let (w, h) = (outer.0 as i32, outer.1 as i32);
+        let rgn = CreateRectRgn(dx as i32, dy as i32, w - dx as i32, h - dy as i32);
+        if rgn.is_null() {
+            return;
+        }
+        // SetWindowRgn 成功时接管区域所有权（不要自己 DeleteObject）；
+        // 重画标志给 1，否则要等下一次重绘才擦掉旧边框。
+        SetWindowRgn(hwnd_raw, rgn, 1);
+    }
+}
+
+#[cfg(not(windows))]
+fn clip_system_border(_hwnd: *mut core::ffi::c_void, _outer: (u32, u32), _client: (u32, u32)) {}
+
+/// 裁边状态：主窗 HWND（0 = 不裁）。Win11 那条路（有背板）不写这个值。
+static EDGE_HWND: std::sync::atomic::AtomicIsize = std::sync::atomic::AtomicIsize::new(0);
+
+#[cfg(windows)]
+fn clip_win_border(win: &tauri::WebviewWindow) {
+    let Ok(hwnd) = win.hwnd() else { return };
+    let (Ok(o), Ok(c)) = (win.outer_size(), win.inner_size()) else { return };
+    EDGE_HWND.store(hwnd.0 as isize, std::sync::atomic::Ordering::Relaxed);
+    clip_system_border(hwnd.0, (o.width, o.height), (c.width, c.height));
+}
+
+#[cfg(not(windows))]
+fn clip_win_border(_win: &tauri::WebviewWindow) {}
+
 /// 持有 node 子进程句柄；退出时由 Job Object 兜底清理。
 struct Server(Mutex<Option<Child>>);
 
@@ -264,6 +320,9 @@ fn main() {
             let win = builder.build()?;
             if frosted {
                 apply_backdrop(&win);
+            } else {
+                // Win10：把窗口最外那 1px 裁掉，去掉左右下那圈系统深灰边框
+                clip_win_border(&win);
             }
             create_tray(app.handle())?;
             Ok(())
@@ -273,6 +332,17 @@ fn main() {
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 api.prevent_close();
                 let _ = window.hide();
+            }
+            // 尺寸变了窗口区域也得跟着重算，否则那圈边框会在新露出的边上冒出来
+            #[cfg(windows)]
+            if let tauri::WindowEvent::Resized(_) = event {
+                let raw = EDGE_HWND.load(std::sync::atomic::Ordering::Relaxed)
+                    as *mut core::ffi::c_void;
+                if !raw.is_null() {
+                    let o = window.outer_size().unwrap_or_default();
+                    let c = window.inner_size().unwrap_or_default();
+                    clip_system_border(raw, (o.width, o.height), (c.width, c.height));
+                }
             }
         })
         .run(tauri::generate_context!())

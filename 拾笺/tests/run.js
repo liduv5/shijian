@@ -1811,6 +1811,14 @@ console.log('\nAcrylic 背板与专用配色（2026-12-06）');
     /indexOf\('frost=0'\) < 0/.test(shellInitJs)
     && /classList\.add\('frost'\)/.test(shellInitJs)
     && /el\.classList\.remove\('frost'\)/.test(shellInitJs));
+  /* Win10 那圈 1px 深灰边框在客户区外面，CSS 碰不到，DWM 的 BORDER_COLOR(34) 又是
+     Win11 才认的属性 —— 只能用 SetWindowRgn 把窗口区域收到客户区。 */
+  ok('Win10 走 SetWindowRgn 裁掉外框那 1px（只在 !frosted 分支里）',
+    /SetWindowRgn/.test(mainRs) && /CreateRectRgn\(dx as i32, dy as i32/.test(mainRs)
+    && /if frosted \{\s*apply_backdrop\(&win\);\s*\} else \{[\s\S]{0,80}clip_win_border\(&win\);/.test(mainRs));
+  ok('内缩量按 (外框-客户区)/2 实时算，缩放后重新裁（否则新露出的边又冒线）',
+    /saturating_sub\(client\.0\) \/ 2/.test(mainRs)
+    && /WindowEvent::Resized\(_\) = event[\s\S]{0,700}clip_system_border\(raw/.test(mainRs));
   ok('bd-acrylic 下卡片降到 7% 白 + 一道白边（玻璃片而非白纸）',
     /html\.shell\.bd-acrylic \{[\s\S]*?--frost-card: rgba\(255, 255, 255, \.07\)/.test(css)
     && /html\.shell\.bd-acrylic \.note-card \{[\s\S]*?border: 1px solid rgba\(255, 255, 255, \.58\)/.test(css));
