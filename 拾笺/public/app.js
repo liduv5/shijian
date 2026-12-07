@@ -3414,7 +3414,11 @@ window.addEventListener('hashchange', () => {
       const r = sel.getRangeAt(0);
       if (!r.collapsed && pane.contains(r.commonAncestorContainer)) fresh = r.cloneRange();
     }
-    pane.focus();
+    /* preventScroll 必须有：自建菜单是 document 上的浮层，点菜单项时 mousedown
+       会让 pane 失焦；接着再来一次 focus()，浏览器就把这个 overflow-y:auto 的
+       长编辑器整个滚回顶部（实测 scrollTop 300 → 0）。选区本身还在原处，
+       只是视图被拽走了 —— 表现为「选中文字 → 右键复制 → 页面跳到顶」。 */
+    pane.focus({ preventScroll: true });
     const target = fresh || savedRange;
     if (!target) return;
     sel.removeAllRanges();
@@ -4380,6 +4384,14 @@ window.addEventListener('hashchange', () => {
     stripRichDecor(box);
     e.clipboardData.setData('text/html', SJ_CLIP_MARK + box.innerHTML);
     e.clipboardData.setData('text/plain', sel.toString() || box.textContent || '');
+    /* 留一份在内存里：自建右键菜单的「粘贴」读不到系统剪贴板时用它，
+       而且这份带私有标记，粘回来仍能还原结构。 */
+    try {
+      window.__SJ_CLIP_MEMO = {
+        html: e.clipboardData.getData('text/html') || '',
+        text: e.clipboardData.getData('text/plain') || sel.toString(),
+      };
+    } catch (_) {}
     e.preventDefault();
     /* 剪切自己删选区：在 cut 事件里再调 execCommand('delete') 属于嵌套命令，
        Chrome 会拒掉（右键菜单点「剪切」只复制不删就是这么来的）。直接用 Range
@@ -5603,8 +5615,8 @@ window.addEventListener('hashchange', () => {
        阅读态：复制、复制全文、复制为 Markdown、全选、搜索选中的词；
        图片：看大图 / 复制地址 / 下载 / 删除（删除只在编辑态）；
        附件行：插入正文 / 下载 / 删除 —— 直接点行里已有的按钮，不重写一套逻辑。
-     刻意不做「粘贴」：网页里 execCommand('paste') 被禁、clipboard.readText()
-     要权限弹窗，点了不一定有反应，不如留 Ctrl+V。
+     「粘贴」走内存副本 + clipboard.readText()，再派发 paste 事件复用既有管线；
+     读不到系统剪贴板时提示 Ctrl+V / Shift+右键。
      按住 Shift 右键仍然放行浏览器原生菜单（拼写检查、翻译、检查都还在），
      这是标准逃生口 —— 能力不锁死，日常又干净。 */
   const IC_COPY = '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="5.4" y="5.4" width="8" height="8" rx="1.6"/><path d="M10.6 5.4V3.6c0-.9-.7-1.6-1.6-1.6H3.6C2.7 2 2 2.7 2 3.6v5.4c0 .9.7 1.6 1.6 1.6h1.8"/></svg>';
@@ -5630,6 +5642,36 @@ window.addEventListener('hashchange', () => {
     ta.select();
     try { document.execCommand('copy'); toast('已复制'); } catch (_) { toast('复制失败，试试 Ctrl+C'); }
     ta.remove();
+  }
+
+  /* 自建右键菜单补上「粘贴」：execCommand('paste') 在 Chromium 被禁，
+     所以走两条路 —— 本软件刚复制过的内容留在内存里（连私有标记和结构一起），
+     跨应用的纯文本用 clipboard.readText()（带超时，拿不到就提示 Shift+右键）。
+     最后派发一个 paste 事件，复用既有的净化 / Markdown / 图片上传管线，
+     粘贴行为与 Ctrl+V 完全一致，不另写一套。两端逐字一致。 */
+  async function pasteClipboardText(prepare) {
+    let html = '';
+    let text = '';
+    const memo = window.__SJ_CLIP_MEMO;
+    if (memo && memo.text) { html = memo.html || ''; text = memo.text; }
+    if (!text) {
+      try {
+        text = await Promise.race([
+          (navigator.clipboard && navigator.clipboard.readText
+            ? navigator.clipboard.readText() : Promise.reject(new Error('no clipboard')))
+            .then((t) => t || '', () => ''),
+          new Promise((res) => setTimeout(() => res(''), 1800)),
+        ]);
+      } catch (_) { /* 没权限就留给下面的提示 */ }
+    }
+    if (!text && !html) { toast('剪贴板没有可读文字，按 Ctrl+V 或 Shift+右键'); return; }
+    try { prepare(); } catch (_) { /* 焦点没拿到也尝试粘贴 */ }
+    const pane = $('#richPane');
+    if (!pane) return;
+    const dt = new DataTransfer();
+    if (html) dt.setData('text/html', html);
+    if (text) dt.setData('text/plain', text);
+    pane.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: dt }));
   }
 
   function paneSelText() {
@@ -5761,6 +5803,7 @@ window.addEventListener('hashchange', () => {
          粘回本软件时才按「自己人」还原结构；copyPlain 出去的是裸文本 */
       { label: '剪切', disabled: !picked, onClick: () => { prepareRange(); document.execCommand('cut'); } },
       { label: '复制', disabled: !picked, onClick: () => { prepareRange(); document.execCommand('copy'); } },
+      { label: '粘贴', onClick: () => pasteClipboardText(prepareRange) },
       { label: '全选', onClick: selectPaneAll },
       { sep: true },
       { label: '设为标题 1', onClick: () => exec('formatBlock', '<h1>') },
