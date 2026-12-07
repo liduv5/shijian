@@ -1195,6 +1195,23 @@ html[data-theme="dark"] .tb-select {
 }
 .markdown-body tr:last-child td { border-bottom: none; }
 
+/* 手机端表格：表格自身当横向滚动容器，避免宽表被 .editor-body 的
+   overflow-x:hidden 裁掉；标题与正文不跟着横移。桌面宽屏不受影响。 */
+@media (max-width: 980px) {
+  .markdown-body table {
+    display: block;
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .markdown-body table > thead,
+  .markdown-body table > tbody {
+    display: table;
+    width: max-content;
+    min-width: 100%;
+  }
+}
+
 /* 表格操作条（2026-12-05）：光标落在表格里时浮在表格上方。
    只做增删行列与删表，纯粹的结构操作，不带格式，所以用中性色。 */
 .tbl-bar {
