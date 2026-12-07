@@ -3843,18 +3843,33 @@ html.shell.bd-acrylic[data-theme="dark"] .tree-row.active .tree-count {
   background: rgba(255, 255, 255, .16);
   color: #d6e4f5;
 }
-/* 浮层面板：**实底**，不做玻璃（2026-12-07 统一，用户截图对比后定）
-   原来壳内把 `.modal` / `.sync-panel` 改成 rgba(255,255,255,.58) + blur(20px)，
-   而回收站用的 `.sjplus-dialog` 没被这条覆盖、仍是实底白卡 —— 于是同一个软件里
-   并存两套观感：磨砂透字（加密备份 / 本地服务 / 标签管理 / 同步面板）与实底白卡
-   （回收站）。.58 玻璃会透出背后的卡片与文字，弹窗里的说明文字压不住背景，
-   深色下更糊；实底白卡对比度最好，也和编辑区那张白纸同色。
-   所以统一取实底，并把三个壳的尺度收成一份（圆角 16、1px 描边、同一投影）。 */
+/* 浮层面板：**磨砂玻璃**（2026-12-07 二次定 —— 用户嫌上一版全实底"没质感"，
+   明确要"背景带点透明度"，取舍见下）。
+   第一轮的问题不是"玻璃"本身，而是**只覆盖了一半**：壳内把 `.modal` / `.sync-panel`
+   改成玻璃，回收站用的 `.sjplus-dialog` 漏了、仍是实底白卡 → 同一软件里两套观感。
+   这一轮三壳一起做，并用两个参数把"透气"和"读得清"同时留住：
+   · 白度 .74（原 .58 背后卡片文字会浮上来压住说明文字，深色尤糊）
+   · blur 26px + saturate(1.5)：模糊半径够大，背后只剩色块，不再有字影。
+   浏览器 / Edge PWA / 手机端没有 html.shell（没有 Mica 背板可透），保持实底。 */
 .modal, .sjplus-dialog, .sync-panel {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 16px;
   box-shadow: var(--shadow-lg);
+}
+html.shell .modal,
+html.shell .sjplus-dialog,
+html.shell .sync-panel {
+  background: rgba(255, 255, 255, .74);
+  border-color: rgba(255, 255, 255, .62);
+  -webkit-backdrop-filter: blur(26px) saturate(1.5);
+  backdrop-filter: blur(26px) saturate(1.5);
+}
+html.shell[data-theme="dark"] .modal,
+html.shell[data-theme="dark"] .sjplus-dialog,
+html.shell[data-theme="dark"] .sync-panel {
+  background: rgba(26, 31, 37, .82);
+  border-color: rgba(255, 255, 255, .10);
 }
 /* 遮罩也统一：回收站那套原来没有背景模糊，和 .modal-root 的 blur(2px) 不一致 */
 .sjplus-mask { backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); }
