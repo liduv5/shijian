@@ -1609,6 +1609,7 @@
     });
     $('#titleInput').value = n.title || '';
     $('#richPane').innerHTML = richHtml(n);
+    labelTableCells($('#richPane'));
     syncEmptyHint();
     applyFormat();
     renderNoteTags(); renderList(); wordCount();
@@ -1753,6 +1754,7 @@ window.addEventListener('hashchange', () => {
     /* 正文统一进富文本容器：存储层只有富文本一种格式，
        读出来直接就是 HTML，不需要任何渲染分支。 */
     $('#richPane').innerHTML = richHtml(note);
+    labelTableCells($('#richPane'));
     decorate($('#richPane'));
     $('#richPane').classList.remove('hidden');
     syncEmptyHint();
@@ -1796,6 +1798,21 @@ window.addEventListener('hashchange', () => {
     $('#editorBody').classList.add('is-rich');
   }
 
+  /* 手机端表格改卡片式：纯界面装饰，给 <td> 打上列名；库里的 HTML 不落这属性。
+     在正文渲染后调用，不进 noteHtml，净化/体检链保持不变。 */
+  function labelTableCells(root) {
+    if (!root || !root.querySelectorAll) return root;
+    root.querySelectorAll('table').forEach((table) => {
+      const heads = [];
+      table.querySelectorAll('thead th').forEach((th) => heads.push(th.textContent.trim()));
+      if (!heads.length) return;
+      table.querySelectorAll('tbody tr').forEach((tr) => {
+        tr.querySelectorAll('td').forEach((td, i) => td.setAttribute('data-label', heads[i % heads.length]));
+      });
+    });
+    return root;
+  }
+
   /* 笔记正文 → 可直接放进富文本容器的 HTML。
      存储层只有富文本一种格式，这里只做一次净化 + 体检。 */
   function noteHtml(note) {
@@ -1816,6 +1833,7 @@ window.addEventListener('hashchange', () => {
     if (!root) return root;
     root.querySelectorAll('.copy-code').forEach((b) => b.remove());
     root.querySelectorAll('[data-img-idx]').forEach((el) => el.removeAttribute('data-img-idx'));
+    root.querySelectorAll('[data-label]').forEach((el) => el.removeAttribute('data-label'));
     return root;
   }
   /* 正文序列化的唯一出口：克隆一份再剔装饰，不动屏幕上正在编辑的 DOM。 */
@@ -8195,6 +8213,7 @@ window.addEventListener('hashchange', () => {
       const pane = $('#richPane');
       if (pane && note) {
         pane.innerHTML = noteHtml(note);
+        labelTableCells(pane);
         decorate(pane);
         /* 每次进编辑态重建撤销栈：正文刚从存储载入，这是本次编辑的干净起点 */
         richHistReset(serializeRich(pane));

@@ -1648,6 +1648,7 @@
     });
     $('#titleInput').value = n.title || '';
     $('#richPane').innerHTML = richHtml(n);
+    labelTableCells($('#richPane'));
     syncEmptyHint();
     applyFormat();
     renderNoteTags(); renderList(); wordCount();
@@ -1986,6 +1987,7 @@ window.addEventListener('hashchange', () => {
     $('#starBtn').classList.toggle('on', !!note.starred);
 
     $('#richPane').innerHTML = richHtml(note);
+    labelTableCells($('#richPane'));
     decorate($('#richPane'));
     $('#richPane').classList.remove('hidden');
     syncEmptyHint();
@@ -2247,6 +2249,21 @@ window.addEventListener('hashchange', () => {
     return box.innerHTML;
   }
 
+  /* 手机端表格改卡片式：纯界面装饰，给 <td> 打上列名；库里的 HTML 不落这属性。
+     在正文渲染后调用，不进 noteHtml，净化/体检链保持不变。 */
+  function labelTableCells(root) {
+    if (!root || !root.querySelectorAll) return root;
+    root.querySelectorAll('table').forEach((table) => {
+      const heads = [];
+      table.querySelectorAll('thead th').forEach((th) => heads.push(th.textContent.trim()));
+      if (!heads.length) return;
+      table.querySelectorAll('tbody tr').forEach((tr) => {
+        tr.querySelectorAll('td').forEach((td, i) => td.setAttribute('data-label', heads[i % heads.length]));
+      });
+    });
+    return root;
+  }
+
   function noteHtml(note) {
     if (!note) return '';
     return normalizeRich(DOMPurify.sanitize(note.content ? String(note.content) : ''));
@@ -2264,6 +2281,7 @@ window.addEventListener('hashchange', () => {
     if (!root) return root;
     root.querySelectorAll('.copy-code').forEach((b) => b.remove());
     root.querySelectorAll('[data-img-idx]').forEach((el) => el.removeAttribute('data-img-idx'));
+    root.querySelectorAll('[data-label]').forEach((el) => el.removeAttribute('data-label'));
     return root;
   }
   /* 正文序列化的唯一出口：克隆一份再剔装饰，不动屏幕上正在编辑的 DOM。 */
