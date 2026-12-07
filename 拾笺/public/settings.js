@@ -95,7 +95,7 @@
       + '  <div class="settings-info" id="svcInfo">正在读取运行状态…</div>'
       + '  <div class="settings-row" id="restartRow">'
       + '    <div class="settings-row-text"><b>重启本地服务</b><small>应用新代码 · 不影响笔记数据</small></div>'
-      + '    <button class="btn danger sm" id="restartBtn">重启服务</button>'
+      + '    <button class="btn primary sm" id="restartBtn">重启服务</button>'
       + '  </div>'
       + '  <div class="settings-row" id="dirRow">'
       + '    <div class="settings-row-text"><b>数据目录</b><small id="svcDir">笔记与附件都存这里</small></div>'
@@ -157,7 +157,7 @@
       + '<small>会先保存当前笔记，窗口随即刷新</small></div>'
       + '<div class="settings-confirm">'
       + '<button class="btn ghost sm" id="restartCancel">取消</button>'
-      + '<button class="btn danger sm" id="restartGo">确认重启</button></div>';
+      + '<button class="btn primary sm" id="restartGo">确认重启</button></div>';
     row.querySelector('#restartCancel').onclick = () => {
       const back = document.createElement('div');
       back.className = 'settings-row-text';
@@ -165,7 +165,7 @@
       row.innerHTML = '';
       row.appendChild(back);
       const b = document.createElement('button');
-      b.className = 'btn danger sm';
+      b.className = 'btn primary sm';
       b.id = 'restartBtn';
       b.textContent = '重启服务';
       row.appendChild(b);
