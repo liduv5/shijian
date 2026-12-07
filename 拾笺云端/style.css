@@ -63,6 +63,8 @@ html[data-theme="light"] {
   --shadow-lg: 0 24px 60px -18px rgba(34, 48, 60, .30);
   --code-bg: #1e2830;
   --sel: rgba(61, 127, 196, .16);
+  /* 弹层遮罩：与桌面端同一档（.38 太重，会把磨砂卡片压成灰板） */
+  --scrim: rgba(20, 22, 24, .05);
   /* 分类淡色：--ctN 对应 cat-core 调色板索引 0-7，卡片背景共用。
      由 CAT_PALETTE 各主色 7% 混卡片底色（浅色混白）算出，色相一一对应，尽量淡。 */
   --ct0: #fef3f3;
@@ -111,6 +113,7 @@ html[data-theme="dark"] {
   --shadow-lg: 0 24px 60px -18px rgba(0, 0, 0, .60);
   --code-bg: #0f1519;
   --sel: rgba(106, 168, 230, .22);
+  --scrim: rgba(0, 0, 0, .20);
 }
 
 * { box-sizing: border-box; }

@@ -3,7 +3,8 @@
   position: fixed;
   inset: 0;
   z-index: 320;
-  background: rgba(20, 22, 24, .38);
+  /* --scrim 由各自项目 style.css 定义；兜底值防止在没定义的页面变透明 */
+  background: var(--scrim, rgba(20, 22, 24, .05));
   display: grid;
   place-items: center;
   padding: 20px;

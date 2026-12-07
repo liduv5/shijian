@@ -69,6 +69,10 @@ html[data-theme="light"] {
   --shadow-lg: 0 24px 60px -18px rgba(34, 48, 60, .30);
   --code-bg: #1e2830;
   --sel: rgba(61, 127, 196, .16);
+  /* 弹层遮罩（.38 太压：磨砂卡片只有 26% 透底，遮罩一重，卡片直接被压成
+     #D9D9D9 的灰板；同步面板没有遮罩又是近白的 #FEFEFE —— 同一套玻璃在
+     两种遮罩下变成两种观感。统一到这个很浅的值，弹窗/回收站/同步面板一致）。 */
+  --scrim: rgba(20, 22, 24, .05);
   /* 分类淡色：--ctN 对应 cat-core 调色板索引 0-7，卡片背景共用。
      由 CAT_PALETTE 各主色 7% 混卡片底色（浅色混白）算出，色相一一对应，尽量淡。 */
   --ct0: #fef3f3;
@@ -117,6 +121,8 @@ html[data-theme="dark"] {
   --shadow-lg: 0 24px 60px -18px rgba(0, 0, 0, .60);
   --code-bg: #0f1519;
   --sel: rgba(106, 168, 230, .22);
+  /* 深色遮罩同理：过重会把卡片压到与栏底分不清（深色玻璃本来就不透明度高） */
+  --scrim: rgba(0, 0, 0, .20);
 }
 
 /* 电脑端中性简约风：深色下 accent 变浅，实心按钮换深色字才看得清 */
@@ -2088,8 +2094,9 @@ html[data-theme="dark"] .sj-tip {
   position: fixed;
   inset: 0;
   z-index: 900; /* 高于右下角同步面板(880)：弹窗必须压在悬浮面板之上 */
-  background: rgba(20, 22, 24, .38);
-  backdrop-filter: blur(2px);
+  background: var(--scrim);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
   display: grid;
   place-items: center;
   animation: fade .16s;
@@ -3871,8 +3878,14 @@ html.shell[data-theme="dark"] .sync-panel {
   background: rgba(26, 31, 37, .82);
   border-color: rgba(255, 255, 255, .10);
 }
-/* 遮罩也统一：回收站那套原来没有背景模糊，和 .modal-root 的 blur(2px) 不一致 */
-.sjplus-mask { backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); }
+/* 遮罩统一：.modal-root 与 .sjplus-mask 都走 --scrim + blur(3px)。
+   同步面板是角落浮层、本来就没有遮罩，所以它的卡片背后是未压暗的内容 ——
+   这也是"同样一套玻璃，看起来透明度不一样"的全部原因（实测：加密备份卡片
+   内 #D9D9D9 / 同步面板 #FEFEFE）。降 --scrim 到 .10 后两者都落在近白一档。 */
+.sjplus-mask {
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+}
 /* 弹窗里的「行块」统一：浅灰底 + 圆角 10，不描边（回收站原有式样） */
 .settings-row, .sjplus-row {
   padding: 10px 12px;
