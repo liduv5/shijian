@@ -998,7 +998,7 @@ html[data-theme="dark"] .tb-select {
 .tb-select:hover { background-color: var(--surface-2); color: var(--text); }
 /* 点开时不描边；键盘聚焦用底色提示，别丢可达性。 */
 .tb-select:focus { outline: none; }
-.tb-select:focus-visible { outline: none; background-color: var(--surface-2); color: var(--text); }
+.tb-select:focus-visible { outline: none; background-color: var(--surface-2); color: var(--text); box-shadow: 0 0 0 2px var(--accent-solid, var(--accent)); }
 .tb-select option { background: var(--surface); color: var(--text); }
 
 /* 编辑主体 */
@@ -3401,8 +3401,8 @@ html[data-theme="light"] .pwd-tip { background: var(--accent-solid, var(--accent
     --border: #efeff2;
     --border-strong: #dedee4;
     --text: #1c1c1e;
-    --text-2: #6c6c72;
-    --text-3: #9b9ba1;
+    --text-2: #47545f;
+    --text-3: #6c6c72;
     --accent: #3d7fc4;
     --accent-solid: #2e66a3;
     --accent-solid-hover: #245487;
@@ -3410,8 +3410,8 @@ html[data-theme="light"] .pwd-tip { background: var(--accent-solid, var(--accent
     --accent-hover: #0846c4;
     --accent-soft: rgba(61, 127, 196, .13);
     --accent-line: rgba(61, 127, 196, .34);
-    --star: #e8a317;
-    --star-gold: #e8a317;
+    --star: #8a5a00;
+    --star-gold: #8a5a00;
     --danger: #e5484d;
     --sel: rgba(61, 127, 196, .16);
     --shadow-sm: 0 1px 3px rgba(20, 20, 26, .05);
@@ -4742,4 +4742,23 @@ body.sj-note-open:not(.sj-note-edit) #attachAddBtn { display: none; }
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+/* 标题是无边框输入，矩形 focus ring 会像选中整行；
+   改成底部 2px 细线，键盘焦点仍可见，鼠标点进去不再套蓝框。 */
+.title-input:focus-visible {
+  outline: none;
+  box-shadow: inset 0 -2px 0 var(--accent-solid, var(--accent));
+}
+
+/* ===== 触控目标（2026-12-07 复审） =====
+   小图标与文字按钮命中区补到 40px；只在触屏窄屏生效，桌面鼠标布局不变。 */
+@media (max-width: 980px) and (hover: none) {
+  .icon-btn.sm { width: 40px; height: 40px; }
+  .icon-btn.sm svg.ico { width: 17px; height: 17px; }
+  .editor-actions, .tag-head-right { gap: 8px; }
+  .tag-manage { min-height: 40px; padding: 8px 10px; }
+  .note-more { width: 40px; height: 40px; top: 0; right: 0; }
+  .note-card-title { padding-right: 44px; }
+  .pwa-close { width: 40px; height: 40px; }
 }
