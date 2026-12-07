@@ -4750,6 +4750,8 @@ body.sj-note-open:not(.sj-note-edit) #attachAddBtn { display: none; }
   outline: none;
   box-shadow: inset 0 -2px 0 var(--accent-solid, var(--accent));
 }
+/* 鼠标/触摸点进标题时连细线也不要；键盘 Tab 进来仍保留焦点提示 */
+.title-input.sj-pointer-focus:focus-visible { box-shadow: none; }
 
 /* ===== 触控目标（2026-12-07 复审） =====
    小图标与文字按钮命中区补到 40px；只在触屏窄屏生效，桌面鼠标布局不变。 */

@@ -6265,6 +6265,13 @@ window.addEventListener('hashchange', () => {
     toast(anyOpen ? '已全部收起' : '已全部展开');
   });
 
+  /* 鼠标/触摸点标题时不要焦点线；键盘 Tab 进来仍走 :focus-visible 细线。
+     pointerdown 发生在 focus 之前，先打标记；按过键或失焦就撤掉。 */
+  const titleFocusEl = $('#titleInput');
+  titleFocusEl.addEventListener('pointerdown', () => titleFocusEl.classList.add('sj-pointer-focus'));
+  titleFocusEl.addEventListener('keydown', () => titleFocusEl.classList.remove('sj-pointer-focus'));
+  titleFocusEl.addEventListener('blur', () => titleFocusEl.classList.remove('sj-pointer-focus'));
+
   $('#titleInput').addEventListener('input', (e) => {
     const note = currentNote();
     if (!note) return;
