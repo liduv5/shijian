@@ -122,6 +122,13 @@
   let tipEl = null;
   function showTip() {
     if (installed || tipEl) return;
+    /* 同屏只留一条横幅：口令条还开着就不弹安装条。
+       口令条关闭后写进 localStorage，下次会话才轮到安装提示——
+       避免「关一条顶一条」像关不掉的弹窗。（2026-12-07 评审复核） */
+    try {
+      const pwd = document.getElementById('pwdTip');
+      if (pwd && !pwd.classList.contains('hidden')) return;
+    } catch (_) {}
     tipEl = el(`
       <div class="pwa-tip" role="dialog" aria-label="添加到桌面">
         <div class="pwa-ico">拾</div>

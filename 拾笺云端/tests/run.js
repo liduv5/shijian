@@ -1246,14 +1246,14 @@ ok('触屏上不再留 :hover 底色（表头两颗按钮）',
 
 console.log('\n收藏星标用铅笔粉');
 ok('--star-gold 在手机端与电脑端四套主题里都有',
-  (styleSrc.match(/--star-gold: #e08bb0;|--star-gold: #eaa7c6;/g) || []).length >= 4);
+  (styleSrc.match(/--star-gold: #a84d7d;|--star-gold: #eaa7c6;/g) || []).length >= 4);
 ok('收藏按钮 / 列表卡 / 侧栏树三处星标都用铅笔粉',
   /#starBtn\.on \{ color: var\(--star-gold\); \}/.test(styleSrc)
   && /#starBtn\.on svg \{ fill: var\(--star-gold\); stroke: var\(--star-gold\); \}/.test(styleSrc)
   && /\.note-card-title svg \{[\s\S]{0,160}var\(--star-gold\)/.test(styleSrc)
   && /\.tree-note-title svg \{[\s\S]{0,160}var\(--star-gold\)/.test(styleSrc));
 ok('电脑端（≥981px）星标仍然是粉（功能色不跟着变蓝）',
-  /@media \(min-width: 981px\)[\s\S]*--star-gold: #e08bb0;[\s\S]*--star-gold: #eaa7c6;/.test(styleSrc));
+  /@media \(min-width: 981px\)[\s\S]*--star-gold: #a84d7d;[\s\S]*--star-gold: #eaa7c6;/.test(styleSrc));
 
 console.log('\n编辑面收敛（Markdown / 富文本双模式已下线）');ok('顶栏不再有格式分段开关', !/id="formatSwitch"/.test(indexSrc) && !/data-format="md"/.test(indexSrc));
 ok('Markdown 源码框已从 DOM 移除', !/id="mdPane"/.test(indexSrc) && !/id="mdInput"/.test(indexSrc));

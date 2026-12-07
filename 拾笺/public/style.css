@@ -49,20 +49,23 @@ html[data-theme="light"] {
   --border: #d3dce6;
   --border-strong: #bccadb;
   --text: #22303c;
-  --text-2: #566573;
-  --text-3: #8a98a6;
+  --text-2: #47545f;
+  --text-3: #5f6c78;
   /* 分类层级色卡：中性灰阶（不换色相，色弱与深色模式都成立）。只两档：
      一级略深，二级及更深统一——层级主要靠缩进，颜色只做轻提示 */
   --lv-0: #2b3a48;   /* 10.9:1 一级 */
   --lv-1: #4a5a68;   /*  8.2:1 二级及更深 */
   --accent: #3d7fc4;
+  --accent-solid: #2e66a3;   /* 实心按钮底：白字 5.92:1 */
+  --accent-solid-hover: #245487;
+  --accent-text: #2e66a3;    /* 正文链接：白卡 5.92:1 */
   --accent-hover: #2e66a3;
   --accent-soft: rgba(61, 127, 196, .13);
   --accent-line: rgba(61, 127, 196, .34);
   --star: #8a98a6;
   /* 收藏星标：整站只有这一处暖色，收藏状态一眼可辨。--star 留给
      保存状态的小圆点，两者不再共用一个变量。 */
-  --star-gold: #e08bb0;
+  --star-gold: #a84d7d;
   --danger: #d9606a;
   --shadow-sm: 0 1px 2px rgba(34, 48, 60, .06);
   --shadow-md: 0 8px 28px -10px rgba(34, 48, 60, .20);
@@ -110,6 +113,8 @@ html[data-theme="dark"] {
   --lv-0: #dfe8f0;   /* 12.2:1 */
   --lv-1: #aebcc9;   /*  9.3:1 */
   --accent: #6aa8e6;
+  --accent-solid: #6aa8e6;
+  --accent-text: #6aa8e6;
   --accent-hover: #84b8ee;
   --accent-soft: rgba(106, 168, 230, .18);
   --accent-line: rgba(106, 168, 230, .44);
@@ -741,11 +746,11 @@ mark { background: rgba(255, 193, 7, .42); color: inherit; border-radius: 2px; p
 }
 .btn svg.ico { width: 15px; height: 15px; }
 .btn.primary {
-  background: var(--accent);
+  background: var(--accent-solid, var(--accent));
   color: #fff;
   box-shadow: 0 4px 14px -6px var(--accent);
 }
-.btn.primary:hover { background: var(--accent-hover); }
+.btn.primary:hover { background: var(--accent-solid-hover, var(--accent-hover)); }
 .btn.primary:active { transform: translateY(1px); }
 
 /* 首页「+ 新建笔记」专属淡蓝已移除（按钮本身删了，2026-12-06）。
@@ -807,8 +812,9 @@ mark { background: rgba(255, 193, 7, .42); color: inherit; border-radius: 2px; p
   min-height: 0;
   overflow-y: auto;
   display: grid;
-  gap: 12px;
-  grid-template-columns: repeat(auto-fill, minmax(238px, 1fr));
+  gap: 16px;
+  /* 1440 下编辑区约 1072 → 三列；238px 时是四列×10 行，视线没有落点 */
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
   align-content: start;
   padding: 2px 22px 26px;
 }
@@ -1465,7 +1471,8 @@ html[data-theme="dark"] .tb-select {
   margin: 0 auto;
   min-width: 0;
   overflow-y: auto;
-  padding: 22px 32px 120px;
+  /* 底部固定横幅最高 133px（口令 79 + 安装 54），留足尾部避免正文被压住 */
+  padding: 22px 32px 140px;
   outline: none;
   font-size: 16px;
 }
@@ -1534,7 +1541,7 @@ html[data-theme="dark"] .tb-select {
 .markdown-body p { margin: 0 0 .5em; }
 
 .markdown-body a {
-  color: var(--accent);
+  color: var(--accent-text, var(--accent));
   text-decoration: none;
   border-bottom: 1px solid var(--accent-line);
 }
@@ -4093,3 +4100,19 @@ html.shell[data-theme="dark"] .win-close:hover { background: #c42b1c; color: #ff
 
 /* 内容区让出标题栏那 34px：.app 原本是 100vh，现在 flex 填满剩余高度 */
 html.shell .app { height: auto; flex: 1; min-height: 0; }
+
+/* ===== 无障碍兜底（2026-12-07 评审复核） =====
+   尊重系统的「减少动态效果」偏好；键盘焦点给统一 2px 可见环。
+   选择器特异性低于 .tb-select:focus-visible 等专用规则，不覆盖既有设计。 */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

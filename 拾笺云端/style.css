@@ -41,8 +41,8 @@ html[data-theme="light"] {
   --border: #d3dce6;
   --border-strong: #bccadb;
   --text: #22303c;
-  --text-2: #566573;
-  --text-3: #8a98a6;
+  --text-2: #47545f;
+  --text-3: #5f6c78;
   /* 分类层级色卡：中性灰阶（不换色相，色弱与深色模式都成立）。只两档：
      一级略深，二级及更深统一——层级主要靠缩进，颜色只做轻提示 */
   --lv-0: #2b3a48;   /* 10.9:1 一级 */
@@ -51,12 +51,15 @@ html[data-theme="light"] {
      基础块直接就是电脑端那套中性石墨灰，手机端由 ≤980px 覆盖成华为蓝——
      两段合起来覆盖全部宽度，所以这里不再留「降级用墨绿」。 */
   --accent: #3d7fc4;
+  --accent-solid: #2e66a3;   /* 实心按钮底：白字 5.92:1 */
+  --accent-solid-hover: #245487;
+  --accent-text: #2e66a3;    /* 正文链接：白卡 5.92:1 */
   --accent-hover: #2e66a3;
   --accent-soft: rgba(61, 127, 196, .13);
   --accent-line: rgba(61, 127, 196, .34);
-  --star: #e08bb0;
+  --star: #a84d7d;
   /* 收藏星标单独一个金色；--star 只留给保存状态的小圆点 */
-  --star-gold: #e08bb0;
+  --star-gold: #a84d7d;
   --danger: #c0442f;
   --shadow-sm: 0 1px 2px rgba(34, 48, 60, .06);
   --shadow-md: 0 8px 28px -10px rgba(34, 48, 60, .20);
@@ -102,6 +105,8 @@ html[data-theme="dark"] {
   --lv-0: #dfe8f0;   /* 12.2:1 */
   --lv-1: #aebcc9;   /*  9.3:1 */
   --accent: #6aa8e6;
+  --accent-solid: #6aa8e6;
+  --accent-text: #6aa8e6;
   --accent-hover: #84b8ee;
   --accent-soft: rgba(106, 168, 230, .18);
   --accent-line: rgba(106, 168, 230, .44);
@@ -643,11 +648,11 @@ mark { background: rgba(255, 193, 7, .42); color: inherit; border-radius: 2px; p
 }
 .btn svg.ico { width: 15px; height: 15px; }
 .btn.primary {
-  background: var(--accent);
+  background: var(--accent-solid, var(--accent));
   color: #fff;
   box-shadow: 0 4px 14px -6px var(--accent);
 }
-.btn.primary:hover { background: var(--accent-hover); }
+.btn.primary:hover { background: var(--accent-solid-hover, var(--accent-hover)); }
 .btn.primary:active { transform: translateY(1px); }
 .btn.block { flex: 1; }
 .btn.ghost { color: var(--text-2); }
@@ -1011,7 +1016,8 @@ html[data-theme="dark"] .tb-select {
   margin: 0 auto;
   min-width: 0;
   overflow-y: auto;
-  padding: 22px 32px 120px;
+  /* 底部固定横幅最高 133px（口令 79 + 安装 54），留足尾部避免正文被压住 */
+  padding: 22px 32px 140px;
   outline: none;
   font-size: 16px;
 }
@@ -1072,7 +1078,7 @@ html[data-theme="dark"] .tb-select {
 .markdown-body p { margin: 0 0 .5em; }
 
 .markdown-body a {
-  color: var(--accent);
+  color: var(--accent-text, var(--accent));
   text-decoration: none;
   border-bottom: 1px solid var(--accent-line);
 }
@@ -3255,6 +3261,7 @@ body.sj-tip-open:not(.sj-note-open) .sj-fab {
 html[data-theme="dark"] .pwd-tip,
 html[data-theme="dark"] .pwd-tip span,
 html[data-theme="dark"] .pwd-tip button { color: #14212e; }
+html[data-theme="light"] .pwd-tip { background: var(--accent-solid, var(--accent)); }
 .pwd-tip span { flex: 1; line-height: 1.5; }
 .pwd-tip button { flex: none; border: 0; background: rgba(255,255,255,.18); color: #fff; padding: 6px 14px; border-radius: 8px; cursor: pointer; font-size: 13px; }
 .pwd-tip button:hover { background: rgba(255,255,255,.3); }
@@ -3397,6 +3404,9 @@ html[data-theme="dark"] .pwd-tip button { color: #14212e; }
     --text-2: #6c6c72;
     --text-3: #9b9ba1;
     --accent: #3d7fc4;
+    --accent-solid: #2e66a3;
+    --accent-solid-hover: #245487;
+    --accent-text: #2e66a3;
     --accent-hover: #0846c4;
     --accent-soft: rgba(61, 127, 196, .13);
     --accent-line: rgba(61, 127, 196, .34);
@@ -3408,9 +3418,15 @@ html[data-theme="dark"] .pwd-tip button { color: #14212e; }
     --shadow-md: 0 8px 26px -10px rgba(20, 20, 26, .20);
     --shadow-lg: 0 20px 46px -16px rgba(20, 20, 26, .26);
   }
+  /* 手机深色按钮：亮蓝底配深字，白字只有 3.14:1 */
+  html[data-theme="dark"] .btn.primary,
+  html[data-theme="dark"] .btn.primary:hover { color: #14212e; }
+
   /* 深色主题保留深色表面，只把主色换成亮蓝，切换后仍是华为蓝品牌感 */
   html[data-theme="dark"] {
     --accent: #4d8fff;
+    --accent-solid: #4d8fff;
+    --accent-text: #6ba4ff;
     --accent-hover: #6ba4ff;
     --accent-soft: rgba(106, 168, 230, .18);
     --accent-line: rgba(106, 168, 230, .44);
@@ -4615,16 +4631,21 @@ html[data-theme="dark"] .pwd-tip button { color: #14212e; }
   /* 强调色 → 中性石墨灰：浅色用深灰（配白字清楚），深色用浅灰（深底上清楚） */
   html[data-theme="light"] {
     --accent: #3d7fc4;
+    --accent-solid: #2e66a3;
+    --accent-solid-hover: #245487;
+    --accent-text: #2e66a3;
     --accent-hover: #2e66a3;
     --accent-soft: rgba(61, 127, 196, .13);
     --accent-line: rgba(61, 127, 196, .34);
     --sel: rgba(61, 127, 196, .16);
     --danger: #d9606a;
     --star: #8a98a6;
-    --star-gold: #e08bb0;
+    --star-gold: #a84d7d;
   }
   html[data-theme="dark"] {
     --accent: #6aa8e6;
+    --accent-solid: #6aa8e6;
+    --accent-text: #6aa8e6;
     --accent-hover: #84b8ee;
     --accent-soft: rgba(106, 168, 230, .18);
     --accent-line: rgba(106, 168, 230, .44);
@@ -4705,4 +4726,20 @@ body.sj-note-open:not(.sj-note-edit) #attachAddBtn { display: none; }
   /* 深色主题：--surface 与 --bg 只差 7 级，纸边看不出来，提一档到 --surface-2。
      浅色主题不受影响。 */
   html[data-theme="dark"] body.sj-note-edit .rich-pane { background: var(--surface-2); }
+}
+
+/* ===== 无障碍兜底（2026-12-07 评审复核） =====
+   尊重系统的「减少动态效果」偏好；键盘焦点给统一 2px 可见环。
+   选择器特异性低于 .tb-select:focus-visible 等专用规则，不覆盖既有设计。 */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
