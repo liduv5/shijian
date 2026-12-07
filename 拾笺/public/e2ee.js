@@ -105,10 +105,10 @@
 
   function openPanel() {
     var m = window.openModal(`
-      <div class="hist-head"><div><h3>🔒 加密备份</h3>
+      <div class="hist-head"><div><h3>加密备份</h3>
         <p>导出的 .vault 文件在本地用口令加密，服务商解不开，可安全存到网盘 / 邮件</p>
         <p style="color:var(--text-3);font-size:12.5px;margin-top:-2px">云同步是传输加密 + 服务端隔离，不是端到端加密</p></div>
-        <button class="icon-btn" data-act="close" title="关闭">✕</button></div>
+        <button class="icon-btn sm" data-act="close" title="关闭">✕</button></div>
       <div class="e2ee-body">
         <p class="e2ee-warn">⚠️ 口令不会被保存，忘记将无法恢复。建议先做一次普通备份再启用。</p>
         <div class="e2ee-row"><input type="password" id="e2eePass" class="tag-input" placeholder="设置加密口令" style="width:100%"></div>
@@ -119,7 +119,9 @@
         <div class="e2ee-row"><button class="btn block" id="e2eeImport">解密并汇入</button></div>
         <div id="e2eeMsg" class="e2ee-msg"></div>
       </div>`);
-    m.classList.add('wide');
+    /* 原来借 .wide（820px，历史版本对比用的宽度），比别的弹窗宽一倍多；
+       收成 520，与标签管理/回收站同一档。 */
+    m.classList.add('e2ee-panel');
     m.querySelector('[data-act="close"]').addEventListener('click', window.closeModal);
     var msg = function (t, ok) { var e = m.querySelector('#e2eeMsg'); e.textContent = t; e.style.color = ok ? '#22303c' : '#c0392b'; };
 
@@ -188,12 +190,14 @@
     try { text = await file.text(); } catch (_) { return toast && toast('无法读取文件'); }
     var m = window.openModal(
       '<div class="hist-head"><div><h3>导入加密备份</h3><p id="ivFileName"></p></div>' +
-      '<button class="icon-btn" data-act="close" title="关闭">✕</button></div>' +
+      '<button class="icon-btn sm" data-act="close" title="关闭">✕</button></div>' +
       '<div class="e2ee-body">' +
       '<div class="e2ee-row"><input type="password" id="ivPass" class="tag-input" placeholder="输入加密口令" style="width:100%"></div>' +
       '<div class="e2ee-row"><button class="btn primary block" id="ivGo">解密并汇入</button></div>' +
       '<div id="ivMsg" class="e2ee-msg"></div></div>');
-    m.classList.add('wide');
+    /* 原来借 .wide（820px，历史版本对比用的宽度），比别的弹窗宽一倍多；
+       收成 520，与标签管理/回收站同一档。 */
+    m.classList.add('e2ee-panel');
     /* 文件名走 textContent：本模块是独立 IIFE，没有 escapeHtml（其余 12 个模块各自定义
        的是局部函数），直接拼接会抛 ReferenceError 让弹窗打不开；用 textContent 既修掉
        崩溃，也从根上免疫转义遗漏，不再新增第 13 份重复实现。 */

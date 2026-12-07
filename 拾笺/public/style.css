@@ -3843,15 +3843,54 @@ html.shell.bd-acrylic[data-theme="dark"] .tree-row.active .tree-count {
   background: rgba(255, 255, 255, .16);
   color: #d6e4f5;
 }
-/* 浮层面板：模糊的是应用自身内容，与 Mica 叠出两层 */
-html.shell .sync-panel,
-html.shell .modal {
-  background: rgba(255, 255, 255, .58);
-  -webkit-backdrop-filter: blur(20px) saturate(1.25);
-  backdrop-filter: blur(20px) saturate(1.25);
+/* 浮层面板：**实底**，不做玻璃（2026-12-07 统一，用户截图对比后定）
+   原来壳内把 `.modal` / `.sync-panel` 改成 rgba(255,255,255,.58) + blur(20px)，
+   而回收站用的 `.sjplus-dialog` 没被这条覆盖、仍是实底白卡 —— 于是同一个软件里
+   并存两套观感：磨砂透字（加密备份 / 本地服务 / 标签管理 / 同步面板）与实底白卡
+   （回收站）。.58 玻璃会透出背后的卡片与文字，弹窗里的说明文字压不住背景，
+   深色下更糊；实底白卡对比度最好，也和编辑区那张白纸同色。
+   所以统一取实底，并把三个壳的尺度收成一份（圆角 16、1px 描边、同一投影）。 */
+.modal, .sjplus-dialog, .sync-panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: var(--shadow-lg);
 }
-html.shell[data-theme="dark"] .sync-panel,
-html.shell[data-theme="dark"] .modal { background: rgba(24, 29, 34, .70); }
+/* 遮罩也统一：回收站那套原来没有背景模糊，和 .modal-root 的 blur(2px) 不一致 */
+.sjplus-mask { backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); }
+/* 弹窗里的「行块」统一：浅灰底 + 圆角 10，不描边（回收站原有式样） */
+.settings-row, .sjplus-row {
+  padding: 10px 12px;
+  border: 0;
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+}
+/* 三个壳的标题与操作区对齐同一份间距。字重只用 400/500/700（见排版基线：
+   550/600/650 浏览器会凑成 700，代码与渲染脱节）。 */
+.modal h3, .sjplus-dialog h3 { margin: 0 0 12px; font-size: 15.5px; font-weight: 700; }
+.sjplus-dialog h3 { margin-bottom: 14px; }
+.modal-actions, .sjplus-dialog .modal-actions { margin-top: 14px; gap: 8px; justify-content: flex-end; }
+/* 加密备份：原来借 `.wide`（820px，那是历史版本对比的宽度），比别的弹窗宽一倍多。
+   收成 520，与标签管理 560 / 回收站 480 同一档；内边距交给 .hist-head / .e2ee-body。 */
+.modal.e2ee-panel {
+  width: min(520px, calc(100vw - 40px));
+  padding: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  max-height: min(600px, calc(100vh - 48px));
+}
+/* 原生「选择文件」按钮是系统灰方框，五个弹窗里只有这一处控件长这样。
+   只改按钮外观，不动 input 本身的行为（点击、键盘、无障碍都还是原生的）。 */
+.modal input[type="file"] { width: 100%; font-size: 12.5px; color: var(--text-2); }
+.modal input[type="file"]::file-selector-button {
+  height: 28px; padding: 0 12px; margin-right: 10px;
+  border: 1px solid var(--border); border-radius: 8px;
+  background: var(--surface-2); color: var(--text-2);
+  font: inherit; cursor: pointer;
+  transition: background .14s, color .14s;
+}
+.modal input[type="file"]::file-selector-button:hover { background: var(--surface-3); color: var(--text); }
 
 /* ============ 汇文明朝体，只带「拾」「笺」两个字形 ============
    整份汇文明朝体十几 MB、官方分发还是 296 个分片，引进来就是当年那套首屏 3–4MB 的
