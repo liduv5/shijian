@@ -1648,7 +1648,7 @@
     });
     $('#titleInput').value = n.title || '';
     $('#richPane').innerHTML = richHtml(n);
-    labelTableCells($('#richPane'));
+    enhanceTableScroll($('#richPane'));
     syncEmptyHint();
     applyFormat();
     renderNoteTags(); renderList(); wordCount();
@@ -1987,7 +1987,7 @@ window.addEventListener('hashchange', () => {
     $('#starBtn').classList.toggle('on', !!note.starred);
 
     $('#richPane').innerHTML = richHtml(note);
-    labelTableCells($('#richPane'));
+    enhanceTableScroll($('#richPane'));
     decorate($('#richPane'));
     $('#richPane').classList.remove('hidden');
     syncEmptyHint();
@@ -2249,17 +2249,28 @@ window.addEventListener('hashchange', () => {
     return box.innerHTML;
   }
 
-  /* 手机端表格改卡片式：纯界面装饰，给 <td> 打上列名；库里的 HTML 不落这属性。
-     在正文渲染后调用，不进 noteHtml，净化/体检链保持不变。 */
-  function labelTableCells(root) {
+  /* 手机端宽表：整张表按内容宽度排，外层容器负责横滑；
+     容器两侧用 mask 渐隐，提示右边还有内容没露出来。
+     纯界面装饰，序列化前会把包装层拆掉，库里仍是裸表格。 */
+  function enhanceTableScroll(root) {
     if (!root || !root.querySelectorAll) return root;
     root.querySelectorAll('table').forEach((table) => {
-      const heads = [];
-      table.querySelectorAll('thead th').forEach((th) => heads.push(th.textContent.trim()));
-      if (!heads.length) return;
-      table.querySelectorAll('tbody tr').forEach((tr) => {
-        tr.querySelectorAll('td').forEach((td, i) => td.setAttribute('data-label', heads[i % heads.length]));
-      });
+      let wrap = table.parentElement;
+      if (!wrap || !wrap.classList.contains('sj-table-scroll')) {
+        wrap = document.createElement('div');
+        wrap.className = 'sj-table-scroll';
+        table.parentNode.insertBefore(wrap, table);
+        wrap.appendChild(table);
+      }
+      const sync = () => {
+        const left = wrap.scrollLeft > 2;
+        const right = wrap.scrollWidth - wrap.clientWidth - wrap.scrollLeft > 2;
+        wrap.classList.toggle('more-left', left);
+        wrap.classList.toggle('more-right', right);
+      };
+      wrap.addEventListener('scroll', sync);
+      if (window.ResizeObserver) { const ro = new ResizeObserver(sync); ro.observe(wrap); }
+      sync();
     });
     return root;
   }
@@ -2281,7 +2292,12 @@ window.addEventListener('hashchange', () => {
     if (!root) return root;
     root.querySelectorAll('.copy-code').forEach((b) => b.remove());
     root.querySelectorAll('[data-img-idx]').forEach((el) => el.removeAttribute('data-img-idx'));
-    root.querySelectorAll('[data-label]').forEach((el) => el.removeAttribute('data-label'));
+    /* 横滑包装层只是界面装饰，存库前拆掉，库里仍是裸表格 */
+    root.querySelectorAll('.sj-table-scroll').forEach((w) => {
+      const t = w.querySelector('table');
+      if (t && w.parentNode) w.parentNode.insertBefore(t, w);
+      w.remove();
+    });
     return root;
   }
   /* 正文序列化的唯一出口：克隆一份再剔装饰，不动屏幕上正在编辑的 DOM。 */
@@ -4448,6 +4464,7 @@ window.addEventListener('hashchange', () => {
       const frag = html.slice(html.indexOf(SJ_CLIP_MARK) + SJ_CLIP_MARK.length);
       document.execCommand('insertHTML', false, sjPasteSanitize(frag));
       decorate($('#richPane'));      /* 粘贴进来的代码块补高亮与复制按钮 */
+      enhanceTableScroll($('#richPane'));   /* 粘贴进来的表格也走横滑容器 */
     } else if (html) {
       /* 外部内容：不信任它的 HTML，只取纯文本（text 缺失时从 html 兜底） */
       let plain = text;
@@ -4461,6 +4478,7 @@ window.addEventListener('hashchange', () => {
       /* 识别为 Markdown：渲染成 HTML 再插入，保留排版 */
       document.execCommand('insertHTML', false, renderMarkdown(text));
       decorate($('#richPane'));
+      enhanceTableScroll($('#richPane'));
     } else {
       insertPlainBlocks(text);
     }

@@ -1195,49 +1195,44 @@ html[data-theme="dark"] .tb-select {
 }
 .markdown-body tr:last-child td { border-bottom: none; }
 
-/* 手机端表格改卡片式（2026-12-07）：一行一张卡，列名由 data-label 提供，
-   长代码按词换行，不再横滑也不再逐字拆断。桌面宽屏不受影响。 */
+/* 手机端宽表：整张表按内容宽度排，外层容器横滑。
+   thead 与 tbody 共用同一套列宽，表头灰底横贯整行，不再出现背景断层；
+   列间加细分隔线，容器右侧用 mask 渐隐提示「还有内容」。桌面宽屏不受影响。 */
 @media (max-width: 980px) {
+  .sj-table-scroll {
+    margin: 1.2em 0;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .sj-table-scroll::-webkit-scrollbar { display: none; }
   #richPane table {
-    display: block;
-    width: 100%;
-    margin: 1em 0;
-    border: none;
-    overflow: visible;
+    display: table;
+    width: max-content;
+    min-width: 100%;
+    margin: 0;
   }
-  #richPane table thead { display: none; }
-  #richPane table tbody { display: block; }
-  #richPane table tr {
-    display: block;
-    margin: 10px 0;
-    padding: 8px 12px;
-    background: var(--surface-2);
-    border: 1px solid var(--border);
-    border-radius: var(--r-sm);
-  }
+  #richPane table > thead { background: var(--surface-2); }
+  #richPane table th,
   #richPane table td {
-    display: block;
-    padding: 6px 0 6px 72px;
-    overflow: hidden;
-    border: none;
-    border-bottom: 1px solid var(--border);
-    vertical-align: top;
+    border-right: 1px solid var(--border);
+    /* 单列不超过 260px：宽表不至于拉成几千像素，列内文字仍能换行 */
+    max-width: 260px;
+    white-space: normal;
     overflow-wrap: break-word;
-    word-break: normal;
   }
-  #richPane table tr td:last-child { border-bottom: none; }
-  #richPane table td::before {
-    content: attr(data-label);
-    float: left;
-    width: 64px;
-    margin-left: -72px;
-    color: var(--text-2);
-    font-weight: 700;
+  #richPane table tr > *:last-child { border-right: none; }
+  .sj-table-scroll.more-right {
+    -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 28px), transparent 100%);
+    mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 28px), transparent 100%);
   }
-  #richPane table code {
-    white-space: pre-wrap;
-    overflow-wrap: break-word;
-    word-break: normal;
+  .sj-table-scroll.more-left {
+    -webkit-mask-image: linear-gradient(to right, transparent 0, #000 28px);
+    mask-image: linear-gradient(to right, transparent 0, #000 28px);
+  }
+  .sj-table-scroll.more-left.more-right {
+    -webkit-mask-image: linear-gradient(to right, transparent 0, #000 28px, #000 calc(100% - 28px), transparent 100%);
+    mask-image: linear-gradient(to right, transparent 0, #000 28px, #000 calc(100% - 28px), transparent 100%);
   }
 }
 
