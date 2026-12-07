@@ -3211,8 +3211,16 @@ html[data-theme="dark"] .pwd-tip button { color: #14212e; }
    排序与置顶只是视图偏好，不写进笔记数据；样式两端同源。
    ============================================================ */
 .sj-draft-bar {
+  /* 顶部居中浮层：绝对定位，不占 .editor-pane 的横向 flex 轨道，
+     否则会被拉满高度、内容垂直居中并挤压首页卡片。 */
+  position: absolute;
+  z-index: 30;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(720px, calc(100% - 28px));
   display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
-  padding: 9px 14px; margin: 10px 14px 0;
+  padding: 9px 14px; margin: 0;
   background: var(--surface-2); border: 1px solid var(--border);
   border-radius: var(--r-sm); font-size: 12.5px; color: var(--text-2);
   box-shadow: var(--shadow-sm);
