@@ -1657,20 +1657,19 @@ html[data-theme="dark"] .tb-select {
 }
 .markdown-body tr:last-child td { border-bottom: none; }
 
-/* 手机端表格：表格自身当横向滚动容器，避免宽表被 .editor-body 的
-   overflow-x:hidden 裁掉；标题与正文不跟着横移。桌面宽屏不受影响。 */
+/* 手机端表格：压进屏宽，列宽均分、单元格强制换行；
+   长代码片拆行而不是让整表横滑，标题与正文不跟着变形。 */
 @media (max-width: 980px) {
   .markdown-body table {
-    display: block;
+    table-layout: fixed;
     width: 100%;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
   }
-  .markdown-body table > thead,
-  .markdown-body table > tbody {
-    display: table;
-    width: max-content;
-    min-width: 100%;
+  .markdown-body th,
+  .markdown-body td {
+    padding: 8px 10px;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    vertical-align: top;
   }
 }
 
