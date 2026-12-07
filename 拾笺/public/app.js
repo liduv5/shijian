@@ -497,6 +497,19 @@
     renderTags();
   }
 
+  /* 打开笔记后把侧栏滚动到当前高亮的那一行；只动侧栏自己的滚动区，
+     不用 scrollIntoView，避免连带滚动页面或把分类标题推出视口。 */
+  function revealActiveTreeNote() {
+    const box = $('#sideScroll');
+    const row = box && box.querySelector('#tree .tree-note.active');
+    if (!box || !row) return;
+    const bb = box.getBoundingClientRect();
+    const rb = row.getBoundingClientRect();
+    const pad = 12;
+    if (rb.top < bb.top + pad) box.scrollTop -= (bb.top + pad) - rb.top;
+    else if (rb.bottom > bb.bottom - pad) box.scrollTop += rb.bottom - (bb.bottom - pad);
+  }
+
   function catNode(cat, depth) {
     const frag = document.createDocumentFragment();
     const kids = state.categories.filter((c) => c.parentId === cat.id).sort(byOrder);
@@ -2002,6 +2015,7 @@ window.addEventListener('hashchange', () => {
     renderNoteTags();
     renderList();
     renderTree();
+    revealActiveTreeNote();
     if (window.SJBacklinks) window.SJBacklinks.refresh(note);
     updateAttachBadge();
     wordCount();
