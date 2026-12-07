@@ -4474,10 +4474,14 @@ window.addEventListener('hashchange', () => {
       el.textContent = text;                 // 文件名可能带 < >，只用 textContent
       const r = target.getBoundingClientRect();
       const W = el.offsetWidth, H = el.offsetHeight, pad = 8, gap = 7;
-      let left = r.left + r.width / 2 - W / 2;
+      /* 品牌（#brandMark）在标题栏左端，提示一律贴到它右边并垂直居中。
+         原来按通用规则居中放到下方，正好压住图标栏的「+」和搜索框
+         （39 篇 · 7 类 那半透明胶囊曾直接盖在两者交界处）。 */
+      const toRight = target.id === 'brandMark';
+      let left = toRight ? r.right + gap : r.left + r.width / 2 - W / 2;
+      let top = toRight ? r.top + r.height / 2 - H / 2 : r.bottom + gap;
       left = Math.min(Math.max(pad, left), Math.max(pad, window.innerWidth - W - pad));
-      let top = r.bottom + gap;
-      if (top + H > window.innerHeight - pad) top = r.top - gap - H;   // 下方放不下就翻到上方
+      if (!toRight && top + H > window.innerHeight - pad) top = r.top - gap - H;   // 下方放不下就翻到上方
       el.style.left = Math.round(left) + 'px';
       el.style.top = Math.round(Math.max(pad, top)) + 'px';
       el.classList.add('on');
