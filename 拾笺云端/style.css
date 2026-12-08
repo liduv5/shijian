@@ -1199,6 +1199,10 @@ html[data-theme="dark"] .tb-select {
   font-weight: 700;
   font-size: .95em;
 }
+/* 列间细竖线：最后一列不画，右边界交给 table 自身边框；行间横线同上。
+   2026-12-08 用户选两端都加（桌面 + 手机），手机豆包式由「无竖线」改为有网格。 */
+.markdown-body th:not(:last-child),
+.markdown-body td:not(:last-child) { border-right: 1px solid var(--border); }
 .markdown-body tr:last-child td { border-bottom: none; }
 
 /* 手机端正文排版（豆包式层级）：段距加大、行距微增；标题层级拉开，
@@ -1214,7 +1218,7 @@ html[data-theme="dark"] .tb-select {
   .markdown-body blockquote { margin: 1.4em 0; }
 }
 
-/* 手机端表格（豆包式紧凑表）：表头与首列浅灰底、行间横线分隔、无竖线，
+/* 手机端表格（豆包式紧凑表）：表头与首列浅灰底、行间横线 + 列间竖线，
    文字 13px 紧凑排；窄表一屏看全，宽表仍走外层容器横滑（渐隐提示保留）。 */
 @media (max-width: 980px) {
   .sj-table-scroll {
@@ -1240,7 +1244,7 @@ html[data-theme="dark"] .tb-select {
     /* 单列不超过 260px：宽表不至于拉成几千像素，列内文字仍能换行 */
     max-width: 260px;
   }
-  /* 列的区分交给表头/首列灰底，不再画竖线 */
+  /* 列间竖线沿用上面通用 .markdown-body 规则；首列灰底保留，宽表横滑时仍能定位 */
   #richPane table td:first-child { background: var(--surface-2); font-weight: 700; }
   .sj-table-scroll.more-right {
     -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 28px), transparent 100%);
