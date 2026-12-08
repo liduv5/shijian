@@ -193,15 +193,21 @@
   /* 会话恢复：getSession() 读本地缓存，访问令牌过期时会顺带续期一次。
      开机瞬间 DNS / 网关还没就绪，这次续期就可能失败；SDK 只进 60 秒冷却、
      并不清凭据，但会把 null 交回来。直接采信就等于「凭空登出」，
-     所以重试几次；仍失败也不摆登录表单，改为提示可以重连。 */
+     所以重试几次；仍失败也不摆登录表单，改为提示可以重连。
+     force：用户手动点「重新连接」时用，走 refreshSession() 绕开 60 秒冷却。 */
   const RESUME_GAPS = [0, 1000, 3000];
-  async function resumeSession() {
+  let resumeErr = null;
+  async function resumeSession(force) {
+    resumeErr = null;
     for (let i = 0; i < RESUME_GAPS.length; i++) {
       if (RESUME_GAPS[i]) await new Promise((r) => setTimeout(r, RESUME_GAPS[i]));
       try {
-        const s = normSession(await cloud.auth.getSession());
+        const useForce = i === 0 && force && typeof cloud.auth.refreshSession === 'function';
+        const r = await (useForce ? cloud.auth.refreshSession() : cloud.auth.getSession());
+        const s = normSession(r);
         if (s && s.user) return s;
-      } catch (_) { /* 续期抛错也走下一次，不往上层扔 */ }
+        if (r && r.error) resumeErr = r.error;
+      } catch (e) { resumeErr = e; /* 续期抛错也走下一次，不往上层扔 */ }
     }
     return null;
   }
@@ -209,10 +215,19 @@
   function savedEmail() {
     try { return localStorage.getItem(LS_KEY) || ''; } catch (_) { return ''; }
   }
+  /* 面板上的失败原因要能看出是「网络没通」还是「服务端拒绝」，
+     否则用户只能对着一句「连不上」反复点。 */
+  function resumeErrText() {
+    if (!resumeErr) return '没有拿到会话';
+    const t = friendly(resumeErr);
+    const raw = String(resumeErr.message || '');
+    if (resumeErr.kind === 'network' && raw) return t + '（' + raw.slice(0, 40) + '）';
+    return t;
+  }
   async function retryResume(manual) {
     if (session && session.user) return;
     if (manual) syncMsg('正在恢复登录态…');
-    const s = await resumeSession();
+    const s = await resumeSession(!!manual);
     if (s && s.user) {
       session = s;
       renderPanel();
@@ -220,8 +235,8 @@
       setTimeout(() => runAutoPull(true), 800);
       return;
     }
-    if (manual) syncMsg('还是连不上云端：检查网络后再点一次，或直接重新登录', 'err');
-    else console.warn('[同步] 会话恢复失败：本地有登录痕迹但拿不到会话，多为启动时网络未就绪');
+    if (manual) syncMsg('连不上云端：' + resumeErrText(), 'err');
+    else console.warn('[同步] 会话恢复失败：' + resumeErrText(), resumeErr);
   }
 
   /* ---------------------------------------------------------- 小工具 */
@@ -527,7 +542,17 @@
     toast('登录成功，可以同步了');
   }
   async function doLogout() {
-    await cloud.auth.signOut();
+    /* signOut 要发网络请求，SDK 没设超时：网络黑洞时它会一直挂着，
+       「退出并重新登录」就变成点不动的死按钮。本地退出不依赖服务端，
+       6 秒兜底，超时也照退。 */
+    let timer = null;
+    try {
+      await Promise.race([
+        cloud.auth.signOut(),
+        new Promise((_, rej) => { timer = setTimeout(() => rej(new Error('signOut timeout')), 6000); }),
+      ]);
+    } catch (_) { /* 服务端没响应也要退得掉 */ }
+    finally { clearTimeout(timer); }
     session = null; localStorage.removeItem(LS_KEY);
     lastMsg = ''; lastKind = '';
     await renderPanel();
