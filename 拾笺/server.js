@@ -70,7 +70,7 @@ function serviceInfo() {
   };
   return svcCache.val;
 }
-const HOST = '127.0.0.1'; // 只监听回环；局域网访问（原 --lan / SHIJIAN_HOST）已移除
+const HOST = '127.0.0.1'; // 只监听回环，不对外开端口
 const MAX_BODY = 40 * 1024 * 1024; // 40MB
 
 const MIME = {
@@ -92,7 +92,7 @@ const MIME = {
   '.txt': 'text/plain; charset=utf-8',
 };
 
-/* gzip：本地回环其实无感（0ms），但 --lan 模式下手机走 WiFi、云端 PWA 走 4G，
+/* gzip：本地回环其实无感（0ms），但云端 PWA 走 4G，
    首屏 22 个脚本共 866KB 原样传是实打实的等待（实测 app.js 319KB → 98KB、
    style.css 142KB → 39KB）。只压文本类：png/woff2 自带压缩，再压是白烧 CPU；
    1KB 以下不值得压。ETag 里带 gz 标记，避免"压缩版和原文共用一个 ETag"串缓存。 */

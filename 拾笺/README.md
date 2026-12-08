@@ -74,8 +74,6 @@ node server.js
 - 微信 / QQ 内置浏览器不支持安装，需先「在浏览器打开」
 - 装好后是独立的 `manifest.webmanifest` + `sw.js`：`display: standalone`，首屏静态资源预缓存（离线可读），跨域接口与 `/api/` 一律直连不缓存
 
-> 局域网临时方案（同一 WiFi、无需账号）仍保留在代码里：`node server.js --lan` 会监听 `0.0.0.0` 并打印局域网地址 + 6 位访问码。已不再提供 `.bat` 入口。
-
 > 维护注意：`启动.vbs` 含中文，必须保存为 **UTF-16 LE（带 BOM）** 或纯 ASCII。若被编辑器另存为 UTF-8 无 BOM，Windows Script Host 会按系统 ANSI 解码，把全角冒号后的引号吞掉，双击时报 `800A0409 未结束的字符串常量`（第 30 行）。`node 拾笺云端/tests/run.js` 已加编码守卫。
 >
 > Node 查找顺序（`.bat` 与 `.vbs` 一致）：项目内 `runtime\win\node.exe` → 系统 PATH → `Program Files\nodejs` → `%LOCALAPPDATA%\Programs\nodejs` → `%USERPROFILE%\.workbuddy\binaries\node\versions\*\node.exe`。WorkBuddy 自带 Node 不在系统 PATH 中，双击启动靠这条兜底；找不到时会给出明确提示，不再弹空错误。
@@ -132,7 +130,6 @@ data/
 ## 边界说明
 
 - 默认只监听 `127.0.0.1`，仅本机可访问；同步走外部 HTTPS 服务，**不需要对外开端口**，也不用配内网穿透
-- 局域网模式（`--lan` / `SHIJIAN_HOST=0.0.0.0`）的 6 位访问码只防同一 WiFi 下的顺手一翻，别拿它暴露公网
 - 端口被占用时会自动向上顺延（5174、5175…），命令行窗口里会打印实际地址
 - 附件单文件上限 20MB，每条笔记最多 10 个标签
 - 手机端笔记存浏览器 localStorage，**图片和附件存 IndexedDB**（localStorage 只有约 5MB，装不下照片）；清「网站数据」会两者一起清掉，重要内容先同步到云端
