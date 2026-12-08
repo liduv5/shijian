@@ -11,6 +11,32 @@ if (location.search.indexOf('shell=1') >= 0) {
     document.documentElement.classList.add('frost');
   }
   document.addEventListener('DOMContentLoaded', initTitlebar);
+  initNativeDialogGuard();
+}
+
+/* 原生文件对话框（导入/导出备份、附件、加密备份）打开时窗口失焦，
+   Mica 会切成失活配色（偏灰/偏蓝）。壳内三栏只盖 10%~14% 白，
+   背板一变整屏颜色就跟着变（2026-12-08 用户截图）。
+   失焦期间给 html 加 .sj-inactive，让 CSS 换成实色；回焦恢复磨砂。
+   浏览器 / PWA / 手机端没有 html.shell，这段完全不跑。 */
+function initNativeDialogGuard() {
+  var timer;
+  window.addEventListener('blur', function () {
+    clearTimeout(timer);
+    document.documentElement.classList.add('sj-inactive');
+  });
+  window.addEventListener('focus', function () {
+    clearTimeout(timer);
+    /* 等 DWM 先把 Mica 切回活动色，再摘实色，避免闪一下。 */
+    timer = setTimeout(function () {
+      document.documentElement.classList.remove('sj-inactive');
+    }, 80);
+  });
+  /* focus 事件万一没回来（某些 WebView2 版本），点回窗口时兜底恢复。 */
+  document.addEventListener('pointerdown', function () {
+    clearTimeout(timer);
+    document.documentElement.classList.remove('sj-inactive');
+  }, true);
 }
 
 /* 自绘标题栏（壳 decorations(false)）：拖拽 / 最小化 / 最大化 / 关闭。
