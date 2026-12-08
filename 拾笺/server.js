@@ -70,10 +70,7 @@ function serviceInfo() {
   };
   return svcCache.val;
 }
-const HOST = process.env.SHIJIAN_HOST || '127.0.0.1';
-// --lan / SHIJIAN_LAN=1：监听所有网卡，手机、平板可在同一 WiFi 下访问
-const LAN = process.argv.includes('--lan') || process.env.SHIJIAN_LAN === '1' || HOST === '0.0.0.0';
-const BIND_HOST = LAN ? '0.0.0.0' : HOST;
+const HOST = '127.0.0.1'; // 只监听回环；局域网访问（原 --lan / SHIJIAN_HOST）已移除
 const MAX_BODY = 40 * 1024 * 1024; // 40MB
 
 const MIME = {
@@ -107,8 +104,7 @@ const GZIP_MIN = 1024;
    img-src 放行 https: 是为了让笔记里的外链图片能显示（图片不能执行脚本，风险可控）。
    connect-src 是云同步用的域名，以后换云实例记得同步改这里。
    注意：vendor/docx.umd.js 有个 setImmediate polyfill，仅在「传字符串」时用 new Function，
-   正常导出走函数分支不受影响，因此不放 'unsafe-eval'。
-   手机端登录页（loginPage）是单文件内联 HTML，不走这里，不受此策略约束。 */
+   正常导出走函数分支不受影响，因此不放 'unsafe-eval'。 */
 const APP_CSP = [
   "default-src 'self'",
   "script-src 'self'",
@@ -1421,161 +1417,10 @@ async function importCloudAtt(req, res) {
   return sendJSON(res, 200, { ok: true, id: attId, size: buf.length, disk: diskName });
 }
 
-// ---------------------------------------------------------------- 局域网访问
-/**
- * 开启 --lan 后，非本机（非回环地址）的请求必须携带正确访问码。
- * 访问码是 6 位数字，首次启动自动生成并写入 data/access-code.txt；
- * 删掉该文件重启即可换新码。本机访问不受任何影响。
- */
-const PIN_FILE = path.join(DATA_DIR, 'access-code.txt');
-const COOKIE_NAME = 'sj_key';
-const COOKIE_MAX_AGE = 30 * 24 * 3600; // 30 天，手机不用反复输入
-const FAIL_LIMIT = 8;                  // 连续错 8 次
-const FAIL_LOCK_MS = 5 * 60 * 1000;    // 锁 5 分钟
-const loginFails = new Map();          // ip -> { n, until }
-
-let accessPin = '';
-let accessKey = '';
-
-function initAccess() {
-  if (!LAN) return;
-  try {
-    accessPin = fs.readFileSync(PIN_FILE, 'utf8').trim();
-  } catch (e) {
-    accessPin = '';
-  }
-  if (!/^\d{6}$/.test(accessPin)) {
-    accessPin = String(crypto.randomInt(100000, 1000000));
-    const tmp = PIN_FILE + '.tmp';
-    fs.writeFileSync(tmp, accessPin + '\n');
-    fs.renameSync(tmp, PIN_FILE);
-  }
-  accessKey = crypto.createHash('sha256').update('shijian-access:' + accessPin).digest('hex').slice(0, 40);
-}
-
+// ---------------------------------------------------------------- 本机校验
 function isLocalRequest(req) {
   const a = req.socket.remoteAddress || '';
   return a === '127.0.0.1' || a === '::1' || a === '::ffff:127.0.0.1';
-}
-
-function getCookie(req, name) {
-  for (const part of (req.headers.cookie || '').split(';')) {
-    const i = part.indexOf('=');
-    if (i < 0) continue;
-    if (part.slice(0, i).trim() === name) return decodeURIComponent(part.slice(i + 1).trim());
-  }
-  return '';
-}
-
-function safeEqual(a, b) {
-  const ba = Buffer.from(String(a));
-  const bb = Buffer.from(String(b));
-  if (!ba.length || ba.length !== bb.length) return false;
-  return crypto.timingSafeEqual(ba, bb);
-}
-
-/** 返回 true 表示请求已被拦截 */
-function guardAccess(req, res, pathname) {
-  if (!LAN || isLocalRequest(req)) return false;
-  if (pathname === '/api/lan-login') return false;
-  if (safeEqual(getCookie(req, COOKIE_NAME), accessKey)) return false;
-  if (pathname.startsWith('/api/')) {
-    sendError(res, 401, '需要访问码');
-  } else {
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
-    res.end(loginPage());
-  }
-  return true;
-}
-
-/** 手机登录页：单文件内联，不依赖 public 下的资源 */
-function loginPage(msg = '') {
-  return `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>拾笺 · 输入访问码</title><style>
-*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-body{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;
-font:16px/1.6 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
-background:#f6f5f2;color:#2c2c2c}
-.card{width:100%;max-width:340px;background:#fff;border-radius:18px;padding:32px 24px;
-box-shadow:0 8px 32px rgba(0,0,0,.08);text-align:center}
-.logo{width:56px;height:56px;margin:0 auto 18px;border-radius:16px;background:#43403a;color:#fff;
-font:600 28px/56px Georgia,serif}
-h1{font-size:19px;font-weight:600;margin-bottom:6px}
-p{font-size:13.5px;color:#8a8a86;margin-bottom:22px;line-height:1.55}
-input{width:100%;padding:14px 16px;font-size:24px;letter-spacing:10px;text-align:center;
-border:1.5px solid #e2e0db;border-radius:12px;outline:none;background:#fbfaf8;
-font-variant-numeric:tabular-nums;font-weight:600;color:#2c2c2c}
-input:focus{border-color:#43403a;background:#fff}
-input::placeholder{font-size:15px;letter-spacing:1px;color:#b9b5ac;font-weight:400}
-button{width:100%;margin-top:14px;padding:14px;font-size:16px;font-weight:600;color:#fff;
-background:#43403a;border:0;border-radius:12px;cursor:pointer}
-button:active{background:#2e2c28}
-button:disabled{opacity:.55}
-.err{min-height:20px;margin-top:12px;font-size:13px;color:#c0392b}
-@media (prefers-color-scheme:dark){
-body{background:#1c1c1a;color:#e8e6e1}.card{background:#262624;box-shadow:0 8px 32px rgba(0,0,0,.4)}
-h1{color:#e8e6e1}input{background:#1f1f1d;border-color:#3a3a37;color:#e8e6e1}
-}
-</style></head><body>
-<form class="card" onsubmit="return false">
-  <div class="logo">拾</div>
-  <h1>拾笺 · 私有笔记库</h1>
-  <p>请输入电脑上黑窗口里显示的 6 位访问码</p>
-  <input id="pin" type="tel" inputmode="numeric" maxlength="6" autocomplete="one-time-code"
-    placeholder="6 位数字" autofocus>
-  <button id="go">进入</button>
-  <div class="err" id="err">${msg}</div>
-</form>
-<script>
-var pin = document.getElementById('pin'), go = document.getElementById('go'),
-    err = document.getElementById('err');
-pin.addEventListener('input', function () {
-  this.value = this.value.replace(/\\D/g, '').slice(0, 6);
-  if (this.value.length === 6) submit();
-});
-pin.addEventListener('keydown', function (e) { if (e.key === 'Enter') submit(); });
-function submit() {
-  var v = pin.value;
-  if (v.length !== 6) { err.textContent = '请输入 6 位数字'; return; }
-  go.disabled = true; err.textContent = '';
-  fetch('/api/lan-login', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ pin: v })
-  }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
-    .then(function (x) {
-      if (x.ok) { location.replace('/'); return; }
-      go.disabled = false; err.textContent = x.d.error || '访问码不对';
-      pin.value = ''; pin.focus();
-    })
-    .catch(function () { go.disabled = false; err.textContent = '网络异常，请重试'; });
-}
-document.getElementById('go').onclick = submit;
-</script></body></html>`;
-}
-
-async function handleLanLogin(req, res) {
-  const ip = req.socket.remoteAddress || '?';
-  const rec = loginFails.get(ip);
-  if (rec && rec.until > Date.now()) {
-    const min = Math.ceil((rec.until - Date.now()) / 60000);
-    return sendError(res, 429, '尝试次数过多，请 ' + min + ' 分钟后再试');
-  }
-  const body = await readBody(req);
-  const pin = String(body.pin || '').replace(/\D/g, '');
-  if (!safeEqual(pin, accessPin)) {
-    const n = (rec ? rec.n : 0) + 1;
-    const lock = n >= FAIL_LIMIT;
-    loginFails.set(ip, { n: lock ? 0 : n, until: lock ? Date.now() + FAIL_LOCK_MS : 0 });
-    return sendError(res, 401, lock ? '错误次数过多，已锁定 5 分钟' : '访问码不对');
-  }
-  loginFails.delete(ip);
-  res.writeHead(200, {
-    'Content-Type': 'application/json; charset=utf-8',
-    'Cache-Control': 'no-store',
-    'Set-Cookie': COOKIE_NAME + '=' + accessKey + '; Path=/; Max-Age=' + COOKIE_MAX_AGE + '; HttpOnly; SameSite=Lax',
-  });
-  res.end(JSON.stringify({ ok: true }));
 }
 
 // ---------------------------------------------------------------- 服务
@@ -1584,8 +1429,6 @@ const server = http.createServer(async (req, res) => {
   const pathname = url.pathname;
 
   try {
-    if (guardAccess(req, res, pathname)) return;
-    if (pathname === '/api/lan-login' && req.method === 'POST') return await handleLanLogin(req, res);
     if (pathname === '/api/export') return exportAll(res);
     if (pathname === '/api/import' && req.method === 'POST') return await importAll(req, res, url.searchParams);
     if (pathname === '/api/cloud-att' && req.method === 'POST') return await importCloudAtt(req, res);
@@ -1612,7 +1455,6 @@ const server = http.createServer(async (req, res) => {
 fs.mkdirSync(FILES_DIR, { recursive: true });
 fs.mkdirSync(VERSIONS_DIR, { recursive: true });
 loadDB();
-initAccess();
 
 function openBrowser(url) {
   const { spawn } = require('child_process');
@@ -1631,7 +1473,7 @@ function openBrowser(url) {
  * 启动时先等旧进程真正释放端口，否则会被 start() 的 ALREADY_RUNNING
  * 保护误判成「重复启动」而自杀，结果两边都没了。
  *
- * 只接受本机调用；LAN 模式还要访问码。整段不 await 外部 IO，回包后延时执行，
+ * 只接受本机调用。整段不 await 外部 IO，回包后延时执行，
  * 保证 HTTP 响应先到前端，前端才能进入「等待新进程」的轮询。
  */
 /* 打开数据目录：纯本机能力，给「本地服务」面板里那条用 */
@@ -1761,7 +1603,7 @@ function probeShijian(port) {
  * 是别的程序占用才向上顺延端口，最多试 12 次。
  * @returns {Promise<import('http').Server>} 已监听的 server 实例
  */
-function start(port = PORT, host = BIND_HOST, tries = 12) {
+function start(port = PORT, host = HOST, tries = 12) {
   return new Promise((resolve, reject) => {
     const tryListen = (p, left) => {
       server.removeAllListeners('listening');
@@ -1788,21 +1630,6 @@ function start(port = PORT, host = BIND_HOST, tries = 12) {
         console.log('  拾笺已启动');
         console.log('  http://localhost:' + realPort);
         console.log('  数据目录：' + DATA_DIR);
-        if (LAN) {
-          console.log('');
-          console.log('  ────────────────────────────────────────');
-          console.log('   手机访问（需与电脑连同一个 WiFi）');
-          Object.values(require('os').networkInterfaces()).flat().forEach((n) => {
-            if (n && n.family === 'IPv4' && !n.internal) {
-              console.log('   地址：http://' + n.address + ':' + realPort);
-            }
-          });
-          console.log('   访问码：' + accessPin);
-          console.log('  ────────────────────────────────────────');
-          console.log('   换访问码：删除 data/access-code.txt 后重启');
-          console.log('   注意：别在公共 WiFi 下开启手机访问');
-          console.log('');
-        }
         console.log('  关闭这个窗口即可退出\n');
         /* 常驻进程的日常维护：回收站过期清理、备份裁剪、当日自动备份。
            unref 让定时器不拖住进程退出（停止脚本仍能立即关闭）。 */
