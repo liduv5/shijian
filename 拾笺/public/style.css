@@ -3827,34 +3827,38 @@ html.shell.frost[data-theme="dark"] .note-card { background: var(--frost-card); 
 html.shell.frost[data-theme="dark"] .note-card:hover { background: rgba(255, 255, 255, .09); }
 html.shell.frost[data-theme="dark"] body.sj-note-edit .rich-pane { background: rgba(255, 255, 255, .04); }
 
-/* ---------- 原生对话框期间：失焦实色 ----------
+/* ---------- 原生对话框期间：冻结成正常 Mica 的颜色 ----------
    导入/导出备份、附件选择这些系统对话框一开，窗口失焦，Mica 会切成偏灰/偏蓝的
    失活色。上面三栏只盖 10%~14% 白，背板一变整屏跟着变（2026-12-08 用户截图）。
-   shell-init.js 在 blur 时给 html 加 .sj-inactive，这里临时换成实色；focus 后恢复。 */
+   shell-init.js 在 blur 时给 html 加 .sj-inactive，这里临时换成实色；focus 后恢复。
+   颜色取正常 Mica + 10% 白的实测像素 #eef7fa（不是主题 --bg #eef2f6），
+   这样点击前后肉眼无色差 —— 2026-12-08 第二轮对比截图发现的偏差。 */
 html.shell.frost.sj-inactive,
-html.shell.frost.sj-inactive body { background: var(--bg) !important; }
+html.shell.frost.sj-inactive body { background: #eef7fa !important; }
 html.shell.frost.sj-inactive {
-  --frost-chrome: var(--bg);
-  --frost-main: var(--bg);
-  --frost-card: var(--surface);
+  --frost-chrome: #eef7fa;
+  --frost-main: #eef7fa;
+  --frost-card: #ffffff;
 }
-html.shell.frost.sj-inactive .note-card:hover { background: var(--surface); }
+html.shell.frost.sj-inactive .note-card:hover { background: #ffffff; }
 html.shell.frost.sj-inactive .modal,
 html.shell.frost.sj-inactive .sjplus-dialog,
-html.shell.frost.sj-inactive .sync-panel { background: var(--surface); }
+html.shell.frost.sj-inactive .sync-panel { background: #ffffff; }
 @media (min-width: 981px) {
-  html.shell.frost.sj-inactive body.sj-note-edit .rich-pane { background: var(--surface); }
+  html.shell.frost.sj-inactive body.sj-note-edit .rich-pane { background: #ffffff; }
 }
+html.shell.frost.sj-inactive[data-theme="dark"],
+html.shell.frost.sj-inactive[data-theme="dark"] body { background: #262a2e !important; }
 html.shell.frost.sj-inactive[data-theme="dark"] {
-  --frost-chrome: #121519;
-  --frost-main: #0f1216;
-  --frost-card: #262a2e;
+  --frost-chrome: #262a2e;
+  --frost-main: #262a2e;
+  --frost-card: #32363a;
 }
-html.shell.frost.sj-inactive[data-theme="dark"] .note-card:hover { background: #2c3137; }
-html.shell.frost.sj-inactive[data-theme="dark"] body.sj-note-edit .rich-pane { background: #262a2e; }
+html.shell.frost.sj-inactive[data-theme="dark"] .note-card:hover { background: #32363a; }
+html.shell.frost.sj-inactive[data-theme="dark"] body.sj-note-edit .rich-pane { background: #32363a; }
 html.shell.frost.sj-inactive[data-theme="dark"] .modal,
 html.shell.frost.sj-inactive[data-theme="dark"] .sjplus-dialog,
-html.shell.frost.sj-inactive[data-theme="dark"] .sync-panel { background: #262a2e; }
+html.shell.frost.sj-inactive[data-theme="dark"] .sync-panel { background: #32363a; }
 
 /* ---------- 壳内实色纸面（Tauri 但**拿不到背板**：html.shell 而没有 frost） ----------
    Win10 没有 Mica，窗口是不透明白底，磨砂那套整段跳过（上面已用 .frost 隔离）。

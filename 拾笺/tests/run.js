@@ -1806,7 +1806,7 @@ console.log('\nAcrylic 背板与专用配色（2026-12-06）');
     && /classList\.add\('bd-acrylic'\)/.test(shellInitJs));
   ok('Mica 默认值仍是亮底那套（.10/.14/.24）；系统对话框失焦时临时换实色',
     /html\.shell\.frost \{\r?\n[\s\S]*?--frost-chrome: rgba\(255, 255, 255, \.10\)[\s\S]*?--frost-main: rgba\(255, 255, 255, \.14\)[\s\S]*?--frost-card: rgba\(255, 255, 255, \.24\)/.test(css)
-    && /html\.shell\.frost\.sj-inactive \{[\s\S]*?--frost-chrome: var\(--bg\)/.test(css)
+    && /html\.shell\.frost\.sj-inactive \{[\s\S]*?--frost-chrome: #eef7fa/.test(css)
     && /classList\.add\('sj-inactive'\)/.test(shellInitJs)
     && /classList\.remove\('sj-inactive'\)/.test(shellInitJs));
   /* Win10 没有 Mica：窗口是不透明白底，套这套 10%~24% 白会白叠白、整屏发白
