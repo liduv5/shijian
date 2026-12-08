@@ -190,6 +190,40 @@
     return (s && s.user) ? s : null;
   }
 
+  /* 会话恢复：getSession() 读本地缓存，访问令牌过期时会顺带续期一次。
+     开机瞬间 DNS / 网关还没就绪，这次续期就可能失败；SDK 只进 60 秒冷却、
+     并不清凭据，但会把 null 交回来。直接采信就等于「凭空登出」，
+     所以重试几次；仍失败也不摆登录表单，改为提示可以重连。 */
+  const RESUME_GAPS = [0, 1000, 3000];
+  async function resumeSession() {
+    for (let i = 0; i < RESUME_GAPS.length; i++) {
+      if (RESUME_GAPS[i]) await new Promise((r) => setTimeout(r, RESUME_GAPS[i]));
+      try {
+        const s = normSession(await cloud.auth.getSession());
+        if (s && s.user) return s;
+      } catch (_) { /* 续期抛错也走下一次，不往上层扔 */ }
+    }
+    return null;
+  }
+  /* 本地还留着上次登录的邮箱 = 不是主动退出，凭据大概率仍在 */
+  function savedEmail() {
+    try { return localStorage.getItem(LS_KEY) || ''; } catch (_) { return ''; }
+  }
+  async function retryResume(manual) {
+    if (session && session.user) return;
+    if (manual) syncMsg('正在恢复登录态…');
+    const s = await resumeSession();
+    if (s && s.user) {
+      session = s;
+      renderPanel();
+      syncMsg('登录态已恢复', 'ok');
+      setTimeout(() => runAutoPull(true), 800);
+      return;
+    }
+    if (manual) syncMsg('还是连不上云端：检查网络后再点一次，或直接重新登录', 'err');
+    else console.warn('[同步] 会话恢复失败：本地有登录痕迹但拿不到会话，多为启动时网络未就绪');
+  }
+
   /* ---------------------------------------------------------- 小工具 */
   function toast(msg, kind) {
     const t = $('#toast');
@@ -340,6 +374,8 @@
     const panel = ensurePanel();
     const loggedIn = !!(session && session.user);
     const email = loggedIn ? (session.user.email || localStorage.getItem(LS_KEY) || '') : '';
+    /* 没有会话、但本地还留着上次的邮箱：凭据在，只是这次没恢复回来，别催人重登 */
+    const resumable = !loggedIn && !!savedEmail();
     const last = fmtTime(lastSyncAt());
     const gcN = window.SJAttGC ? window.SJAttGC.count() : 0;
 
@@ -358,7 +394,12 @@
           (gcN ? '<button class="auth-btn ghost" id="syncGc">清理云端无用附件（' + gcN + '）</button>' : '') +
           '<button class="auth-btn ghost" id="syncSetPwd">设置 / 修改同步口令</button>' +
           '<button class="auth-btn ghost" id="syncLogout">退出登录</button>'
-        : '<div class="sync-info">用 QQ 邮箱登录后，电脑和手机共用同一份笔记。</div>' +
+        : resumable
+          ? '<div class="sync-info">登录态暂未恢复：<b>' + escapeHtml(savedEmail()) + '</b><br>凭据还在本机，多半是启动时网络还没就绪。</div>' +
+            '<p class="auth-msg" id="syncMsg"></p>' +
+            '<button class="auth-btn" id="syncResume">重新连接</button>' +
+            '<button class="auth-btn ghost" id="syncRelogin">退出并重新登录</button>'
+          : '<div class="sync-info">用 QQ 邮箱登录后，电脑和手机共用同一份笔记。</div>' +
           '<div class="auth-tabs">' +
           '  <button type="button" class="auth-tab active" data-tab="otp">验证码登录</button>' +
           '  <button type="button" class="auth-tab" data-tab="pwd">口令登录</button>' +
@@ -400,6 +441,9 @@
       const gc = $('#syncGc'); if (gc) gc.onclick = () => doGc();
       const setPwd = $('#syncSetPwd'); if (setPwd) setPwd.onclick = () => openSetPwd();
       const autoBox = $('#syncAuto'); if (autoBox) autoBox.onchange = () => setAutoOn(autoBox.checked);
+    } else if (resumable) {
+      const resumeBtn = $('#syncResume'); if (resumeBtn) resumeBtn.onclick = () => retryResume(true);
+      const reloginBtn = $('#syncRelogin'); if (reloginBtn) reloginBtn.onclick = () => doLogout();
     } else {
       const codeBtn = $('#syncCodeBtn'); if (codeBtn) codeBtn.onclick = () => sendCode($('#syncEmail').value.trim(), codeBtn);
       const form = $('#syncLoginForm'); if (form) form.onsubmit = (e) => { e.preventDefault(); doLogin(); };
@@ -1324,7 +1368,9 @@
   async function init() {
     const btn = $('#syncBtn');
     if (btn) btn.addEventListener('click', openPanel);
-    try { session = normSession(await cloud.auth.getSession()); } catch (e) { session = null; }
+    session = await resumeSession();
+    /* 续期失败多半是网络没就绪：一旦联网就补一次，别等用户手点 */
+    window.addEventListener('online', () => { if (!session) retryResume(); });
     cloud.auth.onAuthStateChange((e) => {
       if (e === 'SIGNED_OUT') { session = null; localStorage.removeItem(LS_KEY); renderPanel(); return; }
       if (session && session.user) setTimeout(() => runAutoPull(true), 3000);
