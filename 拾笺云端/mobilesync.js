@@ -233,14 +233,46 @@
     }
     return null;
   }
-  /* 本地还留着上次登录的邮箱 = 不是主动退出，凭据大概率仍在 */
+  /* 本地还留着上次登录的邮箱 = 不是主动退出 */
   function savedEmail() {
     try { return localStorage.getItem(LS_EMAIL) || ''; } catch (_) { return ''; }
   }
-  /* 面板上的失败原因要能看出是「网络没通」还是「服务端拒绝」，
+  /* SDK 的续期失败是「静默」的：doRefresh 出错后 ensure() 直接 return null，
+     既不带 error 也不抛错，getSession() 会给出 {data:null,error:null}。
+     所以「没有拿到会话」这一句本身分不清两件事：
+       凭据还在、只是续期被网络/代理拦了   ← 可以重连，别催人重登
+       凭据已被服务端拒绝并清除（abandon） ← 只能重新登录
+     唯一能离线判定的证据是本地存储里还有没有会话键（key = workbuddy-cloud.session.<pk>）。 */
+  function hasStoredSession() {
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.indexOf('workbuddy-cloud.session.') === 0) return true;
+      }
+    } catch (_) { /* 存储被禁用时按「没有」处理 */ }
+    return false;
+  }
+  /* 退出兜底用：SDK 的 signOut 挂死时它没机会清自己的存储，
+     而「本地凭据还在」会让面板一直停在「暂未恢复」，人就被困在循环里点不出去。
+     键名是自己文件里就有的常量（workbuddy-cloud.session.<publishableKey>），直接抹掉。 */
+  function clearStoredSession() {
+    try {
+      const keys = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.indexOf('workbuddy-cloud.session.') === 0) keys.push(k);
+      }
+      keys.forEach((k) => localStorage.removeItem(k));
+    } catch (_) { /* 存储被禁用就没办法了，面板会退回登录表单 */ }
+  }
+  /* 面板上的失败原因要能看出是「网络没通」「服务端拒绝」还是「凭据已没」，
      否则用户只能对着一句「连不上」反复点。 */
   function resumeErrText() {
-    if (!resumeErr) return '没有拿到会话';
+    if (!resumeErr) {
+      return hasStoredSession()
+        ? '续期请求没有结果，多为网络或代理拦截'
+        : '本地登录凭据已不存在，需要重新登录';
+    }
     const t = friendly(resumeErr);
     const raw = String(resumeErr.message || '');
     if (resumeErr.kind === 'network' && raw) return t + '（' + raw.slice(0, 40) + '）';
@@ -983,8 +1015,10 @@
     const panel = ensurePanel();
     const loggedIn = !!(session && session.user);
     const email = loggedIn ? (session.user.email || localStorage.getItem(LS_EMAIL) || '') : '';
-    /* 没有会话、但本地还留着上次的邮箱：凭据在，只是这次没恢复回来，别催人重登 */
-    const resumable = !loggedIn && !!savedEmail();
+    /* 判据是「本地还有没有会话凭据」，不是「有没有留下邮箱痕迹」：
+       凭据被服务端拒绝后 SDK 会清存储，这时再摆「暂未恢复」就是骗人，
+       只会让人反复点重连；该直接给登录表单。 */
+    const resumable = !loggedIn && hasStoredSession();
     const last = fmtTime(lastSyncAt());
     const gcN = window.SJAttGC ? window.SJAttGC.count() : 0;
 
@@ -1005,7 +1039,7 @@
           '<button class="auth-btn ghost" id="syncRestore">恢复上次同步前的本机内容</button>' +
           '<button class="auth-btn ghost" id="syncLogout">退出登录</button>'
         : resumable
-          ? '<div class="sync-info">登录态暂未恢复：<b>' + escapeHtml(savedEmail()) + '</b><br>凭据还在本机，多半是启动时网络还没就绪。</div>' +
+          ? '<div class="sync-info">登录态暂未恢复：<b>' + escapeHtml(savedEmail() || '上次登录的账号') + '</b><br>本地凭据还在，多半是这次续期被网络拦下。</div>' +
             '<p class="auth-msg" id="syncMsg"></p>' +
             '<button class="auth-btn" id="syncResume">重新连接</button>' +
             '<button class="auth-btn ghost" id="syncRelogin">退出并重新登录</button>'
@@ -1132,7 +1166,7 @@
       ]);
     } catch (_) { /* 服务端没响应也要退得掉 */ }
     finally { clearTimeout(timer); }
-    session = null; localStorage.removeItem(LS_EMAIL);
+    session = null; localStorage.removeItem(LS_EMAIL); clearStoredSession();
     lastMsg = ''; lastKind = '';
     await renderPanel();
     toast('已退出登录');
@@ -2122,7 +2156,7 @@
   (async function init() {
     session = await resumeSession();
     /* 续期失败多半是网络没就绪：一旦联网就补一次，别等用户手点 */
-    window.addEventListener('online', () => { if (!session) retryResume(); });
+    window.addEventListener('online', () => { if (!session && hasStoredSession()) retryResume(); });
     cloud.auth.onAuthStateChange((e) => {
       if (e === 'SIGNED_OUT') { session = null; localStorage.removeItem(LS_EMAIL); renderPanel(); return; }
       /* 登录态刚恢复时上面那次 getSession 可能还是空的，这里补一次自动拉取 */
