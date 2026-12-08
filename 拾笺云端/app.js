@@ -171,14 +171,17 @@
         const cur = draftFields(d);
         Object.assign(d, real);
         state.notes.push(d);
+        const wasDraft = draftNote === d;
         draftNote = null;
         if (state.selNote === DRAFT_ID) {
           state.selNote = d.id;
           state.dirty = false;
           savedSnapshot = snapshot(d);
           setSaveState('saved');
-          clearEditDraft(DRAFT_ID);
         }
+        /* 慢保存期间可能已经切走笔记。草稿副本按身份清理，不跟着当前选中项走，
+           否则切走后 localStorage 里留着陈旧草稿，刷新会冒出恢复条。 */
+        if (wasDraft) clearEditDraft(DRAFT_ID);
         if (JSON.stringify(cur) !== sentSig) {
           Object.assign(d, cur);
           const upd = await api(`/api/notes/${d.id}`, { method: 'PATCH', body: cur });
@@ -1831,8 +1834,13 @@ window.addEventListener('hashchange', () => {
         wrap.classList.toggle('more-left', left);
         wrap.classList.toggle('more-right', right);
       };
-      wrap.addEventListener('scroll', sync);
-      if (window.ResizeObserver) { const ro = new ResizeObserver(sync); ro.observe(wrap); }
+      /* 同一张表可能被多次增强（粘贴 / 撤销 / 打开笔记）。监听只挂一次，
+         但每次都刷新渐隐状态，避免 scroll 与 ResizeObserver 重复累积。 */
+      if (!wrap.__sjScrollBound) {
+        wrap.__sjScrollBound = true;
+        wrap.addEventListener('scroll', sync);
+        if (window.ResizeObserver) { const ro = new ResizeObserver(sync); ro.observe(wrap); }
+      }
       sync();
     });
     return root;
@@ -2203,6 +2211,8 @@ window.addEventListener('hashchange', () => {
     richHistTimer = null;
     const html = richHist[idx];
     pane.innerHTML = html;
+    /* 撤销栈里存的是剥掉装饰的裸 HTML，重建后要补回宽表横滑包装 */
+    enhanceTableScroll(pane);
     decorate(pane);
     if (!restoreCaret(pane, caret)) caretToEnd(pane);
     pane.scrollTop = scroll;
@@ -2334,6 +2344,8 @@ window.addEventListener('hashchange', () => {
     const row = '<tr><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>';
     const html = '<table class="sj-table"><tbody>' + row + row + row + '</tbody></table><p><br></p>';
     exec('insertHTML', html);
+    /* exec 只插裸表格；手机端横滑与渐隐在这补一次 */
+    enhanceTableScroll($('#richPane'));
   }
 
   /* 富文本辅助 */

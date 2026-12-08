@@ -178,14 +178,17 @@
         const cur = draftFields(d);
         Object.assign(d, real);
         state.notes.push(d);
+        const wasDraft = draftNote === d;
         draftNote = null;
         if (state.selNote === DRAFT_ID) {
           setState({ selNote: d.id });
           setDirty(false);
           savedSnapshot = snapshot(d);
           setSaveState('saved');
-          clearEditDraft(DRAFT_ID);
         }
+        /* 慢保存期间可能已经切走笔记。草稿副本按身份清理，不跟着当前选中项走，
+           否则切走后 localStorage 里留着陈旧草稿，刷新会冒出恢复条。 */
+        if (wasDraft) clearEditDraft(DRAFT_ID);
         if (JSON.stringify(cur) !== sentSig) {
           Object.assign(d, cur);
           const upd = await api(`/api/notes/${d.id}`, { method: 'PATCH', body: cur });
@@ -1838,6 +1841,9 @@
       /* 回阅读态时图片尺寸条不该留着：它是写操作的面板，
          留着会浮在正文上，再点图还会跟大图预览撞在一起 */
       closeImgSizer();
+      /* 查找条也是写操作面板：阅读态留着既能改正文又会让选区串到只读正文里 */
+      const fb = document.querySelector('.find-bar');
+      if (fb) fb.classList.add('hidden');
       placeReadTitle();
     }
     /* 附件面板跟着形态走：编辑态不留窄条，阅读态默认整块摊开。
@@ -1878,6 +1884,8 @@
     const row = '<tr><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>';
     const html = '<table class="sj-table"><tbody>' + row + row + row + '</tbody></table><p><br></p>';
     exec('insertHTML', html);
+    /* exec 只插裸表格；手机端横滑与渐隐在这补一次 */
+    enhanceTableScroll($('#richPane'));
   }
 
   /* 富文本下对齐/缩进必须 styleWithCSS=true，否则浏览器生成 align 属性
@@ -2282,8 +2290,13 @@ window.addEventListener('hashchange', () => {
         wrap.classList.toggle('more-left', left);
         wrap.classList.toggle('more-right', right);
       };
-      wrap.addEventListener('scroll', sync);
-      if (window.ResizeObserver) { const ro = new ResizeObserver(sync); ro.observe(wrap); }
+      /* 同一张表可能被多次增强（粘贴 / 撤销 / 打开笔记）。监听只挂一次，
+         但每次都刷新渐隐状态，避免 scroll 与 ResizeObserver 重复累积。 */
+      if (!wrap.__sjScrollBound) {
+        wrap.__sjScrollBound = true;
+        wrap.addEventListener('scroll', sync);
+        if (window.ResizeObserver) { const ro = new ResizeObserver(sync); ro.observe(wrap); }
+      }
       sync();
     });
     return root;
@@ -2533,6 +2546,8 @@ window.addEventListener('hashchange', () => {
     richHistTimer = null;
     const html = richHist[idx];
     pane.innerHTML = html;
+    /* 撤销栈里存的是剥掉装饰的裸 HTML，重建后要补回宽表横滑包装 */
+    enhanceTableScroll(pane);
     decorate(pane);
     if (!restoreCaret(pane, caret)) caretToEnd(pane);
     pane.scrollTop = scroll;
@@ -6716,6 +6731,9 @@ window.addEventListener('hashchange', () => {
   }
 
   function findReplaceOne() {
+    /* 阅读态只读：查找条可能在切形态前来不及收起，这里再守一道，
+       否则直接改文本节点会同时写脏 DOM、内存与磁盘。 */
+    if (!document.body.classList.contains(NOTE_EDIT)) return;
     const h = findState.hits[findState.idx];
     if (!h || !h.node.isConnected) { findScan(0); return; }
     const repl = findBar.querySelector('.find-repl').value;
@@ -6726,6 +6744,7 @@ window.addEventListener('hashchange', () => {
   }
 
   function findReplaceAll() {
+    if (!document.body.classList.contains(NOTE_EDIT)) return;
     const q = findBar.querySelector('.find-input').value;
     if (!q) return;
     const repl = findBar.querySelector('.find-repl').value;
@@ -6741,6 +6760,10 @@ window.addEventListener('hashchange', () => {
   }
 
   function openFind() {
+    if (!document.body.classList.contains(NOTE_EDIT)) {
+      toast('阅读态不能改正文，请先点「编辑」');
+      return;
+    }
     findBar.classList.remove('hidden');
     const inp = findBar.querySelector('.find-input');
     const sel = window.getSelection();

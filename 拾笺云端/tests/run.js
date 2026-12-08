@@ -1445,7 +1445,7 @@ ok('两端按钮接新撤销栈，且桌面端两处初始化',
       && (la.match(/richHistReset\(/g) || []).length >= 3;
   })());
 ok('撤销栈还原后重新 decorate 并落盘',
-  /pane\.innerHTML = html;\s*decorate\(pane\);/.test(appSrc)
+  /pane\.innerHTML = html;[\s\S]{0,160}enhanceTableScroll\(pane\);\s*decorate\(pane\);/.test(appSrc)
   && /note\.content = html; note\.format = 'rich'/.test(appSrc));
 ok('按钮禁用态随历史指针同步',
   /function richHistSyncBtns\(\)[\s\S]{0,400}b\.disabled = !canU[\s\S]{0,200}b\.disabled = !canR/.test(appSrc));
