@@ -598,6 +598,16 @@ ok('胶囊末尾 → 跨出：零宽空格当落脚点，序列化时剥掉不�
   /function stepOutOfInlineCode\(e\)/.test(js)
   && /createTextNode\('\\u200b'\)/.test(js)
   && /stripRichDecor\(box\)\.innerHTML\.replace\(\/\\u200b\/g, ''\)/.test(js));
+ok('点最后一块下方空白能落到新行；点胶囊外侧挪出胶囊',
+  /function fixClickCaret\(e\)/.test(js)
+  /* 点在最后一块下方 → 新起一行，光标进这一行 */
+  && /last\.getBoundingClientRect\(\)\.bottom \+ 2\)[\s\S]{0,400}placeCaret\(line\)/.test(js)
+  /* 点出来的空行只作落脚点，没写字不入库 */
+  && /setAttribute\('data-sj-temp', '1'\)/.test(js)
+  && /querySelectorAll\('p\[data-sj-temp\]'\)/.test(js)
+  /* 光标在胶囊里、鼠标在胶囊右边 → 挪到胶囊后 */
+  && /e\.clientX <= code\.getBoundingClientRect\(\)\.right \+ 2\) return false;/.test(js)
+  && /addEventListener\('click', fixClickCaret\)/.test(js));
 ok('代码块里的 code 不算行内代码（不参与切换）',
   /function inlineCodeAt\([\s\S]{0,300}el\.closest\('pre'\) \? null : el/.test(js));
 ok('没选中时插一对占位并全选，可直接打字替换',
@@ -1511,7 +1521,7 @@ ok('粘贴白名单放行 class 与任务勾选框（自家结构不被判脏）
    历史脏数据在下一次保存时自愈。 */
 ok('序列化剔除装饰物（复制按钮 / data-img-idx），载入自愈',
   /function stripRichDecor\(root\) \{[\s\S]{0,260}copy-code[\s\S]{0,160}data-img-idx/.test(js)
-  && /function serializeRich\(rootEl\) \{[\s\S]{0,260}stripRichDecor\(box\)\.innerHTML/.test(js)
+  && /function serializeRich\(rootEl\) \{[\s\S]{0,520}stripRichDecor\(box\)\.innerHTML/.test(js)
   && /box\.innerHTML = html;[\s\S]{0,260}stripRichDecor\(box\);/.test(js)
   && /const html = serializeRich\(\);/.test(js));
 

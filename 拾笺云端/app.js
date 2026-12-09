@@ -1879,6 +1879,11 @@ window.addEventListener('hashchange', () => {
     const el = rootEl || $('#richPane');
     if (!el) return '';
     const box = el.cloneNode(true);
+    /* 点空白处落的临时空行：没写字就不入库，写过字就摘掉标记 */
+    box.querySelectorAll('p[data-sj-temp]').forEach((p) => {
+      if (isEmptyBlock(p)) p.remove();
+      else p.removeAttribute('data-sj-temp');
+    });
     /* 零宽空格只是光标落脚点，不入库 */
     return stripRichDecor(box).innerHTML.replace(/\u200b/g, '');
   }
@@ -3212,6 +3217,57 @@ function unwrapInlineCode(code) {
     return true;
   }
 
+  /* ---------------- 点一下也要能跳出来（2026-12-09） ----------------
+     contenteditable 的原生落点只认「离鼠标最近的那个字」，实测（CDP）三处：
+       ① 最后一段下面是空白 → 光标被夹回上一段，还落在胶囊前面，怎么点都
+          点不出新的一行；
+       ② 引用块下面是空白 → 光标被夹进引用块末尾，一直在引用里打转；
+       ③ 点胶囊右侧同一行的空白 → 光标落进胶囊末尾，接着敲的字还是胶囊的。
+     click 之后按「鼠标在哪」纠一次光标。只纠折叠光标：选区、双击选词、
+     Shift 点选都不碰，文字本身的落点仍归浏览器。
+     ① 新起的那一行带 data-sj-temp，没写字就不入库（serializeRich 里剥）。 */
+  function fixClickCaret(e) {
+    if (!e || e.button !== 0 || e.shiftKey) return false;
+    const pane = $('#richPane');
+    if (!pane || !pane.contains(e.target)) return false;
+    if (pane.getAttribute('contenteditable') !== 'true') return false;
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount !== 1 || !sel.isCollapsed) return false;
+    const range = sel.getRangeAt(0);
+    /* ① / ② 点在最后一块下方：新起一行落脚，光标进这一行 */
+    const blocks = Array.from(pane.children).filter((el) => BLOCK_TAGS.test(el.tagName));
+    const last = blocks[blocks.length - 1];
+    if (last && e.clientY > last.getBoundingClientRect().bottom + 2) {
+      let line = last;
+      /* 末尾本来就是空行（可能是上次点出来的）就直接落脚；否则新起一行，
+         只给这次点出来的空行打标记，用户自己的空行不碰 */
+      if (!(last.tagName === 'P' && isEmptyBlock(last))) {
+        line = document.createElement('p');
+        line.appendChild(document.createElement('br'));
+        line.setAttribute('data-sj-temp', '1');
+        last.after(line);
+      }
+      placeCaret(line);
+      savedRange = sel.getRangeAt(0).cloneRange();
+      return true;
+    }
+    /* ③ 光标落在胶囊里、鼠标却在胶囊右边缘之外：挪到胶囊后面 */
+    const code = inlineCodeAt(caretTextNodeOf(range));
+    if (!code || e.clientX <= code.getBoundingClientRect().right + 2) return false;
+    let pad = code.nextSibling;
+    if (!pad || pad.nodeType !== 3 || pad.nodeValue.replace(/[\s\u00a0\u200b]+/g, '')) {
+      pad = document.createTextNode('\u200b');
+      code.after(pad);
+    }
+    const r = document.createRange();
+    r.setStart(pad, pad.nodeValue.length);
+    r.collapse(true);
+    sel.removeAllRanges();
+    sel.addRange(r);
+    savedRange = r.cloneRange();
+    return true;
+  }
+
   /* 引用块内的 Enter（返回 true 表示已接管） */
   function handleInQuote(e) {
     const q = caretInQuote();
@@ -3463,6 +3519,8 @@ function unwrapInlineCode(code) {
     if (handleInCodeBlock(e)) return;
     handleInQuote(e);
   });
+  /* 点空白处 / 点胶囊外侧：把光标从胶囊或引用里捞出来 */
+  $('#richPane').addEventListener('click', fixClickCaret);
 
   /* 粘贴纯文本时判断它是不是 Markdown 语法。
      存储层收敛为富文本后，用户从别处复制的 md 源码（# 标题、- 列表、

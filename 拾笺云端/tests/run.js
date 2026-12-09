@@ -2348,7 +2348,7 @@ ok('粘贴分流：自家内容带标记还原结构，外部内容一律纯文�
 /* 装饰物不入库（与桌面端同一份 serializeRich / stripRichDecor） */
 ok('序列化剔除装饰物（复制按钮 / data-img-idx），载入自愈',
   /function stripRichDecor\(root\) \{[\s\S]{0,260}copy-code[\s\S]{0,160}data-img-idx/.test(appSrc)
-  && /function serializeRich\(rootEl\) \{[\s\S]{0,260}stripRichDecor\(box\)\.innerHTML/.test(appSrc)
+  && /function serializeRich\(rootEl\) \{[\s\S]{0,520}stripRichDecor\(box\)\.innerHTML/.test(appSrc)
   && /const html = serializeRich\(\);/.test(appSrc));
 
 /* 编辑态纸面（2026-12-01 与桌面端同步）：≥981 才把编辑区压成画布色、正文列做成纸；
@@ -2431,6 +2431,14 @@ ok('行内代码里回车 / → 能跳出（与桌面端同名同实现）',
   && /if \(handleInInlineCode\(e\)\) return;/.test(appSrc)
   && /if \(e\.key === 'ArrowRight'\) \{ stepOutOfInlineCode\(e\); return; \}/.test(appSrc)
   && /stripRichDecor\(box\)\.innerHTML\.replace\(\/\\u200b\/g, ''\)/.test(appSrc));
+
+ok('点空白落新行 / 点胶囊外侧挪出去（与桌面端同名同实现）',
+  /function fixClickCaret\(e\)/.test(appSrc)
+  && /last\.getBoundingClientRect\(\)\.bottom \+ 2\)[\s\S]{0,400}placeCaret\(line\)/.test(appSrc)
+  && /setAttribute\('data-sj-temp', '1'\)/.test(appSrc)
+  && /querySelectorAll\('p\[data-sj-temp\]'\)/.test(appSrc)
+  && /e\.clientX <= code\.getBoundingClientRect\(\)\.right \+ 2\) return false;/.test(appSrc)
+  && /addEventListener\('click', fixClickCaret\)/.test(appSrc));
 
 ok('Tab 接管：表格跳格（末格补一行）与列表缩进',
   /function handleInTableTab\(e\)/.test(appSrc)
