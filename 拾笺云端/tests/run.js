@@ -1339,6 +1339,15 @@ ok('富文本补上了表格插入（收进「插入」下拉）',
   && /function toggleCloudInsertPop\([\s\S]{0,700}\{ icon: I\.table, label: '表格', run: insertRichTable \}/.test(appSrc));
 ok('源码降级为二级入口', /function showMarkdownSource\(/.test(appSrc) && /Markdown 源码/.test(appSrc));
 ok('Markdown 笔记没被编辑就不改写数据', !/note\.content = \$\('#mdInput'\)\.value;/.test(appSrc));
+ok('Markdown 文件导入：入口接受 .md 且走富文本落库',
+  /accept="[^"]*\.md[^"]*\.markdown/.test(indexSrc)
+  && /function importCloudMarkdownFile\(file\)/.test(appSrc)
+  && /format: 'rich', tags: \[\], starred: false/.test(appSrc)
+  && /md\|markdown\)\$\/i\.test\(file\.name\)/.test(appSrc));
+ok('Markdown 导入先剥 frontmatter / H1 标题再用 renderMarkdown 渲染',
+  /\^---\\n\(\[\\s\\S\]\*\?\)\\n---/.test(appSrc)
+  && /\^#\\s\+\(\.\+\?\)/.test(appSrc)
+  && /content: renderMarkdown\(body\)/.test(appSrc));
 
 console.log('\n阅读态舒适度（P1：Aa 面板 / 看大图 / 下拉量宽）');
 /* 字号、行距都是本机显示偏好：只改 CSS 变量，不动笔记内容一个字节。

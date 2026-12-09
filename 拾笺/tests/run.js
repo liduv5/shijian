@@ -415,6 +415,15 @@ ok('服务端转换层拦住了危险协议',
 ok('客户端保留 Markdown 出口：源码查看', /function showMarkdownSource\(/.test(js)
   && /td\.turndown/.test(js));
 ok('客户端保留 Markdown 出口：导出 .md', /NoteExport\.toMarkdown/.test(js));
+ok('Markdown 文件导入：入口接受 .md 且走富文本落库',
+  /accept="[^"]*\.md[^"]*\.markdown/.test(html)
+  && /function importMarkdownFile\(file\)/.test(js)
+  && /format: 'rich', tags: \[\], starred: false/.test(js)
+  && /md\|markdown\)\$\/i\.test\(file\.name\)/.test(js));
+ok('Markdown 导入先剥 frontmatter / H1 标题再用 renderMarkdown 渲染',
+  /\^---\\n\(\[\\s\\S\]\*\?\)\\n---/.test(js)
+  && /\^#\\s\+\(\.\+\?\)/.test(js)
+  && /content: renderMarkdown\(body\)/.test(js));
 ok('单篇 Markdown 导出仍在（NoteExport），sjplus 只留回收站入口',
   /NoteExport\.toMarkdown/.test(js)
   && /SJPlusTrash = openTrash/.test(sjplusJs)

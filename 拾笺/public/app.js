@@ -6576,6 +6576,49 @@ window.addEventListener('hashchange', () => {
     }
   });
 
+  /* 导入 Markdown 文件：源码只在前端转成 HTML，落库仍是富文本。
+     标题依次取 frontmatter title、首个 H1、文件名；正文去掉这两处标题，
+     避免正文顶部再顶着一个大标题。导入后直接进编辑态继续写。 */
+  async function importMarkdownFile(file) {
+    if (file.size > 40 * 1024 * 1024) return toast('Markdown 文件超过 40MB，无法导入');
+    let raw;
+    try { raw = await file.text(); } catch (e) { return toast('读取文件失败：' + e.message); }
+    if (!raw || !raw.trim()) return toast('Markdown 文件是空的');
+    raw = raw.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
+
+    let title = '';
+    let body = raw;
+    const fm = /^---\n([\s\S]*?)\n---\n?/.exec(body);
+    if (fm) {
+      const t = /^title\s*:\s*(.+)$/m.exec(fm[1]);
+      if (t) title = t[1].trim().replace(/^['"]|['"]$/g, '');
+      body = body.slice(fm[0].length);
+    }
+    const h1 = /^#\s+(.+?)\s*(?:\n|$)/.exec(body);
+    if (!title && h1) title = h1[1].trim();
+    if (h1) body = body.slice(h1[0].length);
+    if (!title) title = file.name.replace(/\.(md|markdown)$/i, '') || '未命名笔记';
+    title = title.slice(0, 120);
+
+    await saveNow();
+    try {
+      const note = await api('/api/notes', {
+        method: 'POST',
+        body: { title, content: renderMarkdown(body), format: 'rich', tags: [], starred: false },
+      });
+      const s2 = await api('/api/state');
+      setState({ notes: s2.notes });
+      renderTree();
+      renderList();
+      renderTags();
+      openNote(note.id);
+      setNoteMode(true, { focus: false });
+      toast(`已导入「${title}」，可继续编辑`);
+    } catch (err) {
+      toast('导入失败：' + err.message);
+    }
+  }
+
   $('#importBtn').addEventListener('click', () => $('#importInput').click());
 
   $('#importInput').addEventListener('change', (e) => {
@@ -6583,6 +6626,7 @@ window.addEventListener('hashchange', () => {
     e.target.value = '';
     if (!file) return;
     if (file.size > 40 * 1024 * 1024) return toast('备份文件超过 40MB，无法导入');
+    if (/\.(md|markdown)$/i.test(file.name)) return importMarkdownFile(file);
     if (file.name.toLowerCase().endsWith('.vault')) {
       if (window.SJE2EE && window.SJE2EE.importVaultFile) return window.SJE2EE.importVaultFile(file);
       return toast('加密备份模块未加载');

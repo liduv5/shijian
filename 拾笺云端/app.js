@@ -6462,6 +6462,51 @@ window.addEventListener('hashchange', () => {
     }
   });
 
+  /* 导入 Markdown 文件：与桌面同款流程，源码只在前端转成 HTML，
+     落库仍是富文本。手机端编辑态入口在移动 UI 的闭包里，这里借
+     「编辑」按钮走同一条正规路径，不另开一套形态切换。 */
+  async function importCloudMarkdownFile(file) {
+    if (file.size > 40 * 1024 * 1024) return toast('Markdown 文件超过 40MB，无法导入');
+    let raw;
+    try { raw = await file.text(); } catch (e) { return toast('读取文件失败：' + e.message); }
+    if (!raw || !raw.trim()) return toast('Markdown 文件是空的');
+    raw = raw.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
+
+    let title = '';
+    let body = raw;
+    const fm = /^---\n([\s\S]*?)\n---\n?/.exec(body);
+    if (fm) {
+      const t = /^title\s*:\s*(.+)$/m.exec(fm[1]);
+      if (t) title = t[1].trim().replace(/^['"]|['"]$/g, '');
+      body = body.slice(fm[0].length);
+    }
+    const h1 = /^#\s+(.+?)\s*(?:\n|$)/.exec(body);
+    if (!title && h1) title = h1[1].trim();
+    if (h1) body = body.slice(h1[0].length);
+    if (!title) title = file.name.replace(/\.(md|markdown)$/i, '') || '未命名笔记';
+    title = title.slice(0, 120);
+
+    await saveNow();
+    try {
+      const note = await api('/api/notes', {
+        method: 'POST',
+        body: { title, content: renderMarkdown(body), format: 'rich', tags: [], starred: false },
+      });
+      const s2 = await api('/api/state');
+      state.notes = s2.notes;
+      renderTree();
+      renderList();
+      renderTags();
+      openNote(note.id);
+      const editBtn = document.querySelector('[data-act="nh-edit"]');
+      if (editBtn) editBtn.click();
+      closeDrawer();
+      toast(`已导入「${title}」，可继续编辑`);
+    } catch (err) {
+      toast('导入失败：' + err.message);
+    }
+  }
+
   $('#importBtn').addEventListener('click', () => $('#importInput').click());
 
   /* v1.8.0：解密并汇入 .vault 加密备份 */
@@ -6500,6 +6545,7 @@ window.addEventListener('hashchange', () => {
     e.target.value = '';
     if (!file) return;
     if (file.size > 40 * 1024 * 1024) return toast('备份文件超过 40MB，无法导入');
+    if (/\.(md|markdown)$/i.test(file.name)) return importCloudMarkdownFile(file);
 
     /* v1.8.0：.vault 是口令加密备份，先解密再汇入 */
     if (file.name.toLowerCase().endsWith('.vault')) return importVaultFile(file);
