@@ -585,10 +585,19 @@ ok('按文本节点逐个包 code，不用 surroundContents 硬套整段',
   /function wrapInlineCode\([\s\S]{0,900}r\.extractContents\(\)/.test(js)
   && !/\.surroundContents\(/.test(js)
   && /if \(t === range\.startContainer\) r\.setStart\(t, range\.startOffset\)/.test(js));
-ok('光标已在行内代码里再按一次就脱掉（不是又包一层）',
-  /function toggleInlineCode\(\)[\s\S]{0,600}const code = inlineCodeAt\(range\.startContainer\)/.test(js)
+ok('光标已在行内代码里再按一次就脱掉（不是又包一层）；贴着 </code> 边界也认',
+  /function toggleInlineCode\(\)[\s\S]{0,700}const code = inlineCodeAt\(caretTextNodeOf\(range\)\)/.test(js)
   && /unwrapInlineCode\(code\)/.test(js)
   && /function unwrapInlineCode\([\s\S]{0,320}parent\.replaceChild\(frag, code\)/.test(js));
+ok('行内代码里回车跳出：尾巴脱掉 code 壳进新段，不再生出 <code><br></code> 新段',
+  /function handleInInlineCode\(e\)/.test(js)
+  && /frag\.querySelectorAll\('code'\)\).forEach/.test(js)
+  && /if \(handleInInlineCode\(e\)\) return;/.test(js)
+  && /if \(e\.key === 'ArrowRight'\) \{ stepOutOfInlineCode\(e\); return; \}/.test(js));
+ok('胶囊末尾 → 跨出：零宽空格当落脚点，序列化时剥掉不入库',
+  /function stepOutOfInlineCode\(e\)/.test(js)
+  && /createTextNode\('\\u200b'\)/.test(js)
+  && /stripRichDecor\(box\)\.innerHTML\.replace\(\/\\u200b\/g, ''\)/.test(js));
 ok('代码块里的 code 不算行内代码（不参与切换）',
   /function inlineCodeAt\([\s\S]{0,300}el\.closest\('pre'\) \? null : el/.test(js));
 ok('没选中时插一对占位并全选，可直接打字替换',

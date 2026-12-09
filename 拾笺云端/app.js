@@ -1879,7 +1879,8 @@ window.addEventListener('hashchange', () => {
     const el = rootEl || $('#richPane');
     if (!el) return '';
     const box = el.cloneNode(true);
-    return stripRichDecor(box).innerHTML;
+    /* 零宽空格只是光标落脚点，不入库 */
+    return stripRichDecor(box).innerHTML.replace(/\u200b/g, '');
   }
 
   /* 正文 HTML 进编辑面前先过一遍体检，两件事必须在这里做：
@@ -3111,6 +3112,106 @@ window.addEventListener('hashchange', () => {
     return true;
   }
 
+  /* 行内代码（2026-11-25 桌面端先有；2026-12-09 云端补齐进出与跳出，同名同实现） */
+function inlineCodeAt(node) {
+    const pane = $('#richPane');
+    if (!pane || !node) return null;
+    let el = node.nodeType === 1 ? node : node.parentElement;
+    while (el && el !== pane) {
+      if (el.tagName === 'CODE') return el.closest('pre') ? null : el;
+      el = el.parentElement;
+    }
+    return null;
+  }
+
+function caretTextNodeOf(range) {
+    let n = range.startContainer;
+    if (n.nodeType === 3) return n;
+    const kids = n.childNodes;
+    return kids[Math.max(0, Math.min(kids.length - 1, range.startOffset - 1))] || n;
+  }
+
+function unwrapInlineCode(code) {
+    const parent = code && code.parentNode;
+    if (!parent) return;
+    const frag = document.createDocumentFragment();
+    while (code.firstChild) frag.appendChild(code.firstChild);
+    parent.replaceChild(frag, code);
+    parent.normalize();
+  }
+
+  /* ---------------- 行内代码的跳出（2026-12-09） ----------------
+     实测（CDP）：Chrome 在行内 <code> 里回车，新段落会继承 code 壳（在胶囊
+     末尾回车更糟：新段是 <code><br></code>），接着打字仍落在胶囊里，用户怎
+     么都跳不出来。两件事接管掉：
+       Enter            光标后的内容搬进新段落并脱掉 code 壳，光标落新段开头
+                        （普通文本态）；尾部为空就直接新起一段
+       →（胶囊内部末尾）跨出胶囊 —— 胶囊后补一个零宽空格当落脚点，再打字
+                        就落在胶囊外；后面本来就有文字时原生 → 就能出去
+     Shift+Enter 软换行不拦；引用块里末尾 / Ctrl+Enter 跳出引用归 handleInQuote。
+     零宽空格只是光标落脚点，serializeRich 时剥掉，不入库。 */
+  function handleInInlineCode(e) {
+    if (e.shiftKey) return false;
+    const pane = $('#richPane');
+    const sel = window.getSelection();
+    if (!pane || !sel || !sel.rangeCount) return false;
+    const range = sel.getRangeAt(0);
+    if (!range.collapsed) return false;
+    const code = inlineCodeAt(caretTextNodeOf(range));
+    if (!code) return false;
+    const block = closestBlock(code);
+    if (!block) return false;
+    /* 引用块有自己的退出规则（末尾回车跳出引用），不抢 */
+    const quote = block.closest('blockquote');
+    if (quote && pane.contains(quote)
+      && (e.ctrlKey || e.metaKey || atQuoteEnd(outermostQuote(quote), range))) return false;
+    const tail = document.createRange();
+    tail.setStart(range.startContainer, range.startOffset);
+    try { tail.setEnd(block, block.childNodes.length); } catch (_) { return false; }
+    const frag = tail.extractContents();
+    /* 尾巴里残留的 code 壳（光标切在胶囊中间时带出的半个壳）脱掉 */
+    Array.from(frag.querySelectorAll('code')).forEach((c) => {
+      if (!c.closest('pre')) unwrapInlineCode(c);
+    });
+    e.preventDefault();
+    /* 壳里没东西了就别留 */
+    if (!code.textContent.replace(/[\s\u00a0\u200b]+/g, '') && !code.querySelector('img,br')) code.remove();
+    const np = block.tagName === 'LI' ? document.createElement('li') : document.createElement('p');
+    if (frag.childNodes.length) np.appendChild(frag);
+    if (!np.firstChild) np.appendChild(document.createElement('br'));
+    block.after(np);
+    placeCaret(np);
+    onRichInput();
+    return true;
+  }
+
+  /** 行内代码内部末尾按 →：跨出胶囊（返回 true 表示已接管） */
+  function stepOutOfInlineCode(e) {
+    if (e.key !== 'ArrowRight' || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return false;
+    const pane = $('#richPane');
+    const sel = window.getSelection();
+    if (!pane || !sel || !sel.rangeCount) return false;
+    const range = sel.getRangeAt(0);
+    if (!range.collapsed || range.startContainer.nodeType !== 3) return false;
+    const code = inlineCodeAt(range.startContainer);
+    if (!code) return false;
+    const probe = document.createRange();
+    probe.selectNodeContents(code);
+    try { probe.setStart(range.startContainer, range.startOffset); } catch (_) { return false; }
+    if (probe.toString().replace(/[\s\u00a0\u200b]+/g, '')) return false; /* 胶囊里还有内容，原生处理 */
+    if (code.nextSibling) return false; /* 后面还有节点，原生 → 能出去 */
+    e.preventDefault();
+    const pad = document.createTextNode('\u200b');
+    code.after(pad);
+    const r = document.createRange();
+    r.setStart(pad, 1);
+    r.collapse(true);
+    sel.removeAllRanges();
+    sel.addRange(r);
+    savedRange = r.cloneRange();
+    return true;
+  }
+
   /* 引用块内的 Enter（返回 true 表示已接管） */
   function handleInQuote(e) {
     const q = caretInQuote();
@@ -3355,7 +3456,9 @@ window.addEventListener('hashchange', () => {
       handleInListTab(e);
       return;
     }
+    if (e.key === 'ArrowRight') { stepOutOfInlineCode(e); return; }
     if (e.key !== 'Enter') return;
+    if (handleInInlineCode(e)) return;
     if (handleInHeading(e)) return;
     if (handleInCodeBlock(e)) return;
     handleInQuote(e);

@@ -2425,6 +2425,13 @@ ok('标题里回车降级成普通段落（不再生出空 h1）',
   && /if \(isEmptyBlock\(el\)\) \{[\s\S]{0,160}el\.replaceWith\(p\);/.test(appSrc)
   && /if \(handleInHeading\(e\)\) return;/.test(appSrc));
 
+ok('行内代码里回车 / → 能跳出（与桌面端同名同实现）',
+  /function handleInInlineCode\(e\)/.test(appSrc)
+  && /function stepOutOfInlineCode\(e\)/.test(appSrc)
+  && /if \(handleInInlineCode\(e\)\) return;/.test(appSrc)
+  && /if \(e\.key === 'ArrowRight'\) \{ stepOutOfInlineCode\(e\); return; \}/.test(appSrc)
+  && /stripRichDecor\(box\)\.innerHTML\.replace\(\/\\u200b\/g, ''\)/.test(appSrc));
+
 ok('Tab 接管：表格跳格（末格补一行）与列表缩进',
   /function handleInTableTab\(e\)/.test(appSrc)
   && /function handleInListTab\(e\)/.test(appSrc)
