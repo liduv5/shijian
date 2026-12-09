@@ -4285,11 +4285,13 @@ html[data-theme="light"] .pwd-tip { background: var(--accent-solid, var(--accent
   body.sj-note-open:not(.sj-note-edit) .rich-pane {
     font-size: var(--sj-rich-fs, 19px); line-height: max(var(--sj-rich-lh, 28px), 1.1em); padding: 4px 20px calc(20px + env(safe-area-inset-bottom, 0px));
   }
-  /* 阅读态按截图收紧段间距：正文是连续的诗行/短段，段落之间不该空出一行 */
-  body.sj-note-open:not(.sj-note-edit) .rich-pane p,
-  body.sj-note-open:not(.sj-note-edit) .rich-pane div {
-    margin: 0 0 2px;
-  }
+  /* 阅读态段距（2026-12-09 改）：原 2px 是为早期诗行类截图收紧的，
+     但本选择器权重（0,3,1）高于 980 断点的 .markdown-body p（0,1,1），
+     等于把豆包式 .85em 整个压掉 —— 手机上段落全挤成一片（用户反馈）。
+     div 仍留 2px：那是装图片/表格的容器，不需要段落留白；但表格横滑壳
+     .sj-table-scroll 有自己的 1.2em 上下留白，别一起压掉（它的权重更低）。 */
+  body.sj-note-open:not(.sj-note-edit) .rich-pane p { margin: 0 0 .85em; }
+  body.sj-note-open:not(.sj-note-edit) .rich-pane div:not(.sj-table-scroll) { margin: 0 0 2px; }
   /* 底栏整条下线（动作在右上角四点菜单里），这里不再需要单独藏「返回」 */
 
   /* ---- 附件面板：阅读态可以「向下收成一条」----
@@ -4334,8 +4336,9 @@ html[data-theme="light"] .pwd-tip { background: var(--accent-solid, var(--accent
   body.sj-note-edit .rich-pane {
     font-size: var(--sj-rich-fs, 19px); line-height: max(var(--sj-rich-lh, 28px), 1.1em); padding: 2px 20px calc(180px + env(safe-area-inset-bottom, 0px));
   }
-  body.sj-note-edit .rich-pane p,
-  body.sj-note-edit .rich-pane div { margin: 0 0 2px; }
+  /* 编辑态段距与阅读态一致：不点保存只是切换显示，正文不该跳版 */
+  body.sj-note-edit .rich-pane p { margin: 0 0 .85em; }
+  body.sj-note-edit .rich-pane div:not(.sj-table-scroll) { margin: 0 0 2px; }
   body.sj-note-edit .sj-detail-bar { display: none !important; }
 
   /* 编辑态底部工具条：格式 / 图片 / 附件 / 收藏 / 更多 */

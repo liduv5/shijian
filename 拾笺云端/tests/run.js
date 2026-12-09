@@ -287,6 +287,14 @@ ok('桌面端默认隐藏新增 UI（只在 ≤980px 放开）',
 ok('手机端顶栏收起、--m-bar-total 归零（顶端无菜单）',
   /@media \(max-width: 980px\)[\s\S]{0,400}\.m-bar \{ display: none !important; \}/.test(styleSrc) &&
   styleSrc.indexOf('--m-bar-total: 0px') >= 0);
+/* 2026-12-09 反馈：手机端段落挤成一片。根因是阅读态/编辑态那条 body.sj-note-open
+   的「收紧段间距」规则权重高于 980 断点的 .markdown-body p，把 .85em 压成 2px。 */
+ok('手机阅读态与编辑态段落间距都是 0.85em（不再被 2px 紧凑规则压掉）',
+  /body\.sj-note-open:not\(\.sj-note-edit\) \.rich-pane p \{ margin: 0 0 \.85em; \}/.test(styleSrc) &&
+  /body\.sj-note-edit \.rich-pane p \{ margin: 0 0 \.85em; \}/.test(styleSrc));
+ok('手机表格横滑壳保留 1.2em 上下留白（div 紧凑规则排除 .sj-table-scroll）',
+  /\.rich-pane div:not\(\.sj-table-scroll\) \{ margin: 0 0 2px; \}/.test(styleSrc) &&
+  /\.sj-table-scroll \{[\s\S]{0,120}margin: 1\.2em 0;/.test(styleSrc));
 ok('右上角四点菜单按钮与面板存在、面板在 body 直属',
   indexSrc.indexOf('id="sjMoreBtn"') > indexSrc.indexOf('</main>') &&
   indexSrc.indexOf('id="sjMoreMenu"') > indexSrc.indexOf('</main>') &&
