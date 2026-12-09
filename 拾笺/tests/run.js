@@ -99,13 +99,16 @@ ok('弹出式面板的整套函数已下线',
   && !/function closeStylePanel\(/.test(js) && !/function toggleStylePanel\(/.test(js));
 ok('面板专用的选区暂存已下线（工具条常驻不抢焦点）',
   !/panelRange/.test(js) && !/function capturePanelRange\(/.test(js));
-ok('工具条渲染函数仍在', /function renderToolbar\(/.test(js));
+ok('工具条渲染函数仍在，换笔记收起小菜单',
+  /function renderToolbar\(/.test(js)
+  && /function renderToolbar\(\)[\s\S]{0,240}closeTbMenu\(\);/.test(js));
 ok('工具条只有一套（不再按格式分叉）', !/if \(viewFormat === 'md'\)/.test(js));
 ok('工具条有下划线', /btn\(I\.underline, '下划线'/.test(js));
 ok('对齐收成一个下拉（左/右/居中/两端），按钮挂 tb-align',
   /tbAlignBtn = btn\([\s\S]{0,200}'对齐方式', \(\) => toggleAlignPop\(tbAlignBtn\), 'tb-align'/.test(js)
   && /'justifyFull'/.test(js));
-ok('工具条能插入表格', /btn\(I\.table, '插入表格', insertRichTable\)/.test(js));
+ok('「插入」下拉能插入表格',
+  /function toggleInsertPop\([\s\S]{0,700}\{ icon: I\.table, label: '表格', run: insertRichTable \}/.test(js));
 ok('对齐类命令用 styleWithCSS=true（否则净化会把样式抹掉）',
   /function cssCmd\([\s\S]{0,300}styleWithCSS', false, true/.test(js));
 
@@ -564,8 +567,9 @@ ok('色板和段落菜单都不吃点击焦点（mousedown 被拦）',
   && /\.tb-block-pop \{[\s\S]{0,60}position: fixed/.test(css));
 
 console.log('行内代码（2026-11-25）');
-ok('工具栏有独立的「行内代码」按钮，图标与代码块不重样',
-  /const inlineCodeBtn = btn\(I\.codeInline, '行内代码 \(Ctrl\+E\)', toggleInlineCode/.test(js)
+ok('「插入」下拉有行内代码，图标与代码块不重样',
+  /\{ icon: I\.codeInline, label: '行内代码 \(Ctrl\+E\)', act: 'inline-code', run: toggleInlineCode \}/.test(js)
+  && /function paintInlineCodeMark\(\)[\s\S]{0,220}document\.querySelector\('\[data-act="inline-code"\]'\)/.test(js)
   && /codeInline: '<svg viewBox="0 0 24 24" class="ico"><rect/.test(js)
   && /code: '<svg viewBox="0 0 24 24" class="ico"><path d="M9 8l-4 4 4 4M15 8l4 4-4 4"\/><\/svg>'/.test(js));
 ok('按文本节点逐个包 code，不用 surroundContents 硬套整段',

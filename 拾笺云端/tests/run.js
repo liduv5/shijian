@@ -1334,7 +1334,9 @@ ok('旧的 textarea 事件已摘掉', !/addEventListener\('input', onMdInput\)/.
   && !/function onMdInput\(/.test(appSrc));
 ok('旧的格式切换函数已摘掉', !/function switchFormat\(/.test(appSrc));
 ok('md 专属的插入助手已摘掉', !/function prefixLine\(/.test(appSrc) && !/function wrapSel\(/.test(appSrc));
-ok('富文本补上了表格插入', /function insertRichTable\(/.test(appSrc));
+ok('富文本补上了表格插入（收进「插入」下拉）',
+  /function insertRichTable\(/.test(appSrc)
+  && /function toggleCloudInsertPop\([\s\S]{0,700}\{ icon: I\.table, label: '表格', run: insertRichTable \}/.test(appSrc));
 ok('源码降级为二级入口', /function showMarkdownSource\(/.test(appSrc) && /Markdown 源码/.test(appSrc));
 ok('Markdown 笔记没被编辑就不改写数据', !/note\.content = \$\('#mdInput'\)\.value;/.test(appSrc));
 

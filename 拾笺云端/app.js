@@ -2235,9 +2235,82 @@ window.addEventListener('hashchange', () => {
   }
 
   /* ---------------------------------------------------------- 工具栏 */
+  /* ---- 插入下拉（手机端）：与桌面同一组织方式，只收拢已有入口 ---- */
+  let insertPop = null;
+  let insertAnchor = null;
+  function closeInsertPop() {
+    if (!insertPop) return;
+    insertPop.remove();
+    insertPop = null;
+    document.removeEventListener('mousedown', onDocDownInsertPop, true);
+    document.removeEventListener('keydown', onKeyInsertPop);
+    if (insertAnchor) { insertAnchor.classList.remove('active'); insertAnchor = null; }
+  }
+  function onKeyInsertPop(e) { if (e.key === 'Escape') closeInsertPop(); }
+  function onDocDownInsertPop(e) {
+    if (!insertPop) return;
+    if (insertPop.contains(e.target)) return;
+    if (insertAnchor && insertAnchor.contains(e.target)) return;
+    closeInsertPop();
+  }
+  function pickCloudInsertFile(accept, insert) {
+    const fi = $('#fileInput');
+    if (!fi) return;
+    fi.accept = accept || '';
+    fi.dataset.insert = insert ? '1' : '';
+    fi.click();
+  }
+  function toggleCloudInsertPop(anchor) {
+    if (insertPop && insertAnchor === anchor) { closeInsertPop(); return; }
+    closeInsertPop();
+    const items = [
+      { icon: I.image, label: '图片（插入正文）', run: () => pickCloudInsertFile('image/*', true) },
+      { icon: I.paperclip, label: '附件', run: () => pickCloudInsertFile('', false) },
+      { sep: true },
+      { icon: I.table, label: '表格', run: insertRichTable },
+      { icon: I.code, label: '代码块', run: richCodeBlock },
+      { icon: I.link, label: '链接', run: () => {
+        const url = prompt('请输入链接地址', 'https://');
+        if (url) exec('createLink', url);
+      } },
+      { icon: I.hr, label: '分隔线', run: () => exec('insertHorizontalRule') },
+    ];
+    const pop = document.createElement('div');
+    pop.className = 'tb-insert-pop';
+    pop.innerHTML = items.map((it, i) => it.sep
+      ? '<div class="tb-insert-sep"></div>'
+      : `<button type="button" data-i="${i}">${it.icon || ''}<span>${it.label}</span></button>`).join('');
+    /* 浮层在正文外面：mousedown 拦下来才能保住选区 */
+    pop.addEventListener('mousedown', (e) => e.preventDefault());
+    pop.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-i]');
+      if (!b) return;
+      const it = items[Number(b.dataset.i)];
+      closeInsertPop();
+      if (it && it.run) it.run();
+    });
+    document.body.appendChild(pop);
+    const r = anchor.getBoundingClientRect();
+    const w = pop.offsetWidth;
+    const h = pop.offsetHeight;
+    let left = Math.min(Math.max(8, r.right - w), window.innerWidth - w - 8);
+    let top = r.bottom + 6;
+    if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 6);
+    pop.style.left = left + 'px';
+    pop.style.top = top + 'px';
+    insertPop = pop;
+    insertAnchor = anchor;
+    anchor.classList.add('active');
+    setTimeout(() => {
+      document.addEventListener('mousedown', onDocDownInsertPop, true);
+      document.addEventListener('keydown', onKeyInsertPop);
+    }, 0);
+  }
+
   function renderToolbar() {
     const note = currentNote();
     const bar = $('#toolbar');
+    closeInsertPop();
     bar.innerHTML = '';
     if (!note) return;
 
@@ -2313,13 +2386,8 @@ window.addEventListener('hashchange', () => {
     btn(I.listOrdered, '有序列表', () => exec('insertOrderedList'));
     btn(I.quote, '引用', () => exec('formatBlock', '<blockquote>'));
     sep();
-    btn(I.code, '代码块', richCodeBlock);
-    btn(I.link, '插入链接', () => {
-      const url = prompt('请输入链接地址', 'https://');
-      if (url) exec('createLink', url);
-    });
-    btn(I.table, '表格', () => insertRichTable());
-    btn(I.hr, '分隔线', () => exec('insertHorizontalRule'));
+    /* 插入类收进一个下拉（与桌面同款组织方式），只挪入口不改链路 */
+    const insertBtn = btn(I.plus, '插入', () => toggleCloudInsertPop(insertBtn));
     sep();
     /* 正文行距：直接给像素值（原来只有标准/适中/紧凑三档，不够用）。
        和字号一样是个下拉，选完立刻生效，值记在本机。
@@ -4990,6 +5058,7 @@ window.addEventListener('hashchange', () => {
   }
 
   function closeEditor() {
+    closeInsertPop();
     /* 收起编辑器也是「离开」：先落盘。删除笔记时该篇已从 state 移除，
        saveNow 会因找不到当前笔记直接返回，不会对已删记录发 PATCH。 */
     void saveNow();

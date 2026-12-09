@@ -1400,7 +1400,7 @@ html[data-theme="dark"] .tb-select {
 /* 段落格式下拉（正文 / H1~H5）：按钮上写当前块名，右边一个小三角 */
 .tb-btn.tb-block { gap: 2px; padding: 0 4px 0 6px; }
 /* 对齐 / 缩进：图标 + 小箭头，按钮更紧一些，四个按钮的位置就省下来了 */
-.tb-btn.tb-align, .tb-btn.tb-indent { gap: 3px; padding: 0 4px 0 5px; }
+.tb-btn.tb-align, .tb-btn.tb-indent, .tb-btn.tb-insert { gap: 3px; padding: 0 4px 0 5px; }
 .tb-align-ico { display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 15px; }
 .tb-align-ico svg { width: 15px; height: 15px; }
 /* 小菜单里的图标列：和段落格式下拉那列勾对齐，宽度取同一个 13px 视觉档 */

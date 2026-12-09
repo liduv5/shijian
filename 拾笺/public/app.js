@@ -2577,6 +2577,8 @@ window.addEventListener('hashchange', () => {
     /* 换笔记会重建工具条：色板跟着收掉，别浮在下一篇笔记上 */
     closeColorPop();
     closeBlockPop();
+    /* 换笔记要收起工具条上的小菜单（对齐/缩进/插入），否则浮层跟着到下一篇 */
+    closeTbMenu();
     bar.innerHTML = '';
     if (!note) return;
 
@@ -2684,16 +2686,13 @@ window.addEventListener('hashchange', () => {
       '缩进', () => toggleIndentPop(tbIndentBtn), 'tb-indent'
     );
     sep();
-    btn(I.code, '代码块', richCodeBlock);
-    /* 行内代码：选中文字一键套 <code>，再按一次脱掉；快捷键见 keydown */
-    const inlineCodeBtn = btn(I.codeInline, '行内代码 (Ctrl+E)', toggleInlineCode, 'tb-inline-code');
-    inlineCodeBtn.dataset.act = 'inline-code';
-    btn(I.link, '插入链接', () => {
-      const url = prompt('请输入链接地址', 'https://');
-      if (url) exec('createLink', url);
-    });
-    btn(I.table, '插入表格', insertRichTable);
-    btn(I.hr, '分隔线', () => exec('insertHorizontalRule'));
+    /* 插入类收进一个「+」下拉（2026-12-09，参考腾讯社区编辑器的组织方式）：
+       只挪入口，不碰上传链路与数据格式；图片/附件仍走 #fileInput。
+       行内代码另有 Ctrl+E，不在这里重复占工具条位置。 */
+    tbInsertBtn = btn(
+      `<span class="tb-align-ico">${I.plus}</span><span class="tb-caret"></span>`,
+      '插入', () => toggleInsertPop(tbInsertBtn), 'tb-insert'
+    );
     sep();
     /* 正文行距：直接给像素值（原来只有标准/适中/紧凑三档，不够用）。
        和字号一样是个下拉，选完立刻生效，值记在本机。
@@ -3159,6 +3158,7 @@ window.addEventListener('hashchange', () => {
   /* ---------- 对齐方式 / 缩进：两个「图标 + 文字」的小菜单 ---------- */
   let tbAlignBtn = null;
   let tbIndentBtn = null;
+  let tbInsertBtn = null;
   let tbMenuPop = null;
   let tbMenuAnchor = null;
 
@@ -3219,7 +3219,7 @@ window.addEventListener('hashchange', () => {
     pop.className = 'tb-block-pop tb-menu-pop';
     pop.innerHTML = items.map((it, i) => {
       if (it.sep) return '<div class="tb-block-sep"></div>';
-      return `<button type="button" class="tb-block-item${it.on ? ' on' : ''}" data-i="${i}">`
+      return `<button type="button" class="tb-block-item${it.on ? ' on' : ''}" data-i="${i}"${it.act ? ` data-act="${it.act}"` : ''}>`
         + `<span class="tb-menu-ico">${it.icon || ''}</span><span>${it.label}</span></button>`;
     }).join('');
     /* 菜单在正文外面，mousedown 必须拦下，否则焦点一走选区就没了 */
@@ -3240,6 +3240,32 @@ window.addEventListener('hashchange', () => {
       document.addEventListener('mousedown', onDocDownTbMenu, true);
       document.addEventListener('keydown', onKeyTbMenu);
     }, 0);
+  }
+
+  /* 插入菜单：图片/附件沿用原有上传入口（dataset.insert=1 表示插入正文），
+     其余都是工具条上原有的命令，这里只把它们收进一个下拉。 */
+  function pickInsertFile(accept, insert) {
+    const fi = $('#fileInput');
+    if (!fi) return;
+    fi.accept = accept || '';
+    fi.dataset.insert = insert ? '1' : '';
+    fi.click();
+  }
+  function toggleInsertPop(anchor) {
+    if (tbMenuPop && tbMenuAnchor === anchor) { closeTbMenu(); return; }
+    openTbMenu(anchor, [
+      { icon: I.image, label: '图片（插入正文）', run: () => pickInsertFile('image/*', true) },
+      { icon: I.paperclip, label: '附件', run: () => pickInsertFile('', false) },
+      { sep: true },
+      { icon: I.table, label: '表格', run: insertRichTable },
+      { icon: I.code, label: '代码块', run: richCodeBlock },
+      { icon: I.codeInline, label: '行内代码 (Ctrl+E)', act: 'inline-code', run: toggleInlineCode },
+      { icon: I.link, label: '链接', run: () => {
+        const url = prompt('请输入链接地址', 'https://');
+        if (url) exec('createLink', url);
+      } },
+      { icon: I.hr, label: '分隔线', run: () => exec('insertHorizontalRule') },
+    ]);
   }
 
   function toggleAlignPop(anchor) {
@@ -3760,7 +3786,8 @@ window.addEventListener('hashchange', () => {
   }
 
   function paintInlineCodeMark() {
-    const b = document.querySelector('#toolbar .tb-btn[data-act="inline-code"]');
+    /* 行内代码入口已收进「插入」菜单：菜单开着时高亮菜单项，收起时找不到就跳过 */
+    const b = document.querySelector('[data-act="inline-code"]');
     if (!b) return;
     const pane = $('#richPane');
     const sel = window.getSelection();
@@ -5290,6 +5317,7 @@ window.addEventListener('hashchange', () => {
   }
 
   function closeEditor() {
+    closeTbMenu();
     /* 收起编辑器也是「离开」：先落盘。删除笔记时该篇已从 state 移除，
        saveNow 会因找不到当前笔记直接返回，不会对已删记录发 PATCH。 */
     void saveNow();
