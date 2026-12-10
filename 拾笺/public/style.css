@@ -2319,6 +2319,8 @@ html[data-theme="dark"] .sj-tip {
 }
 .settings-info.stale { border-color: rgba(192, 68, 47, .38); }
 .svc-new { font-size: 11.5px; color: var(--danger); }
+/* 端口号只是事实，不是告警 —— 用次级文字色，异常那行才用 .svc-new */
+.svc-port { font-size: 11.5px; color: var(--text-3, var(--text-2)); }
 .settings-body > .settings-row + .settings-row { margin-top: 8px; }
 
 /* 底部「代码已更新」提示：后端发现磁盘上的代码比运行中的新才出现。

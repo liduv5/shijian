@@ -137,6 +137,24 @@
     if (!info) { el.textContent = '读取运行状态失败，重启按钮仍可用。'; return; }
     const at = fmtTime(info.bootAt);
     el.textContent = `运行中 ${info.build || '未知版本'}${at ? ' · 启动于 ' + at : ''}`;
+    /* 端口是 origin 的一部分：端口一顺延，localStorage / Service Worker 缓存就是另一份，
+       同步登录态会「凭空消失」。以前这事只在启动窗口里滚一行日志，没人看见，
+       所以把它放到面板上 —— 一眼能确认「我现在连的是哪个端口」。 */
+    if (info.port) {
+      const p = document.createElement('small');
+      p.className = 'svc-port';
+      p.textContent = ` · 端口 ${info.port}`;
+      el.appendChild(p);
+      if (info.defaultPort && info.port !== info.defaultPort) {
+        const w = document.createElement('small');
+        w.className = 'svc-new';
+        w.textContent = `端口不是默认的 ${info.defaultPort}（被占用后顺延）。`
+          + `如果你在 ${info.defaultPort} 上登录过同步，这里需要重新登录一次——`
+          + `浏览器按端口区分存储，两个端口的登录态不互通。`;
+        el.appendChild(w);
+        el.classList.add('stale');
+      }
+    }
     if (info.stale) {
       const s = document.createElement('small');
       s.className = 'svc-new';

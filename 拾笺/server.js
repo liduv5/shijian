@@ -55,6 +55,12 @@ function backendTouchedAt() {
 }
 /* 1.5s 缓存：前端 60 秒轮询一次、打开面板再读一次，不必每次 stat 四个文件 */
 let svcCache = { at: 0, val: null };
+/* 实际监听端口：端口顺延后它可能不等于 PORT，界面和停止脚本都要看这个真值 */
+let LISTEN_PORT = 0;
+/* 每个端口各留一份 pid 文件。用单一 server.pid 的话，壳起的实例和 启动.bat 起的实例
+   会互相覆盖，最后只有一个能被精确识别；分开存，谁都能自证身份，
+   停止脚本就不必再用「命令行里含 server.js」去猜 —— 那条会误杀同样叫 server.js 的秒传。 */
+const pidPathFor = (port) => path.join(DATA_DIR, 'server-' + port + '.pid');
 function serviceInfo() {
   const now = Date.now();
   if (svcCache.val && now - svcCache.at < 1500) return svcCache.val;
@@ -66,7 +72,12 @@ function serviceInfo() {
   const changed = staleFile || (!!disk && disk !== RUN_BUILD);
   svcCache = {
     at: now,
-    val: { build: RUN_BUILD, diskBuild: disk, bootAt: CODE_START, dir: DATA_DIR, stale: changed },
+    val: {
+      build: RUN_BUILD, diskBuild: disk, bootAt: CODE_START, dir: DATA_DIR, stale: changed,
+      /* port/pid 给两处用：前端显示「我现在连的是哪个端口」（端口顺延不再静默），
+         以及 停止.ps1 精确识别拾笺自己的进程，不再误杀同样叫 server.js 的秒传。 */
+      port: LISTEN_PORT, pid: process.pid, defaultPort: PORT,
+    },
   };
   return svcCache.val;
 }
@@ -1523,6 +1534,8 @@ async function restartService(req, res) {
     }
     // 先关监听再退出；新进程那边会等端口真正空闲。
     try { server.close(); } catch (e) { /* ignore */ }
+    // pid 文件带进程号自校验，删早了也只会被新进程随后覆盖，不会误删别人的
+    try { removePidFile(); } catch (e) { /* ignore */ }
     setTimeout(() => process.exit(0), 200);
   }, 250);
 }
@@ -1541,6 +1554,7 @@ async function shutdownService(req, res) {
   sendJSON(res, 200, { ok: true, saved });
   setTimeout(() => {
     try { server.close(); } catch (e) { /* ignore */ }
+    removePidFile();
     process.exit(0);
   }, 150);
 }
@@ -1550,6 +1564,7 @@ async function shutdownService(req, res) {
 ['SIGINT', 'SIGTERM', 'SIGHUP'].forEach((sig) => {
   process.on(sig, () => {
     try { persistNow(); } catch (e) { /* 退出路径上不再抛 */ }
+    try { removePidFile(); } catch (e) { /* 同上 */ }
     process.exit(0);
   });
 });
@@ -1578,24 +1593,87 @@ function waitPortFree(port, timeoutMs = 20000) {
 }
 
 /**
- * 端口上的服务是不是另一个「拾笺」实例？
- * 用来防止双击两次启动.bat 起两个进程 —— 两个进程各持一份内存数据，
- * 保存时整份写盘，后写的那个会把前一个的改动整片覆盖掉（实测会丢笔记）。
- * 只认「200 + application/json」两个特征，不读响应体，避免大库时被 1MB+ 的 state 拖住。
+ * 打一次 /api/service-info，拿到就返回它的 JSON，拿不到返回 null。
+ *
+ * 为什么不再打 /api/state：那个接口要把整库 filter 再 JSON.stringify（实测 42 篇就 1MB+），
+ * 旧实例正在保存（persistNow 同步写盘）或首屏并发时，900ms 内答不出来，就被判成
+ * 「不是我的人」，于是新实例把端口往上顺延。浏览器记的是 origin（含端口），端口一变
+ * localStorage 就是另一份，登录态凭空消失 —— 2026-12-10 实测：桌面壳占着 5173，
+ * 启动.bat 起的第二个实例漂到了 5174，用户看到的就是「同步登录又过期了」。
+ * /api/service-info 只读 build.json 和几个 mtime，还带 1.5s 缓存，几乎不占事件循环。
  */
-function probeShijian(port) {
+function probeOnce(port, timeoutMs) {
   return new Promise((resolve) => {
     const req = http.get(
-      { host: '127.0.0.1', port, path: '/api/state', timeout: 900 },
+      { host: '127.0.0.1', port, path: '/api/service-info', timeout: timeoutMs },
       (res) => {
-        const ct = String(res.headers['content-type'] || '');
-        res.resume();
-        resolve(res.statusCode === 200 && ct.indexOf('application/json') >= 0);
+        let buf = '';
+        res.setEncoding('utf8');
+        res.on('data', (c) => {
+          buf += c;
+          if (buf.length > 65536) { res.destroy(); resolve(null); }  // 不是拾笺的响应形状，别陪它耗
+        });
+        res.on('end', () => {
+          if (res.statusCode !== 200) return resolve(null);
+          try {
+            const j = JSON.parse(buf);
+            // 拾笺 service-info 的指纹：build 字符串 + bootAt 数字
+            resolve(j && typeof j.build === 'string' && typeof j.bootAt === 'number' ? j : null);
+          } catch (_) { resolve(null); }
+        });
       }
     );
-    req.on('error', () => resolve(false));
-    req.on('timeout', () => { req.destroy(); resolve(false); });
+    req.on('error', () => resolve(null));
+    req.on('timeout', () => { req.destroy(); resolve(null); });
   });
+}
+
+/** 路径比较：Windows 不区分大小写，斜杠方向也不统一 */
+function sameDir(a, b) {
+  const norm = (s) => String(s || '').replace(/[\\/]+/g, '/').replace(/\/+$/, '').toLowerCase();
+  return norm(a) === norm(b);
+}
+
+/**
+ * 端口上的服务是不是另一个「拾笺」实例？
+ * 用来防止双击两次启动.bat（或壳 + bat 各起一个）—— 两个进程各持一份内存数据，
+ * 保存时整份写盘，后写的那个会把前一个的改动整片覆盖掉（实测会丢笔记）。
+ * 单次超时不足以下结论，试两次；认出来是拾笺后按数据目录区分：
+ *   同目录 = 重复启动，拒绝再起（宁可让用户点已运行的那个，也不允许双写）
+ *   不同目录 = 另一份独立安装，各用各的库，可以让端口顺延
+ * 老版本响应里没有 dir 字段时，保守当作自己人。
+ */
+async function probeShijian(port) {
+  for (const t of [1200, 2500]) {
+    const info = await probeOnce(port, t);
+    if (info) return typeof info.dir === 'string' ? sameDir(info.dir, DATA_DIR) : true;
+    await new Promise((r) => setTimeout(r, 300));
+  }
+  return false;
+}
+
+/**
+ * 记下「我这个拾笺」的 pid / 端口 / 数据目录。
+ * 停止脚本据此精确锁定进程 —— 不再用「命令行里含 server.js」这种匹配，
+ * 那条会把同样以 server.js 为入口的秒传一起 Stop-Process -Force 掉，
+ * 绕过它自己的优雅落盘（2026-12-10 发现）。
+ */
+function writePidFile(port) {
+  try {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+    fs.writeFileSync(pidPathFor(port), JSON.stringify({
+      pid: process.pid, port, dir: DATA_DIR, build: RUN_BUILD, bootAt: CODE_START,
+    }));
+  } catch (e) { console.error('  [启动] 写 server.pid 失败（不影响使用）：' + e.message); }
+}
+/* 只清自己这个端口那份：文件里记的不是本进程，说明端口已易主，别乱动 */
+function removePidFile() {
+  if (!LISTEN_PORT) return;
+  const f = pidPathFor(LISTEN_PORT);
+  try {
+    const cur = JSON.parse(fs.readFileSync(f, 'utf8'));
+    if (Number(cur.pid) === process.pid) fs.unlinkSync(f);
+  } catch (_) { /* 不存在 / 读不动 / 是别人的，都不必处理 */ }
 }
 
 /**
@@ -1618,18 +1696,30 @@ function start(port = PORT, host = HOST, tries = 12) {
             err.port = p;
             return reject(err);
           }
-          if (left > 0) tryListen(p + 1, left - 1);
-          else reject(e);
+          if (left > 0) {
+            /* 顺延是「静默换 origin」，localStorage / Service Worker 缓存全换一份，
+               登录态和离线缓存都会看起来凭空消失。必须吵出来，别再让人猜。 */
+            console.warn('  [启动] 端口 ' + p + ' 被其它程序占用，顺延到 ' + (p + 1)
+              + '（注意：这与 localhost:' + p + ' 是两个不同的 origin，登录态不互通）');
+            tryListen(p + 1, left - 1);
+          } else reject(e);
         });
       };
       server.once('error', onError);
       server.once('listening', () => {
         server.removeListener('error', onError);
         const realPort = server.address().port;
+        LISTEN_PORT = realPort;
+        writePidFile(realPort);
         console.log('');
         console.log('  拾笺已启动');
         console.log('  http://localhost:' + realPort);
         console.log('  数据目录：' + DATA_DIR);
+        if (realPort !== PORT) {
+          console.log('  ⚠ 端口不是默认的 ' + PORT + '，是被占用后顺延的。');
+          console.log('    如果你之前在 ' + PORT + ' 上登录过同步，这里要重新登录一次');
+          console.log('    （浏览器按端口区分存储，两个端口不共享登录态）。');
+        }
         console.log('  关闭这个窗口即可退出\n');
         /* 常驻进程的日常维护：回收站过期清理、备份裁剪、当日自动备份。
            unref 让定时器不拖住进程退出（停止脚本仍能立即关闭）。 */

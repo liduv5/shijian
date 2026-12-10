@@ -10,15 +10,31 @@ Set-Location -LiteralPath $base
 
 $port = 5173
 if ($env:PORT -and $env:PORT -match '^\d+$') { $port = [int]$env:PORT }
-$probe = "http://127.0.0.1:$port/api/state"
 
-# 1) 服务已在运行：直接退出，避免第二个 node 进程改同一份数据
-try {
-    $r = Invoke-WebRequest -Uri $probe -UseBasicParsing -TimeoutSec 2
-    if ($r.StatusCode -eq 200 -and ($r.Headers['Content-Type'] -match 'application/json')) {
-        exit 0
+# 1) 服务已在运行：直接退出，避免第二个 node 进程改同一份数据。
+#    2026-12-10 两处修正：
+#    a) 不能只探 $port 这一个端口。实例可能因端口被占顺延到 5174+，只查 5173 会判成
+#       「没在运行」，于是白起一个后端 —— 两个进程各持一份内存数据，保存时整份写盘会
+#       互相覆盖，实测丢笔记。扫描范围与 server.js 的顺延次数一致（5173..5184）。
+#       这条尤其重要：本脚本是「登录时自启」，最容易和随后手动打开的实例撞在一起。
+#    b) 探测目标从 /api/state 换成 /api/service-info。前者要把整库 filter 再
+#       JSON.stringify（实测 42 篇就 1MB+），服务正忙（persistNow 是同步写盘）时
+#       2 秒内答不出来就误判；后者只读 build.json 和几个 mtime，带 1.5s 缓存。
+#    判据与 server.js 的 probeShijian 保持一致：build + dir 都在才算拾笺，
+#    避免别的服务恰好占着这些端口时被误认成「已在运行」。
+function Test-Shijian {
+    param([int]$P)
+    try {
+        $r = Invoke-RestMethod -Uri ("http://127.0.0.1:{0}/api/service-info?t={1}" -f $P, [DateTime]::UtcNow.Ticks) -TimeoutSec 2
+        return [bool]($r -and $r.build -is [string] -and $r.dir -is [string])
+    } catch {
+        return $false
     }
-} catch { }
+}
+
+foreach ($p in (@($port) + @(5173..5184 | Where-Object { $_ -ne $port }))) {
+    if (Test-Shijian -P $p) { exit 0 }
+}
 
 # 2) 找 node.exe：随包 runtime → PATH → 标准安装目录 → WorkBuddy 内置运行时
 $cands = New-Object System.Collections.ArrayList
