@@ -2914,6 +2914,14 @@ html[data-theme="dark"] .sj-tip {
 .sync-sub { font-size: 12px; color: var(--text-3); margin-bottom: 12px; line-height: 1.6; }
 .sync-info { font-size: 12.5px; color: var(--text-2); margin-bottom: 12px; line-height: 1.7; }
 .sync-info b { color: var(--text); }
+/* 续期诊断：掉线时唯一能看见的成因说明。压成一行小字，不抢主提示的位置。 */
+.sync-diag {
+  font-size: 11.5px; color: var(--text-3); line-height: 1.6;
+  margin: -6px 0 12px; padding: 6px 10px;
+  border-left: 2px solid var(--line, rgba(0, 0, 0, 0.1));
+  background: var(--surface-2, rgba(0, 0, 0, 0.03)); border-radius: 0 8px 8px 0;
+  word-break: break-word;
+}
 /* 自动拉取：开关与最近一次结果，结果只在这里显示、不弹 toast */
 .sync-auto {
   display: flex; align-items: center; gap: 8px;

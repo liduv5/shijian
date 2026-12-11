@@ -221,6 +221,22 @@
       localStorage.setItem(DIAG_KEY, JSON.stringify(arr));
     } catch (_) { /* 存储不可用也不能因为记日志挡住恢复 */ }
   }
+  /* 把最近一条续期结果翻译成人话，显示在面板上。
+     只写 localStorage 等于没记 —— 桌面端是壳（WebView2），里面没有 F12，
+     用户永远看不到自己攒下的日志。掉线时能不能一眼分清「令牌被拒、只能重登」
+     和「凭据还在、点重连就好」，差别就在这行。 */
+  function diagLine() {
+    let arr = [];
+    try { arr = JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch (_) { return ''; }
+    if (!Array.isArray(arr) || !arr.length) return '';
+    const r = arr[arr.length - 1];
+    if (r.stage === 'ok') return '最近一次续期成功：' + fmtTime(r.at);
+    const why = r.verdict === 'rejected'
+      ? '服务端已不认这台设备的登录凭据（隔夜令牌过期），重新登录一次即可'
+      : '本地凭据还在，只是这次没续上，点「重新连接」通常就能恢复';
+    const tag = r.kind || r.code || '';
+    return '最近一次续期失败：' + fmtTime(r.at) + ' · ' + why + (tag ? '（' + tag + '）' : '');
+  }
   async function resumeSession(force) {
     resumeErr = null;
     /* 本来就没有凭据（从没登录 / 主动退出）：不用等三次，直接走登录表单 */
@@ -492,10 +508,12 @@
           '<button class="auth-btn ghost" id="syncLogout">退出登录</button>'
         : resumable
           ? '<div class="sync-info">登录态暂未恢复：<b>' + escapeHtml(savedEmail() || '上次登录的账号') + '</b><br>本地凭据还在，多半是这次续期被网络拦下。</div>' +
+            (diagLine() ? '<p class="sync-diag">' + escapeHtml(diagLine()) + '</p>' : '') +
             '<p class="auth-msg" id="syncMsg"></p>' +
             '<button class="auth-btn" id="syncResume">重新连接</button>' +
             '<button class="auth-btn ghost" id="syncRelogin">退出并重新登录</button>'
           : '<div class="sync-info">用 QQ 邮箱登录后，电脑和手机共用同一份笔记。</div>' +
+          (diagLine() ? '<p class="sync-diag">' + escapeHtml(diagLine()) + '</p>' : '') +
           '<div class="auth-tabs">' +
           '  <button type="button" class="auth-tab active" data-tab="otp">验证码登录</button>' +
           '  <button type="button" class="auth-tab" data-tab="pwd">口令登录</button>' +
@@ -503,7 +521,7 @@
           '<form id="syncLoginForm" novalidate>' +
           '  <label class="auth-label">QQ 邮箱</label>' +
           '  <div class="auth-row">' +
-          '    <input class="auth-input" id="syncEmail" type="email" inputmode="email" autocomplete="username" placeholder="123456@qq.com">' +
+          '    <input class="auth-input" id="syncEmail" type="email" inputmode="email" autocomplete="username" placeholder="123456@qq.com" value="' + escapeHtml(savedEmail()) + '">' +
           '    <button class="auth-btn ghost" type="button" id="syncCodeBtn">获取验证码</button>' +
           '  </div>' +
           '  <label class="auth-label">验证码</label>' +
@@ -514,7 +532,7 @@
           '<div id="pwdBox" class="hidden">' +
           '  <form id="syncPwdForm" novalidate>' +
           '    <label class="auth-label">QQ 邮箱</label>' +
-          '    <input class="auth-input" id="syncEmail2" type="email" inputmode="email" autocomplete="username" placeholder="123456@qq.com">' +
+          '    <input class="auth-input" id="syncEmail2" type="email" inputmode="email" autocomplete="username" placeholder="123456@qq.com" value="' + escapeHtml(savedEmail()) + '">' +
           '    <label class="auth-label">同步口令</label>' +
           '    <input class="auth-input" id="syncPwd" type="password" autocomplete="current-password" placeholder="设置过的同步口令">' +
           '    <p class="auth-msg" id="syncMsg2"></p>' +
@@ -1478,7 +1496,13 @@
     /* 续期失败多半是网络没就绪：一旦联网就补一次，别等用户手点 */
     window.addEventListener('online', () => { if (!session && hasStoredSession()) retryResume(); });
     cloud.auth.onAuthStateChange((e) => {
-      if (e === 'SIGNED_OUT') { session = null; localStorage.removeItem(LS_KEY); renderPanel(); return; }
+      /* SIGNED_OUT 有两种来源，这里都只清内存里的 session，不动记住的邮箱：
+         - 服务端拒绝续期（隔夜令牌过期）→ 用户只是要重新登录一次，
+           把邮箱一起删掉等于逼他重打一遍，而「有没有邮箱」本来就不该由它决定；
+         - 用户自己点退出 → 那条路径（doLogout）已经显式删了，语义没丢。
+         判「是不是主动退出」靠的是 hasStoredSession()（凭据在不在），
+         不是这个邮箱键，所以留着它不会影响任何判断。 */
+      if (e === 'SIGNED_OUT') { session = null; renderPanel(); return; }
       if (session && session.user) setTimeout(() => runAutoPull(true), 3000);
     });
     /* 给首屏渲染留时间，别一上来就整库重导入。force=true：开机这次不受

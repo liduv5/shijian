@@ -243,6 +243,22 @@
       localStorage.setItem(DIAG_KEY, JSON.stringify(arr));
     } catch (_) { /* 存储不可用也不能因为记日志挡住恢复 */ }
   }
+  /* 把最近一条续期结果翻译成人话，显示在面板上。桌面端是壳（WebView2）没有 F12，
+     只写 localStorage 等于没记；手机同样看不到。掉线时能不能一眼分清
+     「令牌被拒、只能重登」和「凭据还在、点重连就好」，全靠这一行。
+     与桌面端 sync.js 同名同实现。 */
+  function diagLine() {
+    let arr = [];
+    try { arr = JSON.parse(localStorage.getItem(DIAG_KEY) || '[]'); } catch (_) { return ''; }
+    if (!Array.isArray(arr) || !arr.length) return '';
+    const r = arr[arr.length - 1];
+    if (r.stage === 'ok') return '最近一次续期成功：' + fmtTime(r.at);
+    const why = r.verdict === 'rejected'
+      ? '服务端已不认这台设备的登录凭据（隔夜令牌过期），重新登录一次即可'
+      : '本地凭据还在，只是这次没续上，点「重新连接」通常就能恢复';
+    const tag = r.kind || r.code || '';
+    return '最近一次续期失败：' + fmtTime(r.at) + ' · ' + why + (tag ? '（' + tag + '）' : '');
+  }
   async function resumeSession(force) {
     resumeErr = null;
     /* 本来就没有凭据（从没登录 / 主动退出）：不用等三次，直接走登录表单 */
@@ -1086,10 +1102,12 @@
           '<button class="auth-btn ghost" id="syncLogout">退出登录</button>'
         : resumable
           ? '<div class="sync-info">登录态暂未恢复：<b>' + escapeHtml(savedEmail() || '上次登录的账号') + '</b><br>本地凭据还在，多半是这次续期被网络拦下。</div>' +
+            (diagLine() ? '<p class="sync-diag">' + escapeHtml(diagLine()) + '</p>' : '') +
             '<p class="auth-msg" id="syncMsg"></p>' +
             '<button class="auth-btn" id="syncResume">重新连接</button>' +
             '<button class="auth-btn ghost" id="syncRelogin">退出并重新登录</button>'
           : '<div class="sync-info">用 QQ 邮箱登录后，手机和电脑共用同一份笔记。</div>' +
+          (diagLine() ? '<p class="sync-diag">' + escapeHtml(diagLine()) + '</p>' : '') +
           '<div class="auth-tabs">' +
           '  <button type="button" class="auth-tab active" data-tab="otp">验证码登录</button>' +
           '  <button type="button" class="auth-tab" data-tab="pwd">口令登录</button>' +
@@ -1098,7 +1116,7 @@
           '<form id="syncLoginForm" novalidate>' +
           '  <label class="auth-label">QQ 邮箱</label>' +
           '  <div class="auth-row">' +
-          '    <input class="auth-input" id="syncEmail" type="email" inputmode="email" autocomplete="username" placeholder="123456@qq.com">' +
+          '    <input class="auth-input" id="syncEmail" type="email" inputmode="email" autocomplete="username" placeholder="123456@qq.com" value="' + escapeHtml(savedEmail()) + '">' +
           '    <button class="auth-btn ghost" type="button" id="syncCodeBtn">获取验证码</button>' +
           '  </div>' +
           '  <label class="auth-label">验证码</label>' +
@@ -1109,7 +1127,7 @@
           '<div id="pwdBox" class="hidden">' +
           '  <form id="syncPwdForm" novalidate>' +
           '    <label class="auth-label">QQ 邮箱</label>' +
-          '    <input class="auth-input" id="syncEmail2" type="email" inputmode="email" autocomplete="username" placeholder="123456@qq.com">' +
+          '    <input class="auth-input" id="syncEmail2" type="email" inputmode="email" autocomplete="username" placeholder="123456@qq.com" value="' + escapeHtml(savedEmail()) + '">' +
           '    <label class="auth-label">同步口令</label>' +
           '    <input class="auth-input" id="syncPwd" type="password" autocomplete="current-password" placeholder="设置过的同步口令">' +
           '    <p class="auth-msg" id="syncMsg2"></p>' +
@@ -2204,7 +2222,11 @@
     /* 续期失败多半是网络没就绪：一旦联网就补一次，别等用户手点 */
     window.addEventListener('online', () => { if (!session && hasStoredSession()) retryResume(); });
     cloud.auth.onAuthStateChange((e) => {
-      if (e === 'SIGNED_OUT') { session = null; localStorage.removeItem(LS_EMAIL); renderPanel(); return; }
+      /* 与桌面端 sync.js 同步的改动：SIGNED_OUT 只清内存里的 session，不动记住的邮箱。
+         服务端拒绝续期（隔夜令牌过期）时用户只是要重新登录一次，把邮箱一起删掉
+         等于逼他重打一遍；主动退出那条路径（doLogout）自己会删，语义没丢。
+         「是不是主动退出」判的是 hasStoredSession()，不是这个邮箱键。 */
+      if (e === 'SIGNED_OUT') { session = null; renderPanel(); return; }
       /* 登录态刚恢复时上面那次 getSession 可能还是空的，这里补一次自动拉取 */
       if (session && session.user) setTimeout(runAutoPull, 3000);
     });
