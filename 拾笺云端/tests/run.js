@@ -685,6 +685,11 @@ ok('写正文时图片保持图片：手机端进编辑先转富文本，不再�
   /#richPane img\.sj-img-sel \{ outline: 2px solid var\(--accent\)/.test(styleSrc) &&
   /\.sj-img-bar \{[\s\S]{0,180}position: fixed; z-index: 63/.test(styleSrc));
 
+ok('保存前把内联 base64 图挪成附件（与桌面端同名同实现）',
+  /async function externalizeInlineImgs\(html, note\)/.test(appSrc) &&
+  /querySelectorAll\('img\[src\^="data:image"\]'\)/.test(appSrc) &&
+  /note\.content = await externalizeInlineImgs\(note\.content, note\)/.test(appSrc));
+
 ok('编辑态：紧凑头部、隐藏四宫格底栏、露出编辑工具条',
   /body\.sj-note-edit \.editor-head \{ display: none; \}/.test(styleSrc) &&
   /body\.sj-note-edit \.sj-detail-bar \{ display: none !important; \}/.test(styleSrc) &&

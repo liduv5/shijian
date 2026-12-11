@@ -2003,6 +2003,45 @@ window.addEventListener('hashchange', () => {
     return box.innerHTML;
   }
 
+  /* 内联 base64 图片外迁：正文里带 data:image 的图整天跟着笔记存进库，
+     一次保存就在云端留一份旧副本（TOAST），云数据库越用越胖、资源点也白烧。
+     这里在落盘前把每张内联图上传成附件、换成 /api/files/<id>：
+     体积从「每篇笔记」挪到「一份附件」，保存多少次都只占一份。
+     任何入口（导入 Markdown、旧数据、云端拉回）都会在保存时被兜一次。
+     上传失败就原样留着——宁可占地方，也不能把图弄丢。 */
+  async function externalizeInlineImgs(html, note) {
+    if (!note || !html || html.indexOf('data:image') < 0) return html;
+    const wrap = document.createElement('div');
+    wrap.innerHTML = html;
+    const imgs = Array.prototype.slice.call(wrap.querySelectorAll('img[src^="data:image"]'));
+    if (!imgs.length) return html;
+    const pane = document.getElementById('richPane');
+    for (const img of imgs) {
+      const src = img.getAttribute('src') || '';
+      const type = (src.slice(5).split(';')[0] || 'image/png').toLowerCase();
+      const ext = { 'image/jpeg': 'jpg', 'image/jpg': 'jpg', 'image/png': 'png',
+        'image/gif': 'gif', 'image/webp': 'webp' }[type] || 'png';
+      try {
+        const att = await api(`/api/notes/${note.id}/attachments`, {
+          method: 'POST',
+          body: { name: `图片-${Date.now()}.${ext}`, type, data: src },
+        });
+        note.attachments.push(att);
+        const url = '/api/files/' + att.id;
+        img.setAttribute('src', url);
+        img.removeAttribute('data-img-idx');
+        img.classList.remove('sj-img-picked');
+        /* 编辑区里那张还是 base64：不同步改掉，下一次输入又把原样写回去 */
+        if (pane) {
+          Array.prototype.slice.call(pane.querySelectorAll('img')).forEach((live) => {
+            if (live.getAttribute('src') === src) live.setAttribute('src', url);
+          });
+        }
+      } catch (_) { /* 传不上去就留着 */ }
+    }
+    return wrap.innerHTML;
+  }
+
   /* 保存：编辑期间只标脏、不写盘；离开编辑页时统一落盘。
      快照用来识别「改完又改回原样」——内容和已存版本一致就不写盘。
      编辑模式属于视图状态：切换只改显示，不写回笔记、不标脏。 */
@@ -2043,6 +2082,8 @@ window.addEventListener('hashchange', () => {
     state.dirty = false;
     setSaveState('saving');
     try {
+      /* 落盘前把内联 base64 图挪成附件，云库里只留一份 */
+      note.content = await externalizeInlineImgs(note.content, note);
       const updated = await api(`/api/notes/${note.id}`, {
         method: 'PATCH',
         body: {

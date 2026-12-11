@@ -489,6 +489,14 @@ ok('导出 Word：data: 图片自己解 base64，不走 fetch',
   && /img\.__docx = \{ data: bytes/.test(exportJs));
 ok('导出 Word：<div> 里单独一张图也插进正文',
   /const imgs = Array\.from\(child\.querySelectorAll\('img'\)\);[\s\S]{0,220}imgs\.forEach\(\(img\) => out\.push\(imageParagraph\(img\)\)\)/.test(exportJs));
+/* 内联 base64 图跟着正文进出库最费云端：每存一次就多一份 TOAST 副本，
+   云库越用越胖。落盘前统一挪成附件，正文只留 /api/files/<id>。 */
+ok('保存前把内联 base64 图挪成附件，正文只留 /api/files/<id>',
+  /async function externalizeInlineImgs\(html, note\)/.test(js)
+  && /querySelectorAll\('img\[src\^="data:image"\]'\)/.test(js)
+  && /note\.content = await externalizeInlineImgs\(note\.content, note\)/.test(js)
+  && /const url = '\/api\/files\/' \+ att\.id;/.test(js)
+  && /img\.setAttribute\('src', url\)/.test(js));
 ok('导出备份先问保存位置，没有 showSaveFilePicker 才回退下载',
   /function pickSaveHandle\(/.test(exportJs) && /showSaveFilePicker/.test(exportJs)
   && /pickSaveHandle\(name, \{ types: \[\{ description: '拾笺备份'/.test(js)
