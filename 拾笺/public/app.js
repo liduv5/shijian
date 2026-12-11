@@ -4097,6 +4097,35 @@ window.addEventListener('hashchange', () => {
     sel.addRange(after);
   }
 
+  /* 普通段落里回车只断行、不新开段落。
+     contenteditable 默认的回车会把光标后面的内容拆成新的 <p>，而正文样式给
+     每个 <p> 都留了段距 —— 诗句、清单这种「一行一句」的内容就成了行行多出
+     空隙（2026-12-11 用户反馈的正是这个）。这里改成软换行 <br>：想要段落
+     间距时再按一次回车得一个空行，等于手动加段距。
+     标题 / 引用 / 列表 / 代码块各有自己的回车语义，由前面的 handler 接管。 */
+  function handleSoftEnter(e) {
+    const pane = $('#richPane');
+    if (!pane || !pane.contains(e.target)) return false;
+    const sel = window.getSelection();
+    if (!sel || !sel.rangeCount) return false;
+    const range = sel.getRangeAt(0);
+    /* 有选区时回车是「替换这一段」，交给浏览器默认 */
+    if (!range.collapsed) return false;
+    const block = closestBlock(range.startContainer);
+    if (!block || block.nodeName !== 'P') return false;
+    for (let el = block.parentElement; el && el !== pane; el = el.parentElement) {
+      if (/^(LI|BLOCKQUOTE|PRE|H[1-6])$/.test(el.nodeName)) return false;
+    }
+    e.preventDefault();
+    /* insertLineBreak 是浏览器自己的软换行：段尾会自动补一个落脚的 <br>，
+       接着打字时那个多余 <br> 会被吃掉，撤销栈也照常记录。 */
+    let ok = false;
+    try { ok = document.execCommand('insertLineBreak', false, null); } catch (_) { ok = false; }
+    if (!ok) softBreak(range);
+    onRichInput();
+    return true;
+  }
+
   /**
    * 引用内分段：把光标后的内容切到新段落，新段落仍留在**同一个引用块**里。
    * 不接管的话，浏览器会拆成两个相邻 blockquote，转 Markdown 会多出 "> " 空行。
@@ -4621,7 +4650,8 @@ window.addEventListener('hashchange', () => {
     if (handleInInlineCode(e)) return;
     if (handleInHeading(e)) return;
     if (handleInCodeBlock(e)) return;
-    handleInQuote(e);
+    if (handleInQuote(e)) return;
+    handleSoftEnter(e);
   });
   /* 点空白处 / 点胶囊外侧：把光标从胶囊或引用里捞出来 */
   $('#richPane').addEventListener('click', fixClickCaret);

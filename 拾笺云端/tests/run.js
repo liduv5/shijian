@@ -614,6 +614,11 @@ ok('云端换块／落盘都拆平嵌套 p，函数体与桌面逐字一致',
   && /if \(cmd === 'formatBlock'\) flattenNestedParagraphs\(pane\);/.test(appSrc)
   && /const box = el\.cloneNode\(true\);[\s\S]{0,200}flattenNestedParagraphs\(box\)/.test(appSrc));
 
+/* 手机端与桌面同一套回车语义：普通段落里回车 = 软换行，不新开段落 */
+ok('云端普通段落回车也只插软换行（与桌面逐字一致）',
+  /function handleSoftEnter\(e\) \{[\s\S]{0,1200}insertLineBreak[\s\S]{0,200}softBreak\(range\)/.test(appSrc)
+  && /if \(handleInQuote\(e\)\) return;\s*\r?\n\s*handleSoftEnter\(e\);/.test(appSrc));
+
 ok('打开笔记默认阅读态、点正文才进编辑态（draft 直接进编辑）',
   appSrc.indexOf('function setNoteMode(mode, point') >= 0 &&
   appSrc.indexOf("document.body.classList.toggle('sj-note-edit', edit)") >= 0 &&
