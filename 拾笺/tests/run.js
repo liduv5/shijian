@@ -570,7 +570,25 @@ ok('按钮上写的是光标所在的块名，光标一动就跟着换',
   /function paintBlockLabel\(\)[\s\S]{0,320}blockTagAtCaret\(\)/.test(js)
   && /function syncUI\(\) \{[\s\S]{0,200}?paintBlockLabel\(\);/.test(js));
 ok('换块后光标落到新块末尾（旧节点换掉后 caretToBlockEnd 会空转）',
-  /function applyBlockTag\([\s\S]{0,700}const now = window\.getSelection\(\);[\s\S]{0,260}caretToBlockEnd\(closestBlock\(r\.startContainer\)\)/.test(js));
+  /* 2026-12-11：applyBlockTag 多了「已是正文就跳过」的判定，源码距离涨到
+     ~970，窗口放宽到 1200；断言本身（换块后落到新块末尾）没变。 */
+  /function applyBlockTag\([\s\S]{0,1200}const now = window\.getSelection\(\);[\s\S]{0,260}caretToBlockEnd\(closestBlock\(r\.startContainer\)\)/.test(js));
+
+/* 2026-12-11：「正文」= formatBlock('<p>')。块本来就是 <p> 时浏览器不替换，
+   而是把光标后面的内容再包一层 <p>（<p>A<br><p>B</p></p>），每点一次就多
+   一段 16px 空隙，重开笔记又被解析成多个 <p>。两条守卫：
+   ① 已是正文 → 直接返回，不调 formatBlock；顺手拆平旧数据的嵌套；
+   ② 落盘前拆平，库里的结构永远是裸 <p> + <br>。 */
+ok('点正文：块已是段落就什么都不做，只把旧嵌套拆平',
+  /if \(tag === 'p' && block && block\.nodeName === 'P' && sameBlock\) \{[\s\S]{0,120}flattenNestedParagraphs\(pane\)[\s\S]{0,120}return;/.test(js)
+  && /const sameBlock = collapsed \|\| closestBlock\(range\.endContainer\) === block;/.test(js));
+ok('换块／落盘都会拆平嵌套 p，且该函数两端逐字一致',
+  /function flattenNestedParagraphs\(root\) \{[\s\S]{0,200}root\.querySelector\('p p'\)/.test(js)
+  && /document\.execCommand\('formatBlock'[\s\S]{0,200}flattenNestedParagraphs\(pane\)/.test(js)
+  && /const box = el\.cloneNode\(true\);[\s\S]{0,200}flattenNestedParagraphs\(box\)/.test(js)
+  && /\{ label: '设为正文', onClick: \(\) => applyBlockTag\('p'\) \}/.test(js));
+ok('菜单里的正文与工具栏走同一个入口，不再直接 exec formatBlock',
+  !/label: '设为正文', onClick: \(\) => exec\('formatBlock', '<p>'\)/.test(js));
 ok('有文字背景色按钮，走 hiliteColor（styleWithCSS=true）',
   /'文字背景色', \(\) => toggleColorPop\(bgBtn, 'bg'\)/.test(js)
   && /execCommand\('hiliteColor', false, color\)/.test(js)

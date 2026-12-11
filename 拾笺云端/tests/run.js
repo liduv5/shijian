@@ -603,6 +603,17 @@ ok('手机详情页有阅读/编辑两态的结构：返回头部、分类胶囊
   indexSrc.indexOf('id="sjEditBar"') >= 0 &&
   indexSrc.indexOf('data-act="fmt"') >= 0);
 
+/* 2026-12-11：云端工具栏/右键的「正文」都走 exec('formatBlock','<p>')。
+   块本来就是 <p> 时 Chrome 会再包一层 <p>，点一次多一段空隙 —— 形没变就
+   直接返回，只把旧数据里的嵌套拆平；落盘前再拆一次，库里结构统一。 */
+ok('云端点正文：块已是段落就什么都不做，只把旧嵌套拆平',
+  /if \(cmd === 'formatBlock' && \/\^<p>\$\/i\.test\(String\(value\)\)\) \{[\s\S]{0,320}block0\.nodeName === 'P'[\s\S]{0,160}flattenNestedParagraphs\(pane\)/.test(appSrc)
+  && /flattenNestedParagraphs\(pane\)[\s\S]{0,120}revealSelection\(\); refreshCaret\(\);/.test(appSrc));
+ok('云端换块／落盘都拆平嵌套 p，函数体与桌面逐字一致',
+  /function flattenNestedParagraphs\(root\) \{[\s\S]{0,200}root\.querySelector\('p p'\)/.test(appSrc)
+  && /if \(cmd === 'formatBlock'\) flattenNestedParagraphs\(pane\);/.test(appSrc)
+  && /const box = el\.cloneNode\(true\);[\s\S]{0,200}flattenNestedParagraphs\(box\)/.test(appSrc));
+
 ok('打开笔记默认阅读态、点正文才进编辑态（draft 直接进编辑）',
   appSrc.indexOf('function setNoteMode(mode, point') >= 0 &&
   appSrc.indexOf("document.body.classList.toggle('sj-note-edit', edit)") >= 0 &&

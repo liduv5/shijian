@@ -2332,6 +2332,9 @@ window.addEventListener('hashchange', () => {
     const el = rootEl || $('#richPane');
     if (!el) return '';
     const box = el.cloneNode(true);
+    /* 早期点「正文」套出来的嵌套 <p> 在落盘前拆平：库里的结构永远干净，
+       重开、手机端读到的都是同一套裸 <p> + <br>。 */
+    flattenNestedParagraphs(box);
     /* 点空白处落的临时空行：没写字就不入库，写过字就摘掉标记 */
     box.querySelectorAll('p[data-sj-temp]').forEach((p) => {
       if (isEmptyBlock(p)) p.remove();
@@ -3419,17 +3422,54 @@ window.addEventListener('hashchange', () => {
     });
   }
 
+  /* 拆平非法的「段落套段落」：块已经是 <p> 时再点一次「正文」，浏览器不会
+     替换，而是把光标后面的内容再包一层 <p>（<p>A<br><p>B</p></p>）——
+     DOM 上是嵌套、样式却是两个各带下边距的段，点一次多一段空隙，
+     重开笔记又因容错解析变回三块。这里把内层 <p> 解包成兄弟节点，
+     缺断行就补一个 <br>，视觉上仍是同一段里的软换行。
+     blockquote / li 里的 <p> 是合法结构，只认「外层也是 <p>」这一种。
+     返回拆掉的层数，调用方据此决定要不要标脏。 */
+  function flattenNestedParagraphs(root) {
+    if (!root) return 0;
+    let fixed = 0;
+    for (let guard = 0; guard < 500; guard++) {
+      const inner = root.querySelector('p p');
+      if (!inner) break;
+      /* 段首第一个子节点不用补断行，补了会多出一个空行 */
+      const prev = inner.previousSibling;
+      const soft = !prev || prev.nodeName === 'BR'
+        || (prev.nodeType === 3 && !prev.nodeValue.trim());
+      if (!soft) inner.parentNode.insertBefore(document.createElement('br'), inner);
+      while (inner.firstChild) inner.parentNode.insertBefore(inner.firstChild, inner);
+      inner.remove();
+      fixed++;
+    }
+    return fixed;
+  }
+
   function applyBlockTag(tag) {
     const pane = $('#richPane');
     if (!pane) return;
     prepareRange();
     const sel = window.getSelection();
     if (!sel || !sel.rangeCount) return;
-    const collapsed = sel.getRangeAt(0).collapsed;
+    const range = sel.getRangeAt(0);
+    const collapsed = range.collapsed;
+    /* 已经是正文就什么都不做：见 flattenNestedParagraphs 上面的注释，
+       块本来就是 <p> 时再执行 formatBlock 只会多套一层。形没变，
+       只把旧数据里的嵌套拆平，光标原地不动。 */
+    const block = closestBlock(range.startContainer);
+    const sameBlock = collapsed || closestBlock(range.endContainer) === block;
+    if (tag === 'p' && block && block.nodeName === 'P' && sameBlock) {
+      if (flattenNestedParagraphs(pane)) onRichInput();
+      return;
+    }
     try { document.execCommand('styleWithCSS', false, false); } catch (_) {}
     document.execCommand('formatBlock', false, '<' + tag + '>');
     /* 换块会把原来的 p 整个换掉：光标要重新落到「新的那个块」的末尾，
-       还拿着旧节点的话 caretToBlockEnd 直接什么都不做。 */
+       还拿着旧节点的话 caretToBlockEnd 直接什么都不做。
+       换块自己也可能再套一层 p，落光标前先拆平。 */
+    flattenNestedParagraphs(pane);
     const now = window.getSelection();
     if (now && now.rangeCount) {
       const r = now.getRangeAt(0);
@@ -6089,7 +6129,7 @@ window.addEventListener('hashchange', () => {
       { sep: true },
       { label: '设为标题 1', onClick: () => exec('formatBlock', '<h1>') },
       { label: '设为标题 2', onClick: () => exec('formatBlock', '<h2>') },
-      { label: '设为正文', onClick: () => exec('formatBlock', '<p>') },
+      { label: '设为正文', onClick: () => applyBlockTag('p') },
       { sep: true },
       { label: '插入链接', icon: I.link, onClick: () => {
         const url = prompt('请输入链接地址', 'https://');
