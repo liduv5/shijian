@@ -1455,6 +1455,7 @@ html[data-theme="dark"] .tb-select {
 .tb-block-h5 { font-size: 12.5px; }
 .tb-block-sep { height: 1px; margin: 4px 6px; background: var(--border); }
 .tb-block-p .tb-block-h { font-size: 13px; font-weight: 500; }
+.tb-block-act .tb-block-h { font-size: 13px; font-weight: 500; color: var(--text-2); }
 
 /* 编辑主体 */
 .editor-body {

@@ -620,6 +620,11 @@ ok('云端回车双键位与桌面逐字一致（Enter 新段落 / Shift+Enter �
   && /if \(handleInQuote\(e\)\) return;\s*\r?\n\s*handleSoftEnter\(e\);/.test(appSrc)
   && /function handleInHeading\(e\) \{[\s\S]{0,160}if \(e\.shiftKey\) return false;/.test(appSrc));
 
+ok('云端工具栏与右键菜单也有「连排」（函数体同桌面）',
+  /function mergeParagraphsToBreaks\(pane\) \{[\s\S]{0,700}lead\.appendChild\(document\.createElement\('br'\)\)[\s\S]{0,300}el\.remove\(\)/.test(appSrc)
+  && /'连排：把相邻段落并成一段', \(\) => mergeSelectionParagraphs\(\)/.test(appSrc)
+  && /label: '连排（相邻段落并成一段）', onClick: \(\) => mergeSelectionParagraphs\(\)/.test(appSrc));
+
 ok('打开笔记默认阅读态、点正文才进编辑态（draft 直接进编辑）',
   appSrc.indexOf('function setNoteMode(mode, point') >= 0 &&
   appSrc.indexOf("document.body.classList.toggle('sj-note-edit', edit)") >= 0 &&

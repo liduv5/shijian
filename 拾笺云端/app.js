@@ -2443,6 +2443,7 @@ window.addEventListener('hashchange', () => {
     btn('<span class="tb-text">H2</span>', '二级标题', () => exec('formatBlock', '<h2>'));
     btn('<span class="tb-text">H3</span>', '三级标题', () => exec('formatBlock', '<h3>'));
     btn('<span class="tb-text">¶</span>', '正文', () => exec('formatBlock', '<p>'));
+    btn('<span class="tb-text">连排</span>', '连排：把相邻段落并成一段', () => mergeSelectionParagraphs());
     sep();
     btn(I.list, '无序列表', () => exec('insertUnorderedList'));
     btn(I.listOrdered, '有序列表', () => exec('insertOrderedList'));
@@ -2763,6 +2764,39 @@ window.addEventListener('hashchange', () => {
     }
     return fixed;
   }
+  /* 连排：把正文里**连续的顶层 <p>** 合并成一段，段与段之间用 <br> 连接。
+     空段落只贡献一个 <br>（等于保留一行空隙），其余块（标题 / 引用 / 列表 /
+     表格 / 代码 / 图片包装）原样不动，遇到就重新起一组。返回合并掉的段落数。
+     用途：老笔记或外部粘贴进来的内容常常是「一行一段」，看着行行有间距，
+     一键压成段内换行就回到连排。 */
+  function mergeParagraphsToBreaks(pane) {
+    if (!pane) return 0;
+    let merged = 0;
+    let lead = null;
+    Array.from(pane.children).forEach((el) => {
+      if (el.nodeName !== 'P') { lead = null; return; }
+      flattenNestedParagraphs(el);
+      if (!lead) { lead = el; return; }
+      const bare = !el.textContent.replace(/[\s\u00a0\u200b]+/g, '')
+        && !el.querySelector('img,video,table,hr');
+      lead.appendChild(document.createElement('br'));
+      if (!bare) while (el.firstChild) lead.appendChild(el.firstChild);
+      el.remove();
+      merged++;
+    });
+    return merged;
+  }
+
+  /* 「连排」的统一入口：改完 DOM 交给 onRichInput，入库与撤销栈一并走正常通道。 */
+  function mergeSelectionParagraphs() {
+    const pane = $('#richPane');
+    if (!pane) return;
+    const n = mergeParagraphsToBreaks(pane);
+    if (!n) { toast('没有相邻段落可以合并'); return; }
+    onRichInput();
+    toast('已把 ' + n + ' 处段落压成换行');
+  }
+
 
   function exec(cmd, value) {
     const pane = $('#richPane');
@@ -6011,6 +6045,7 @@ function unwrapInlineCode(code) {
       { label: '设为标题 1', onClick: () => exec('formatBlock', '<h1>') },
       { label: '设为标题 2', onClick: () => exec('formatBlock', '<h2>') },
       { label: '设为正文', onClick: () => exec('formatBlock', '<p>') },
+      { label: '连排（相邻段落并成一段）', onClick: () => mergeSelectionParagraphs() },
       { sep: true },
       { label: '插入链接', icon: I.link, onClick: () => {
         const url = prompt('请输入链接地址', 'https://');

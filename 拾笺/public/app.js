@@ -3196,11 +3196,17 @@ window.addEventListener('hashchange', () => {
         + `<span class="tb-block-h tb-block-${tag}">${label}</span></button>`;
     }).join('') + `<button type="button" class="tb-block-item tb-block-p${cur === 'p' ? ' on' : ''}" data-block="p">`
       + `<span class="tb-block-chk">${cur === 'p' ? '✓' : ''}</span>`
-      + '<span class="tb-block-h">正文</span></button>';
+      + '<span class="tb-block-h">正文</span></button>'
+      + '<div class="tb-block-sep"></div>'
+      + '<button type="button" class="tb-block-item tb-block-act" data-block-action="merge">'
+      + '<span class="tb-block-chk"></span>'
+      + '<span class="tb-block-h">连排（合并段落）</span></button>';
     /* 菜单在正文外面，mousedown 必须拦下：否则点一下就丢焦点、选区变灰，
        格式落不到刚才选中的那段字上。 */
     pop.addEventListener('mousedown', (e) => e.preventDefault());
     pop.addEventListener('click', (e) => {
+      const act = e.target.closest('[data-block-action]');
+      if (act) { closeBlockPop(); mergeSelectionParagraphs(); return; }
       const it = e.target.closest('[data-block]');
       if (!it) return;
       applyBlockTag(it.dataset.block);
@@ -3446,6 +3452,39 @@ window.addEventListener('hashchange', () => {
     }
     return fixed;
   }
+  /* 连排：把正文里**连续的顶层 <p>** 合并成一段，段与段之间用 <br> 连接。
+     空段落只贡献一个 <br>（等于保留一行空隙），其余块（标题 / 引用 / 列表 /
+     表格 / 代码 / 图片包装）原样不动，遇到就重新起一组。返回合并掉的段落数。
+     用途：老笔记或外部粘贴进来的内容常常是「一行一段」，看着行行有间距，
+     一键压成段内换行就回到连排。 */
+  function mergeParagraphsToBreaks(pane) {
+    if (!pane) return 0;
+    let merged = 0;
+    let lead = null;
+    Array.from(pane.children).forEach((el) => {
+      if (el.nodeName !== 'P') { lead = null; return; }
+      flattenNestedParagraphs(el);
+      if (!lead) { lead = el; return; }
+      const bare = !el.textContent.replace(/[\s\u00a0\u200b]+/g, '')
+        && !el.querySelector('img,video,table,hr');
+      lead.appendChild(document.createElement('br'));
+      if (!bare) while (el.firstChild) lead.appendChild(el.firstChild);
+      el.remove();
+      merged++;
+    });
+    return merged;
+  }
+
+  /* 「连排」的统一入口：改完 DOM 交给 onRichInput，入库与撤销栈一并走正常通道。 */
+  function mergeSelectionParagraphs() {
+    const pane = $('#richPane');
+    if (!pane) return;
+    const n = mergeParagraphsToBreaks(pane);
+    if (!n) { toast('没有相邻段落可以合并'); return; }
+    onRichInput();
+    toast('已把 ' + n + ' 处段落压成换行');
+  }
+
 
   function applyBlockTag(tag) {
     const pane = $('#richPane');
@@ -6163,6 +6202,7 @@ window.addEventListener('hashchange', () => {
       { label: '设为标题 1', onClick: () => exec('formatBlock', '<h1>') },
       { label: '设为标题 2', onClick: () => exec('formatBlock', '<h2>') },
       { label: '设为正文', onClick: () => applyBlockTag('p') },
+      { label: '连排（相邻段落并成一段）', onClick: () => mergeSelectionParagraphs() },
       { sep: true },
       { label: '插入链接', icon: I.link, onClick: () => {
         const url = prompt('请输入链接地址', 'https://');
