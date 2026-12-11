@@ -497,6 +497,11 @@ ok('保存前把内联 base64 图挪成附件，正文只留 /api/files/<id>',
   && /note\.content = await externalizeInlineImgs\(note\.content, note\)/.test(js)
   && /const url = '\/api\/files\/' \+ att\.id;/.test(js)
   && /img\.setAttribute\('src', url\)/.test(js));
+/* 撤销栈存的是保存前的 HTML，那张图还是 base64。不同步改掉，用户一撤销正文就
+   退回 base64，下次保存又外迁出一份新附件——省下的空间被吃回去还多一个孤儿。 */
+ok('外迁后同步改写撤销栈，撤销不会把 base64 带回正文',
+  /richHist\[h\] = richHist\[h\]\.split\(src\)\.join\(url\)/.test(js)
+  && /if \(richHist && richHist\.length\)/.test(js));
 ok('导出备份先问保存位置，没有 showSaveFilePicker 才回退下载',
   /function pickSaveHandle\(/.test(exportJs) && /showSaveFilePicker/.test(exportJs)
   && /pickSaveHandle\(name, \{ types: \[\{ description: '拾笺备份'/.test(js)

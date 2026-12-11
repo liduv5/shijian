@@ -690,6 +690,12 @@ ok('保存前把内联 base64 图挪成附件（与桌面端同名同实现）',
   /querySelectorAll\('img\[src\^="data:image"\]'\)/.test(appSrc) &&
   /note\.content = await externalizeInlineImgs\(note\.content, note\)/.test(appSrc));
 
+/* 与桌面端同名同实现：撤销栈里那张图仍是 base64，不同步改掉，撤销就会把它带回
+   正文，下次保存再外迁一份，省下的空间被吃回去。 */
+ok('外迁后同步改写撤销栈，撤销不会把 base64 带回正文（与桌面端同名同实现）',
+  /richHist\[h\] = richHist\[h\]\.split\(src\)\.join\(url\)/.test(appSrc) &&
+  /if \(richHist && richHist\.length\)/.test(appSrc));
+
 ok('编辑态：紧凑头部、隐藏四宫格底栏、露出编辑工具条',
   /body\.sj-note-edit \.editor-head \{ display: none; \}/.test(styleSrc) &&
   /body\.sj-note-edit \.sj-detail-bar \{ display: none !important; \}/.test(styleSrc) &&

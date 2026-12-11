@@ -2375,6 +2375,18 @@ window.addEventListener('hashchange', () => {
             if (live.getAttribute('src') === src) live.setAttribute('src', url);
           });
         }
+        /* 撤销栈里存的是保存前的 HTML，那张图仍是 base64。不改掉它，用户一撤销
+           正文就退回 base64，下一次保存又把它外迁成一份新附件——这次外迁省下的
+           空间被原样吃回去，还多留一个没人引用的孤儿附件。
+           base64 串又长又唯一，整串替换不会误伤别的属性；只换 src 值，不动结构，
+           所以撤销「删掉这张图」的能力仍然保留（那一步的快照里根本没有它）。 */
+        if (richHist && richHist.length) {
+          for (let h = 0; h < richHist.length; h++) {
+            if (richHist[h] && richHist[h].indexOf(src) >= 0) {
+              richHist[h] = richHist[h].split(src).join(url);
+            }
+          }
+        }
       } catch (_) { /* 传不上去就留着 */ }
     }
     return wrap.innerHTML;
