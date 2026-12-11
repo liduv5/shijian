@@ -197,18 +197,59 @@
      force：用户手动点「重新连接」时用，走 refreshSession() 绕开 60 秒冷却。 */
   const RESUME_GAPS = [0, 1000, 3000];
   let resumeErr = null;
+  /* 打开面板触发的自动重连节流：refresh 每次都会轮换令牌，
+     密集重放旧令牌有被服务端判重放的风险，30 秒内只补一次。 */
+  let autoResumeAt = 0;
+  /* 续期现场：SDK 的失败是静默的（既不带 error 也不抛错），掉线后本地什么都查不到。
+     这里把每次恢复的结果记进环形日志（最近 10 条），下次掉线能直接看出是
+     服务端拒绝（invalid_grant）、网络不通，还是本地凭据没了。 */
+  const DIAG_KEY = 'sj_refresh_log';
+  function diagError(err) {
+    if (!err) return { kind: '', code: '', status: 0, msg: '' };
+    return {
+      kind: err.kind || '',
+      code: err.code || '',
+      status: err.status || 0,
+      msg: String(err.message || err).slice(0, 60),
+    };
+  }
+  function logRefresh(stage, info) {
+    try {
+      const arr = JSON.parse(localStorage.getItem(DIAG_KEY) || '[]');
+      arr.push(Object.assign({ at: Date.now(), stage: stage }, info));
+      while (arr.length > 10) arr.shift();
+      localStorage.setItem(DIAG_KEY, JSON.stringify(arr));
+    } catch (_) { /* 存储不可用也不能因为记日志挡住恢复 */ }
+  }
   async function resumeSession(force) {
     resumeErr = null;
+    /* 本来就没有凭据（从没登录 / 主动退出）：不用等三次，直接走登录表单 */
+    const before = hasStoredSession();
+    if (!before) return null;
     for (let i = 0; i < RESUME_GAPS.length; i++) {
       if (RESUME_GAPS[i]) await new Promise((r) => setTimeout(r, RESUME_GAPS[i]));
       try {
         const useForce = i === 0 && force && typeof cloud.auth.refreshSession === 'function';
         const r = await (useForce ? cloud.auth.refreshSession() : cloud.auth.getSession());
         const s = normSession(r);
-        if (s && s.user) return s;
+        if (s && s.user) {
+          logRefresh('ok', { try: i, force: !!force });
+          return s;
+        }
         if (r && r.error) resumeErr = r.error;
       } catch (e) { resumeErr = e; /* 续期抛错也走下一次，不往上层扔 */ }
+      /* 凭据在这一次尝试后就不见了 = SDK 判定被服务端拒绝（abandon 清存储）。
+         SDK 的失败是静默的，拿不到 401 原文，但「凭据被清」本身就是结论；
+         再重试既没意义，还白等 3 秒。 */
+      if (!hasStoredSession()) break;
+      logRefresh('try', Object.assign({ try: i, force: !!force }, diagError(resumeErr)));
     }
+    const store = hasStoredSession();
+    logRefresh('fail', Object.assign({
+      force: !!force,
+      store: store,
+      verdict: store ? 'unconfirmed' : 'rejected',
+    }, diagError(resumeErr)));
     return null;
   }
   /* 本地还留着上次登录的邮箱 = 不是主动退出 */
@@ -411,6 +452,12 @@
     lastMsg = ''; lastKind = '';
     ensurePanel().classList.remove('hidden');
     await renderPanel();
+    /* 凭据还在、只是启动那几秒没恢复出来（开机时网络常常比壳慢）：
+       打开面板就补一次，别让人对着「重新连接」自己点。成功会重渲染。 */
+    if (!session && hasStoredSession() && Date.now() - autoResumeAt > 30000) {
+      autoResumeAt = Date.now();
+      retryResume(true);
+    }
   }
   function closePanel() {
     cancelAutoClose();
@@ -1437,6 +1484,12 @@
     /* 给首屏渲染留时间，别一上来就整库重导入。force=true：开机这次不受
        10 分钟间隔限制，打开就是最新的。 */
     if (session && session.user) setTimeout(() => runAutoPull(true), 2500);
+
+    /* 保活：拾笺一直开着时，refresh token 长时间不用会被服务端判失效
+       （2026-12-11 实测：隔夜 13 小时冷启动，续期被拒、凭据被 SDK 清掉，
+       面板直接退回登录表单）。每 30 分钟碰一次会话，快到期就由 SDK 续，
+       常开机不再隔夜掉线；真被撤销时这里也会立刻收到 SIGNED_OUT。 */
+    setInterval(() => { if (session && session.user) cloud.auth.getSession(); }, 30 * 60 * 1000);
 
     /* 给 app.js 用：编辑态点 ✅ 保存完，静默把这一篇推上去。 */
     window.SJSync = {

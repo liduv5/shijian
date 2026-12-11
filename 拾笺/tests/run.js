@@ -1301,6 +1301,20 @@ ok('开机那次自动拉取不受 10 分钟间隔限制',
   && /if \(!force && Date\.now\(\) - lastPullAt\(\) < AUTO_PULL_GAP\) return;/.test(syncJs)
   && /setTimeout\(\(\) => runAutoPull\(true\), 2500\)/.test(syncJs));
 
+/* 2026-12-11：隔夜冷启动续期被服务端拒绝后，SDK 静默清凭据，面板直接退登录表单，
+   事后什么都查不到。续期现场入环形日志；凭据已被清就别再空转重试 2 次。 */
+ok('续期失败留现场：环形日志记结论（rejected / unconfirmed），凭据没了立即停',
+  /const DIAG_KEY = 'sj_refresh_log'/.test(syncJs)
+  && /while \(arr\.length > 10\) arr\.shift\(\);/.test(syncJs)
+  && /verdict: store \? 'unconfirmed' : 'rejected'/.test(syncJs)
+  && /if \(!hasStoredSession\(\)\) break;/.test(syncJs)
+  && /const before = hasStoredSession\(\);\s*if \(!before\) return null;/.test(syncJs));
+ok('打开同步面板会自动补一次重连（30 秒节流，避免密集重放旧令牌）',
+  /if \(!session && hasStoredSession\(\) && Date\.now\(\) - autoResumeAt > 30000\)/.test(syncJs)
+  && /autoResumeAt = Date\.now\(\);\s*retryResume\(true\);/.test(syncJs));
+ok('常开机保活：每 30 分钟碰一次会话，快到期由 SDK 自己续',
+  /setInterval\(\(\) => \{ if \(session && session\.user\) cloud\.auth\.getSession\(\); \}, 30 \* 60 \* 1000\)/.test(syncJs));
+
 /* 10 分钟门槛只看上次拉取：上传不能再刷新它，否则点 ✅ 推一篇后
    10 分钟内切回前台的自动拉取会被挡掉，别的设备改的笔记看不到。
    手机端 mobilesync.js 早就把 sj_last_pull 与 sj_last_sync 分开了。 */

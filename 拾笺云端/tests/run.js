@@ -1676,6 +1676,16 @@ const mobileSrc = fs.readFileSync(path.join(CLOUD, 'mobilesync.js'), 'utf8');
 /* 分类颜色随同步上云（2026-12-04）：以前 catFp 把 color 剔除了，手机上染的色
    永远到不了电脑端；本地已有的颜色也要补推一次，否则升级后仍然只有手机有。
    索引 0 是红色 —— 判定必须用 Number.isInteger，不能用 `|| ''`。 */
+ok('手机端续期失败也留现场，打开面板自动补一次重连',
+  /const DIAG_KEY = 'sj_refresh_log'/.test(mobileSrc)
+  && /verdict: store \? 'unconfirmed' : 'rejected'/.test(mobileSrc)
+  && /if \(!hasStoredSession\(\)\) break;/.test(mobileSrc)
+  && /const before = hasStoredSession\(\);\s*if \(!before\) return null;/.test(mobileSrc)
+  && /if \(!session && hasStoredSession\(\) && Date\.now\(\) - autoResumeAt > 30000\)/.test(mobileSrc));
+/* 手机端不做保活：PWA 切后台会被系统冻结定时器，靠切回前台那次 ensure 续期即可。 */
+ok('手机端不挂保活定时器（PWA 后台冻结，挂了也没用）',
+  !/setInterval\(\(\) => \{ if \(session && session\.user\) cloud\.auth\.getSession/.test(mobileSrc));
+
 ok('手机端分类签名含 color，改色会进发件箱',
   /function catFp\(c\)[\s\S]{0,320}Number\.isInteger\(c\.color\)/.test(localSrc));
 ok('手机端分类上传与拉取都带 color',
