@@ -3457,11 +3457,16 @@ window.addEventListener('hashchange', () => {
      表格 / 代码 / 图片包装）原样不动，遇到就重新起一组。返回合并掉的段落数。
      用途：老笔记或外部粘贴进来的内容常常是「一行一段」，看着行行有间距，
      一键压成段内换行就回到连排。 */
-  function mergeParagraphsToBreaks(pane) {
+  function mergeParagraphsToBreaks(pane, fromIdx, toIdx) {
     if (!pane) return 0;
+    const kids = Array.from(pane.children);
+    const from = typeof fromIdx === 'number' && fromIdx > 0 ? fromIdx : 0;
+    const to = typeof toIdx === 'number' && toIdx >= 0 ? Math.min(toIdx, kids.length - 1) : kids.length - 1;
     let merged = 0;
     let lead = null;
-    Array.from(pane.children).forEach((el) => {
+    kids.forEach((el, i) => {
+      /* 范围外的块一个都不碰，并且在这里断开分组（不然会把范围外的段并进来） */
+      if (i < from || i > to) { lead = null; return; }
       if (el.nodeName !== 'P') { lead = null; return; }
       flattenNestedParagraphs(el);
       if (!lead) { lead = el; return; }
@@ -3475,12 +3480,40 @@ window.addEventListener('hashchange', () => {
     return merged;
   }
 
+  /* 「连排」的作用范围：正文里选了字就只算选区盖住的顶层块，返回下标区间；
+     没选字、或选区不在正文里，返回 null 表示处理整篇。 */
+  function mergeRangeOf(pane) {
+    const sel = window.getSelection();
+    if (!sel || !sel.rangeCount) return null;
+    const range = sel.getRangeAt(0);
+    if (range.collapsed) return null;
+    if (!pane.contains(range.startContainer) || !pane.contains(range.endContainer)) return null;
+    const kids = Array.from(pane.children);
+    const idxOf = (node) => {
+      let n = node;
+      if (n === pane) return 0;
+      while (n && n.parentNode !== pane) n = n.parentNode;
+      return n ? kids.indexOf(n) : -1;
+    };
+    let a = idxOf(range.startContainer);
+    let b = idxOf(range.endContainer);
+    if (a < 0 || b < 0) return null;
+    if (a > b) { const t = a; a = b; b = t; }
+    /* 拖到下一段行首才松手时，浏览器把终点记在下一段的 offset 0，
+       视觉上并没有选到那段，这里把它退回上一段 */
+    if (b > a && range.endOffset === 0) b -= 1;
+    return { from: a, to: b };
+  }
+
   /* 「连排」的统一入口：改完 DOM 交给 onRichInput，入库与撤销栈一并走正常通道。 */
   function mergeSelectionParagraphs() {
     const pane = $('#richPane');
     if (!pane) return;
-    const n = mergeParagraphsToBreaks(pane);
-    if (!n) { toast('没有相邻段落可以合并'); return; }
+    const scope = mergeRangeOf(pane);
+    const n = scope
+      ? mergeParagraphsToBreaks(pane, scope.from, scope.to)
+      : mergeParagraphsToBreaks(pane);
+    if (!n) { toast(scope ? '选中的内容里没有相邻段落' : '没有相邻段落可以合并'); return; }
     onRichInput();
     toast('已把 ' + n + ' 处段落压成换行');
   }

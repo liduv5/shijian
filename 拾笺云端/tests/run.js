@@ -620,8 +620,10 @@ ok('云端回车双键位与桌面逐字一致（Enter 新段落 / Shift+Enter �
   && /if \(handleInQuote\(e\)\) return;\s*\r?\n\s*handleSoftEnter\(e\);/.test(appSrc)
   && /function handleInHeading\(e\) \{[\s\S]{0,160}if \(e\.shiftKey\) return false;/.test(appSrc));
 
-ok('云端工具栏与右键菜单也有「连排」（函数体同桌面）',
-  /function mergeParagraphsToBreaks\(pane\) \{[\s\S]{0,700}lead\.appendChild\(document\.createElement\('br'\)\)[\s\S]{0,300}el\.remove\(\)/.test(appSrc)
+ok('云端工具栏与右键菜单也有「连排」（函数体同桌面），有选区只处理选区',
+  /function mergeParagraphsToBreaks\(pane, fromIdx, toIdx\) \{[\s\S]{0,700}if \(i < from \|\| i > to\)[\s\S]{0,300}lead\.appendChild\(document\.createElement\('br'\)\)[\s\S]{0,300}el\.remove\(\)/.test(appSrc)
+  && /function mergeRangeOf\(pane\) \{[\s\S]{0,900}return \{ from: a, to: b \};/.test(appSrc)
+  && /mergeParagraphsToBreaks\(pane, scope\.from, scope\.to\)/.test(appSrc)
   && /'连排：把相邻段落并成一段', \(\) => mergeSelectionParagraphs\(\)/.test(appSrc)
   && /label: '连排（相邻段落并成一段）', onClick: \(\) => mergeSelectionParagraphs\(\)/.test(appSrc));
 

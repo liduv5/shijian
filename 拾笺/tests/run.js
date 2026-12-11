@@ -615,11 +615,12 @@ ok('色板和段落菜单都不吃点击焦点（mousedown 被拦）',
   /function toggleBlockPop\([\s\S]{0,1300}pop\.addEventListener\('mousedown', \(e\) => e\.preventDefault\(\)\)/.test(js.replace(/\r\n/g, '\n'))
   && /\.tb-block-pop \{[\s\S]{0,60}position: fixed/.test(css));
 
-ok('段落下拉与右键菜单都有「连排」，把相邻顶层段落压成段内换行',
-  /function mergeParagraphsToBreaks\(pane\) \{[\s\S]{0,700}el\.nodeName !== 'P'[\s\S]{0,300}flattenNestedParagraphs\(el\)[\s\S]{0,600}lead\.appendChild\(document\.createElement\('br'\)\)[\s\S]{0,300}el\.remove\(\)/.test(js)
+ok('段落下拉与右键菜单都有「连排」，把相邻顶层段落压成段内换行；有选区只处理选区',
+  /function mergeParagraphsToBreaks\(pane, fromIdx, toIdx\) \{[\s\S]{0,700}if \(i < from \|\| i > to\)[\s\S]{0,300}el\.nodeName !== 'P'[\s\S]{0,300}flattenNestedParagraphs\(el\)[\s\S]{0,600}lead\.appendChild\(document\.createElement\('br'\)\)[\s\S]{0,300}el\.remove\(\)/.test(js)
   && /data-block-action="merge"/.test(js)
   && /label: '连排（相邻段落并成一段）', onClick: \(\) => mergeSelectionParagraphs\(\)/.test(js)
-  && /function mergeSelectionParagraphs\(\) \{[\s\S]{0,300}onRichInput\(\)/.test(js));
+  && /function mergeRangeOf\(pane\) \{[\s\S]{0,900}return \{ from: a, to: b \};/.test(js)
+  && /function mergeSelectionParagraphs\(\) \{[\s\S]{0,400}mergeParagraphsToBreaks\(pane, scope\.from, scope\.to\)[\s\S]{0,300}onRichInput\(\)/.test(js));
 
 console.log('行内代码（2026-11-25）');
 ok('「插入」下拉有行内代码，图标与代码块不重样',
