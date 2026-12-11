@@ -3126,13 +3126,14 @@ window.addEventListener('hashchange', () => {
     sel.addRange(after);
   }
 
-  /* 普通段落里回车只断行、不新开段落。
-     contenteditable 默认的回车会把光标后面的内容拆成新的 <p>，而正文样式给
-     每个 <p> 都留了段距 —— 诗句、清单这种「一行一句」的内容就成了行行多出
-     空隙（2026-12-11 用户反馈的正是这个）。这里改成软换行 <br>：想要段落
-     间距时再按一次回车得一个空行，等于手动加段距。
-     标题 / 引用 / 列表 / 代码块各有自己的回车语义，由前面的 handler 接管。 */
+  /* 双键位回车（2026-12-11 用户定，与 ProseMirror / Notion / Word 一致）：
+       · Enter        → 交给浏览器新开一个 <p>，段距由正文样式统一给；
+       · Shift+Enter  → 段内换行 <br>，零间距（诗句、清单这种一行一句用这个）。
+     这里只处理 Shift+Enter。浏览器自带的 Shift+Enter 本就插 <br>，拦一道是为了
+     WebView2 里也走同一条 insertLineBreak 路径，并保证 onRichInput 一定触发。
+     标题 / 引用 / 列表 / 代码块各有自己的回车语义，由前面的 handler 先接管。 */
   function handleSoftEnter(e) {
+    if (!e.shiftKey) return false;
     const pane = $('#richPane');
     if (!pane || !pane.contains(e.target)) return false;
     const sel = window.getSelection();
@@ -3434,6 +3435,8 @@ function unwrapInlineCode(code) {
      这里接管：标题回车降级成普通段落；Tab 在表格里跳格（末格补一行）、
      在列表里缩进 / 反缩进，其它情况不拦（焦点可以正常离开编辑器）。 */
   function handleInHeading(e) {
+    /* 标题里 Shift+Enter 是段内换行，交给浏览器插 <br>，不当成「退出标题」 */
+    if (e.shiftKey) return false;
     const pane = $('#richPane');
     const sel = window.getSelection();
     if (!pane || !sel || !sel.rangeCount) return false;

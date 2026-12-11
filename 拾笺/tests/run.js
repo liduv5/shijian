@@ -590,13 +590,13 @@ ok('换块／落盘都会拆平嵌套 p，且该函数两端逐字一致',
 ok('菜单里的正文与工具栏走同一个入口，不再直接 exec formatBlock',
   !/label: '设为正文', onClick: \(\) => exec\('formatBlock', '<p>'\)/.test(js));
 
-/* 2026-12-11 用户定：普通段落里回车只断行（<br>），不新开段落。
-   contenteditable 默认回车把后半截拆成新的 <p>，每个 p 都带段距 —— 一行一句
-   的内容（诗句、清单）行行多出空隙。段落间距改成手动加空行：再按一次回车。
+/* 2026-12-11 用户选 B：主流双键位 —— Enter 新开段落（段距由 CSS 给），
+   Shift+Enter 才是段内换行（<br>，零间距）。诗句、清单这种一行一句用后者。
    标题 / 引用 / 列表 / 代码块各有自己的回车语义，不能被这条抢走。 */
-ok('普通段落回车只插软换行，不新开段落',
-  /function handleSoftEnter\(e\) \{[\s\S]{0,1200}if \(!range\.collapsed\) return false;[\s\S]{0,400}block\.nodeName !== 'P'[\s\S]{0,400}\^\(LI\|BLOCKQUOTE\|PRE\|H\[1-6\]\)\$[\s\S]{0,700}insertLineBreak[\s\S]{0,200}softBreak\(range\)/.test(js)
-  && /if \(handleInQuote\(e\)\) return;\s*\r?\n\s*handleSoftEnter\(e\);/.test(js));
+ok('回车双键位：Enter 新开段落，Shift+Enter 才软换行',
+  /function handleSoftEnter\(e\) \{[\s\S]{0,400}if \(!e\.shiftKey\) return false;[\s\S]{0,1200}if \(!range\.collapsed\) return false;[\s\S]{0,400}block\.nodeName !== 'P'[\s\S]{0,600}insertLineBreak[\s\S]{0,200}softBreak\(range\)/.test(js)
+  && /if \(handleInQuote\(e\)\) return;\s*\r?\n\s*handleSoftEnter\(e\);/.test(js)
+  && /function handleInHeading\(e\) \{[\s\S]{0,160}if \(e\.shiftKey\) return false;/.test(js));
 ok('有文字背景色按钮，走 hiliteColor（styleWithCSS=true）',
   /'文字背景色', \(\) => toggleColorPop\(bgBtn, 'bg'\)/.test(js)
   && /execCommand\('hiliteColor', false, color\)/.test(js)
