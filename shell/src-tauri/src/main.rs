@@ -2,7 +2,9 @@
 // 职责只有三件半：
 //   1. 找到磁盘上的 拾笺/server.js，用 node 起本地服务（127.0.0.1:5173）
 //   2. 开一个 WebView2 窗口指向该服务
-//   3. 托盘（打开 / 重启服务 / 退出）+ 单实例
+//   3. 托盘（重启服务 / 退出）+ 单实例
+// 关闭窗口 = 退出应用并结束本地服务（2026-12-12 用户要求：不用拾笺时不留任何
+// 拾笺进程，也不注册任何开机自启）。
 // 改 app.js / style.css → 刷新窗口即生效，无需重新打包；
 // 改 server.js → 托盘「重启服务」即可；只有改壳本身才需要 cargo build。
 
@@ -373,7 +375,7 @@ fn win_toggle_max(w: tauri::WebviewWindow, st: tauri::State<'_, MaxState>) -> bo
 }
 
 /// 走 close() 而不是 destroy()：命中 on_window_event 里的 CloseRequested，
-/// 行为与点系统关闭按钮一致——缩到托盘，node 服务继续跑。
+/// 行为与点系统关闭按钮一致——结束本地服务并退出应用。
 #[tauri::command]
 fn win_close(w: tauri::WebviewWindow) {
     let _ = w.close();
@@ -573,10 +575,15 @@ fn main() {
             Ok(())
         })
         .on_window_event(|window, event| {
-            // 关窗 = 缩到托盘，后台服务继续跑；真正退出走托盘菜单
+            // 关窗 = 退出应用 + 结束本地服务。
+            // 2026-12-12 用户要求：不用拾笺时系统里不许留任何拾笺进程。原来这里
+            // prevent_close + hide 缩到托盘，node 会在后台常驻，已改。
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 api.prevent_close();
-                let _ = window.hide();
+                let app = window.app_handle();
+                shutdown_service(app);
+                app.exit(0);
+                return;
             }
             // 尺寸/位置/DPI/焦点变化都重算一次。尺寸变化是最常见的漏点（拖窗口
             // 边缘、最大化还原）；位置与焦点是为了覆盖"系统窗口管理器在移动或
@@ -705,6 +712,66 @@ fn server_alive() -> bool {
     head.starts_with("http/1.0 200") || head.starts_with("http/1.1 200")
 }
 
+/// 端口上是不是拾笺：读 /api/service-info，响应体里同时出现 build 与 dir 两个字段才算。
+/// 判据与 停止.ps1、server.js 的 probeShijian 一致 —— 退出时不能把 /api/shutdown
+/// 打到恰好占着 517x 端口的别的程序上。
+fn is_shijian(port: u16) -> bool {
+    let Ok(mut s) = TcpStream::connect_timeout(
+        &format!("127.0.0.1:{port}").parse().unwrap(),
+        Duration::from_millis(250),
+    ) else {
+        return false;
+    };
+    let _ = s.set_read_timeout(Some(Duration::from_millis(600)));
+    if s.write_all(b"GET /api/service-info HTTP/1.0\r\nHost: 127.0.0.1\r\n\r\n").is_err() {
+        return false;
+    }
+    let mut buf = [0u8; 1024];
+    let Ok(n) = s.read(&mut buf) else { return false };
+    let body = String::from_utf8_lossy(&buf[..n]);
+    body.contains("\"build\"") && body.contains("\"dir\"")
+}
+
+/// 请求某个端口上的拾笺优雅退出：server.js 会先 persistNow 落盘再 process.exit。
+fn post_shutdown(port: u16) -> bool {
+    let Ok(mut s) = TcpStream::connect_timeout(
+        &format!("127.0.0.1:{port}").parse().unwrap(),
+        Duration::from_millis(250),
+    ) else {
+        return false;
+    };
+    let _ = s.set_read_timeout(Some(Duration::from_millis(2000)));
+    let req = "POST /api/shutdown HTTP/1.0\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\nContent-Length: 2\r\n\r\n{}";
+    if s.write_all(req.as_bytes()).is_err() {
+        return false;
+    }
+    let mut buf = [0u8; 256];
+    let Ok(n) = s.read(&mut buf) else { return false };
+    String::from_utf8_lossy(&buf[..n]).contains("\"ok\":true")
+}
+
+/// 结束本机所有拾笺服务实例，再强杀本壳拉起的 child 兜底。
+/// 之所以连「不是本壳拉起的」也停：上一次异常退出、或 启动.vbs 的 Edge 回退路径
+/// 起的 node 会残留在内存里。用户要求「关闭即销毁」，不能留。
+fn shutdown_service(app: &tauri::AppHandle) {
+    let mut asked = 0;
+    for port in PORT..=PORT + 11 {
+        if is_shijian(port) && post_shutdown(port) {
+            asked += 1;
+        }
+    }
+    if let Some(state) = app.try_state::<Server>() {
+        if let Some(mut child) = state.0.lock().unwrap().take() {
+            let _ = child.kill();
+            let _ = child.wait();
+        }
+    }
+    if asked > 0 {
+        // 给 server.js 一点时间把落盘和退出走完，避免紧接着的 exit 抢在前面。
+        std::thread::sleep(Duration::from_millis(200));
+    }
+}
+
 /// 服务没起就拉起 node 并等待就绪；已起则复用（server.js 自带 ALREADY_RUNNING 保护）。
 fn ensure_server(app: &tauri::AppHandle, project: &Path) {
     if server_alive() {
@@ -767,31 +834,19 @@ fn restart_server(app: &tauri::AppHandle) {
 }
 
 fn create_tray(app: &tauri::AppHandle) -> tauri::Result<()> {
-    let open = MenuItem::with_id(app, "open", "打开拾笺", true, None::<&str>)?;
+    // 关窗即退出后没有「隐藏到托盘」这回事，托盘只留运行期的两个动作。
     let restart = MenuItem::with_id(app, "restart", "重启服务", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "退出（同时结束后台服务）", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&open, &restart, &quit])?;
+    let menu = Menu::with_items(app, &[&restart, &quit])?;
     TrayIconBuilder::with_id("main")
         .icon(app.default_window_icon().unwrap().clone())
         .tooltip("拾笺")
         .menu(&menu)
         .show_menu_on_left_click(true)
         .on_menu_event(|app, event| match event.id.as_ref() {
-            "open" => {
-                if let Some(w) = app.get_webview_window("main") {
-                    let _ = w.show();
-                    let _ = w.unminimize();
-                    let _ = w.set_focus();
-                }
-            }
             "restart" => restart_server(app),
             "quit" => {
-                if let Some(state) = app.try_state::<Server>() {
-                    if let Some(mut child) = state.0.lock().unwrap().take() {
-                        let _ = child.kill();
-                        let _ = child.wait();
-                    }
-                }
+                shutdown_service(app);
                 if let Some(w) = app.get_webview_window("main") {
                     let _ = w.destroy();
                 }
