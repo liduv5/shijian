@@ -14,6 +14,7 @@ use std::io::{Read, Write};
 use std::net::TcpStream;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
@@ -23,6 +24,11 @@ use tauri::{
 };
 
 const PORT: u16 = 5173;
+
+/// 自绘托盘菜单是否处于显示状态。菜单窗口 `.focusable(false)` 后不会拿到系统
+/// 焦点，原来的 Focused(false) 收起法失效；改用全局轮询「左键按下且落点在菜单
+/// 矩形外」来收起。这样既不抢焦点（托盘溢出面板不会被迫消失），点外部仍能收。
+static TRAY_MENU_OPEN: AtomicBool = AtomicBool::new(false);
 
 /// 运行时判断是否 Windows 11（build 22000+）。
 /// Mica/Acrylic 这类 DWM 背板只在 Win11 稳定可用；Win10 上透明窗口会露出未模糊的桌面。
@@ -571,42 +577,76 @@ fn main() {
                 });
             }
             // 自绘托盘菜单窗口：无边框 + 透明 + 置顶 + 不进任务栏，初始隐藏。
-            // 背板走系统 transient 亚克力（3）：Mica 只给主窗，菜单是瞬时层用 3 更合适。
-            let menu = WebviewWindowBuilder::new(app, "traymenu", WebviewUrl::App("traymenu.html".into()))
+            // 2026-12-13 改：窗口矩形=卡片本身，DWM transient 背板做真实磨砂
+            // （透明 WebView2 里 CSS backdrop-filter 不生效，实测背景文字清晰透出）。
+            // focusable(false)：不抢托盘溢出面板的焦点，两者一起留存/一起消失。
+            WebviewWindowBuilder::new(app, "traymenu", WebviewUrl::App("traymenu.html".into()))
                 .title("拾笺菜单")
                 .decorations(false)
                 .transparent(true)
                 .always_on_top(true)
                 .skip_taskbar(true)
                 .resizable(false)
-                .shadow(false)
+                .shadow(true)
+                .focusable(false)
                 .inner_size(196.0, 172.0)
                 .visible(false)
                 .additional_browser_args("--no-sandbox")
                 .build()?;
+            // 磨砂必须靠 DWM transient 背板：透明 WebView2 里 CSS backdrop-filter
+            // 不生效（实测背景文字清晰透出）。背板只铺窗口矩形=卡片本身，卡片外无底色。
             #[cfg(windows)]
             if frosted {
-                // 只设 transient 背板 + 圆角，不复用主窗的 Mica（菜单要更透一点）
-                if let Ok(hwnd) = menu.hwnd() {
+                if let Some(w) = app.get_webview_window("traymenu") {
+                 if let Ok(hwnd) = w.hwnd() {
                     use windows_sys::Win32::Graphics::Dwm::{
                         DwmSetWindowAttribute, DWMWA_SYSTEMBACKDROP_TYPE, DWMWA_WINDOW_CORNER_PREFERENCE,
                     };
                     let raw = hwnd.0;
                     let round = 2i32;
+                    let kind = 3i32; // transient window（亚克力）
                     unsafe {
                         DwmSetWindowAttribute(raw, DWMWA_WINDOW_CORNER_PREFERENCE as u32, &round as *const i32 as *const core::ffi::c_void, 4);
-                        // 3 = transient window（亚克力），菜单弹出层用它
-                        let kind = 3i32;
                         DwmSetWindowAttribute(raw, DWMWA_SYSTEMBACKDROP_TYPE as u32, &kind as *const i32 as *const core::ffi::c_void, 4);
                     }
+                 }
                 }
             }
-            // 失焦收起：点到别处菜单自动消失
+            // 点外部收起：菜单 focusable(false) 不抢焦点，Focused(false) 不会来；
+            // 改轮询全局左键 + 落点是否在菜单矩形内（矩形外即收起）。
             {
-                let m = menu.clone();
-                menu.on_window_event(move |event| {
-                    if let tauri::WindowEvent::Focused(false) = event {
-                        let _ = m.hide();
+                let app_handle = app.handle().clone();
+                std::thread::spawn(move || {
+                    let mut was_down = false;
+                    loop {
+                        std::thread::sleep(std::time::Duration::from_millis(30));
+                        if !TRAY_MENU_OPEN.load(Ordering::Relaxed) { was_down = false; continue; }
+                        #[cfg(windows)]
+                        {
+                            use windows_sys::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState;
+                            use windows_sys::Win32::UI::WindowsAndMessaging::{GetCursorPos, GetWindowRect};
+                            use windows_sys::Win32::Foundation::POINT;
+                            unsafe {
+                                let down = (GetAsyncKeyState(0x01) as u16 & 0x8000) != 0;
+                                if !down { was_down = false; continue; }
+                                if was_down { continue; } // 只认按下沿，避免拖动连发
+                                was_down = true;
+                                let mut pt = POINT { x: 0, y: 0 };
+                                GetCursorPos(&mut pt);
+                                if let Some(m) = app_handle.get_webview_window("traymenu") {
+                                    if let Ok(hwnd) = m.hwnd() {
+                                        let mut r = std::mem::zeroed();
+                                        GetWindowRect(hwnd.0, &mut r);
+                                        let inside = pt.x >= r.left && pt.x <= r.right
+                                            && pt.y >= r.top && pt.y <= r.bottom;
+                                        if !inside {
+                                            let _ = m.hide();
+                                            TRAY_MENU_OPEN.store(false, Ordering::Relaxed);
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 });
             }
@@ -878,6 +918,7 @@ fn show_tray_menu(app: &tauri::AppHandle, position: tauri::PhysicalPosition<f64>
     let Some(menu) = app.get_webview_window("traymenu") else { return };
     if menu.is_visible().unwrap_or(false) {
         let _ = menu.hide();
+        TRAY_MENU_OPEN.store(false, Ordering::Relaxed);
         return;
     }
     let scale = app.primary_monitor()
@@ -887,18 +928,19 @@ fn show_tray_menu(app: &tauri::AppHandle, position: tauri::PhysicalPosition<f64>
         .filter(|s| *s > 0.0)
         .unwrap_or(1.0);
     let (px, py) = (position.x / scale, position.y / scale);
-    // 菜单 196×172 逻辑像素；定位到点击点上方
+    // 窗口 = 卡片 = 196×172 逻辑像素；底边距托盘图标 8px。
     let (w, h) = (196.0f64, 172.0f64);
     let x = px - w / 2.0;
-    // 任务栏在底部：往上弹，右上角留 8px；贴顶时翻到下方
     let y = if py > h + 12.0 { py - h - 8.0 } else { py + 16.0 };
     let _ = menu.set_position(tauri::LogicalPosition::new(x, y));
     let _ = menu.show();
-    let _ = menu.set_focus();
+    // 不 set_focus：托盘溢出面板与菜单一起留存；点外部由轮询线程收起。
+    TRAY_MENU_OPEN.store(true, Ordering::Relaxed);
 }
 
 #[tauri::command]
 fn tray_open(app: tauri::AppHandle) {
+    TRAY_MENU_OPEN.store(false, Ordering::Relaxed);
     if let Some(menu) = app.get_webview_window("traymenu") { let _ = menu.hide(); }
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.show();
@@ -909,12 +951,14 @@ fn tray_open(app: tauri::AppHandle) {
 
 #[tauri::command]
 fn tray_restart(app: tauri::AppHandle) {
+    TRAY_MENU_OPEN.store(false, Ordering::Relaxed);
     if let Some(menu) = app.get_webview_window("traymenu") { let _ = menu.hide(); }
     restart_server(&app);
 }
 
 #[tauri::command]
 fn tray_quit(app: tauri::AppHandle) {
+    TRAY_MENU_OPEN.store(false, Ordering::Relaxed);
     if let Some(menu) = app.get_webview_window("traymenu") { let _ = menu.hide(); }
     shutdown_service(&app);
     if let Some(w) = app.get_webview_window("main") { let _ = w.destroy(); }
