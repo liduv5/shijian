@@ -603,7 +603,7 @@ fn main() {
                         DwmSetWindowAttribute, DWMWA_SYSTEMBACKDROP_TYPE, DWMWA_WINDOW_CORNER_PREFERENCE,
                     };
                     let raw = hwnd.0;
-                    let round = 2i32;
+                    let round = 2i32; // 系统圆角裁窗口：卡片外就是桌面，不留透明三角
                     let kind = 3i32; // transient window（亚克力）
                     unsafe {
                         DwmSetWindowAttribute(raw, DWMWA_WINDOW_CORNER_PREFERENCE as u32, &round as *const i32 as *const core::ffi::c_void, 4);
