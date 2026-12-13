@@ -18,8 +18,7 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use tauri::{
-    menu::{Menu, MenuItem, PredefinedMenuItem},
-    tray::TrayIconBuilder,
+    tray::{MouseButtonState, TrayIconBuilder, TrayIconEvent},
     Manager, WebviewUrl, WebviewWindowBuilder,
 };
 
@@ -451,7 +450,7 @@ fn main() {
         .manage(Server(Mutex::new(None)))
         .manage(Job(Mutex::new(0)))
         .manage(MaxState(Mutex::new(None)))
-        .invoke_handler(tauri::generate_handler![win_min, win_toggle_max, win_close, win_drag, win_is_max, win_backdrop])
+        .invoke_handler(tauri::generate_handler![win_min, win_toggle_max, win_close, win_drag, win_is_max, tray_open, tray_restart, tray_quit, win_backdrop])
         .setup(|app| {
             let exe_dir = std::env::current_exe()
                 .ok()
@@ -568,6 +567,46 @@ fn main() {
                         let ms = if start.elapsed().as_secs() < 20 { 250 } else { 2000 };
                         std::thread::sleep(std::time::Duration::from_millis(ms));
                         clip_win_border(&w, "watchdog");
+                    }
+                });
+            }
+            // 自绘托盘菜单窗口：无边框 + 透明 + 置顶 + 不进任务栏，初始隐藏。
+            // 背板走系统 transient 亚克力（3）：Mica 只给主窗，菜单是瞬时层用 3 更合适。
+            let menu = WebviewWindowBuilder::new(app, "traymenu", WebviewUrl::App("traymenu.html".into()))
+                .title("拾笺菜单")
+                .decorations(false)
+                .transparent(true)
+                .always_on_top(true)
+                .skip_taskbar(true)
+                .resizable(false)
+                .shadow(false)
+                .inner_size(196.0, 172.0)
+                .visible(false)
+                .additional_browser_args("--no-sandbox")
+                .build()?;
+            #[cfg(windows)]
+            if frosted {
+                // 只设 transient 背板 + 圆角，不复用主窗的 Mica（菜单要更透一点）
+                if let Ok(hwnd) = menu.hwnd() {
+                    use windows_sys::Win32::Graphics::Dwm::{
+                        DwmSetWindowAttribute, DWMWA_SYSTEMBACKDROP_TYPE, DWMWA_WINDOW_CORNER_PREFERENCE,
+                    };
+                    let raw = hwnd.0;
+                    let round = 2i32;
+                    unsafe {
+                        DwmSetWindowAttribute(raw, DWMWA_WINDOW_CORNER_PREFERENCE as u32, &round as *const i32 as *const core::ffi::c_void, 4);
+                        // 3 = transient window（亚克力），菜单弹出层用它
+                        let kind = 3i32;
+                        DwmSetWindowAttribute(raw, DWMWA_SYSTEMBACKDROP_TYPE as u32, &kind as *const i32 as *const core::ffi::c_void, 4);
+                    }
+                }
+            }
+            // 失焦收起：点到别处菜单自动消失
+            {
+                let m = menu.clone();
+                menu.on_window_event(move |event| {
+                    if let tauri::WindowEvent::Focused(false) = event {
+                        let _ = m.hide();
                     }
                 });
             }
@@ -829,35 +868,74 @@ fn restart_server(app: &tauri::AppHandle) {
     }
 }
 
+/// 把自绘菜单弹到托盘图标上方。
+/// DPI 换算（2026-12-13 实测，本机 150%）：
+///   TrayIconEvent::Click.position 给的物理坐标（点 1457 → 收到 1457）；
+///   set_position(LogicalPosition) 会再乘 scale（1359 → 物理 2039）；
+///   set_position(PhysicalPosition) 在这台机器上反而被反缩放（1359 → 物理 873）。
+/// 所以正确组合是：物理点击坐标 ÷ scale → LogicalPosition → 落回物理点击点。
+fn show_tray_menu(app: &tauri::AppHandle, position: tauri::PhysicalPosition<f64>) {
+    let Some(menu) = app.get_webview_window("traymenu") else { return };
+    if menu.is_visible().unwrap_or(false) {
+        let _ = menu.hide();
+        return;
+    }
+    let scale = app.primary_monitor()
+        .ok()
+        .flatten()
+        .map(|m| m.scale_factor())
+        .filter(|s| *s > 0.0)
+        .unwrap_or(1.0);
+    let (px, py) = (position.x / scale, position.y / scale);
+    // 菜单 196×172 逻辑像素；定位到点击点上方
+    let (w, h) = (196.0f64, 172.0f64);
+    let x = px - w / 2.0;
+    // 任务栏在底部：往上弹，右上角留 8px；贴顶时翻到下方
+    let y = if py > h + 12.0 { py - h - 8.0 } else { py + 16.0 };
+    let _ = menu.set_position(tauri::LogicalPosition::new(x, y));
+    let _ = menu.show();
+    let _ = menu.set_focus();
+}
+
+#[tauri::command]
+fn tray_open(app: tauri::AppHandle) {
+    if let Some(menu) = app.get_webview_window("traymenu") { let _ = menu.hide(); }
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.show();
+        let _ = w.unminimize();
+        let _ = w.set_focus();
+    }
+}
+
+#[tauri::command]
+fn tray_restart(app: tauri::AppHandle) {
+    if let Some(menu) = app.get_webview_window("traymenu") { let _ = menu.hide(); }
+    restart_server(&app);
+}
+
+#[tauri::command]
+fn tray_quit(app: tauri::AppHandle) {
+    if let Some(menu) = app.get_webview_window("traymenu") { let _ = menu.hide(); }
+    shutdown_service(&app);
+    if let Some(w) = app.get_webview_window("main") { let _ = w.destroy(); }
+    if let Some(m) = app.get_webview_window("traymenu") { let _ = m.destroy(); }
+    app.exit(0);
+}
+
 fn create_tray(app: &tauri::AppHandle) -> tauri::Result<()> {
-    // 关窗后图标还在托盘：左键/「打开拾笺」回窗口，右键「退出」才真正结束。
-    let open = MenuItem::with_id(app, "open", "打开拾笺", true, None::<&str>)?;
-    let restart = MenuItem::with_id(app, "restart", "重启服务", true, None::<&str>)?;
-    let quit = MenuItem::with_id(app, "quit", "退出拾笺", true, None::<&str>)?;
-    let sep = PredefinedMenuItem::separator(app)?;
-    let menu = Menu::with_items(app, &[&open, &restart, &sep, &quit])?;
+    // 原生菜单换成自绘窗口：托盘点击（左/右键的抬起）在图标位置弹出 HTML 菜单。
     TrayIconBuilder::with_id("main")
         .icon(app.default_window_icon().unwrap().clone())
         .tooltip("拾笺")
-        .menu(&menu)
-        .show_menu_on_left_click(true)
-        .on_menu_event(|app, event| match event.id.as_ref() {
-            "open" => {
-                if let Some(w) = app.get_webview_window("main") {
-                    let _ = w.show();
-                    let _ = w.unminimize();
-                    let _ = w.set_focus();
-                }
+        .on_tray_icon_event(|tray, event| {
+            if let TrayIconEvent::Click {
+                button_state: MouseButtonState::Up,
+                position,
+                ..
+            } = event
+            {
+                show_tray_menu(tray.app_handle(), position);
             }
-            "restart" => restart_server(app),
-            "quit" => {
-                shutdown_service(app);
-                if let Some(w) = app.get_webview_window("main") {
-                    let _ = w.destroy();
-                }
-                app.exit(0);
-            }
-            _ => {}
         })
         .build(app)?;
     Ok(())
