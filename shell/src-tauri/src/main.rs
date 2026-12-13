@@ -18,7 +18,7 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use tauri::{
-    menu::{Menu, MenuItem},
+    menu::{Menu, MenuItem, PredefinedMenuItem},
     tray::TrayIconBuilder,
     Manager, WebviewUrl, WebviewWindowBuilder,
 };
@@ -833,8 +833,9 @@ fn create_tray(app: &tauri::AppHandle) -> tauri::Result<()> {
     // 关窗后图标还在托盘：左键/「打开拾笺」回窗口，右键「退出」才真正结束。
     let open = MenuItem::with_id(app, "open", "打开拾笺", true, None::<&str>)?;
     let restart = MenuItem::with_id(app, "restart", "重启服务", true, None::<&str>)?;
-    let quit = MenuItem::with_id(app, "quit", "退出（同时结束后台服务）", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&open, &restart, &quit])?;
+    let quit = MenuItem::with_id(app, "quit", "退出拾笺", true, None::<&str>)?;
+    let sep = PredefinedMenuItem::separator(app)?;
+    let menu = Menu::with_items(app, &[&open, &restart, &sep, &quit])?;
     TrayIconBuilder::with_id("main")
         .icon(app.default_window_icon().unwrap().clone())
         .tooltip("拾笺")
