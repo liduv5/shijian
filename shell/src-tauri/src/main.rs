@@ -596,23 +596,29 @@ fn main() {
             // 磨砂必须靠 DWM transient 背板：透明 WebView2 里 CSS backdrop-filter
             // 不生效（实测背景文字清晰透出）。背板只铺窗口矩形=卡片本身，卡片外无底色。
             #[cfg(windows)]
-            if frosted {
-                if let Some(w) = app.get_webview_window("traymenu") {
-                 if let Ok(hwnd) = w.hwnd() {
+            if let Some(w) = app.get_webview_window("traymenu") {
+                if let Ok(hwnd) = w.hwnd() {
                     use windows_sys::Win32::Graphics::Dwm::{
-                        DwmSetWindowAttribute, DWMWA_BORDER_COLOR, DWMWA_COLOR_NONE,
-                        DWMWA_SYSTEMBACKDROP_TYPE, DWMWA_WINDOW_CORNER_PREFERENCE,
+                        DwmSetWindowAttribute, DWMWA_SYSTEMBACKDROP_TYPE, DWMWA_WINDOW_CORNER_PREFERENCE,
+                    };
+                    use windows_sys::Win32::UI::WindowsAndMessaging::{
+                        GetWindowLongW, SetWindowLongW, GWL_STYLE, WS_BORDER,
                     };
                     let raw = hwnd.0;
-                    let round = 2i32; // 系统圆角裁窗口：卡片外就是桌面，不留透明三角
-                    let kind = 3i32; // transient window（亚克力）
-                    let no_border = DWMWA_COLOR_NONE;
+                    // Tauri decorations(false) 仍留 WS_BORDER，系统沿客户区画 1px 线，
+                    // DWMWA_BORDER_COLOR 管不到。清掉样式位才是那条灰线的真解。
                     unsafe {
-                        DwmSetWindowAttribute(raw, DWMWA_WINDOW_CORNER_PREFERENCE as u32, &round as *const i32 as *const core::ffi::c_void, 4);
-                        DwmSetWindowAttribute(raw, DWMWA_BORDER_COLOR as u32, &no_border as *const u32 as *const core::ffi::c_void, 4);
-                        DwmSetWindowAttribute(raw, DWMWA_SYSTEMBACKDROP_TYPE as u32, &kind as *const i32 as *const core::ffi::c_void, 4);
+                        let style = GetWindowLongW(raw, GWL_STYLE) & !(WS_BORDER as i32);
+                        SetWindowLongW(raw, GWL_STYLE, style);
                     }
-                 }
+                    if frosted {
+                        let round = 2i32; // 系统圆角裁窗口：卡片外就是桌面，不留透明三角
+                        let kind = 3i32; // transient window（亚克力）
+                        unsafe {
+                            DwmSetWindowAttribute(raw, DWMWA_WINDOW_CORNER_PREFERENCE as u32, &round as *const i32 as *const core::ffi::c_void, 4);
+                            DwmSetWindowAttribute(raw, DWMWA_SYSTEMBACKDROP_TYPE as u32, &kind as *const i32 as *const core::ffi::c_void, 4);
+                        }
+                    }
                 }
             }
             // 点外部收起：菜单 focusable(false) 不抢焦点，Focused(false) 不会来；
