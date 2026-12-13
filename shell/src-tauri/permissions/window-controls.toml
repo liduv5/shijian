@@ -5,11 +5,3 @@
 identifier = "allow-window-controls"
 description = "自绘标题栏：最小化 / 最大化切换 / 关闭（缩托盘）/ 拖拽"
 commands.allow = ["win_min", "win_toggle_max", "win_close", "win_drag", "win_is_max", "win_backdrop"]
-
-# 自绘托盘菜单的三个动作（打开 / 重启服务 / 退出）。
-# 菜单页是本地 App URL（tauri://localhost/traymenu.html），非远程域，
-# 但自定义 command 仍要显式放行，否则 invoke 被 ACL 拒。
-[[permission]]
-identifier = "allow-tray-menu"
-description = "自绘托盘菜单：打开主窗 / 重启服务 / 退出"
-commands.allow = ["tray_open", "tray_restart", "tray_quit"]

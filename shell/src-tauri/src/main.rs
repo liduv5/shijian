@@ -14,21 +14,16 @@ use std::io::{Read, Write};
 use std::net::TcpStream;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command};
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use tauri::{
-    tray::{MouseButtonState, TrayIconBuilder, TrayIconEvent},
+    menu::{Menu, MenuItem, PredefinedMenuItem},
+    tray::TrayIconBuilder,
     Manager, WebviewUrl, WebviewWindowBuilder,
 };
 
 const PORT: u16 = 5173;
-
-/// 自绘托盘菜单是否处于显示状态。菜单窗口 `.focusable(false)` 后不会拿到系统
-/// 焦点，原来的 Focused(false) 收起法失效；改用全局轮询「左键按下且落点在菜单
-/// 矩形外」来收起。这样既不抢焦点（托盘溢出面板不会被迫消失），点外部仍能收。
-static TRAY_MENU_OPEN: AtomicBool = AtomicBool::new(false);
 
 /// 运行时判断是否 Windows 11（build 22000+）。
 /// Mica/Acrylic 这类 DWM 背板只在 Win11 稳定可用；Win10 上透明窗口会露出未模糊的桌面。
@@ -456,7 +451,7 @@ fn main() {
         .manage(Server(Mutex::new(None)))
         .manage(Job(Mutex::new(0)))
         .manage(MaxState(Mutex::new(None)))
-        .invoke_handler(tauri::generate_handler![win_min, win_toggle_max, win_close, win_drag, win_is_max, tray_open, tray_restart, tray_quit, win_backdrop])
+        .invoke_handler(tauri::generate_handler![win_min, win_toggle_max, win_close, win_drag, win_is_max, win_backdrop])
         .setup(|app| {
             let exe_dir = std::env::current_exe()
                 .ok()
@@ -573,81 +568,6 @@ fn main() {
                         let ms = if start.elapsed().as_secs() < 20 { 250 } else { 2000 };
                         std::thread::sleep(std::time::Duration::from_millis(ms));
                         clip_win_border(&w, "watchdog");
-                    }
-                });
-            }
-            // 自绘托盘菜单窗口：无边框 + 透明 + 置顶 + 不进任务栏，初始隐藏。
-            // 2026-12-13 改：窗口矩形=卡片本身，DWM transient 背板做真实磨砂
-            // （透明 WebView2 里 CSS backdrop-filter 不生效，实测背景文字清晰透出）。
-            // focusable(false)：不抢托盘溢出面板的焦点，两者一起留存/一起消失。
-            WebviewWindowBuilder::new(app, "traymenu", WebviewUrl::App("traymenu.html".into()))
-                .title("拾笺菜单")
-                .decorations(false)
-                .transparent(true)
-                .always_on_top(true)
-                .skip_taskbar(true)
-                .resizable(false)
-                .shadow(true)
-                .focusable(false)
-                .inner_size(172.0, 172.0)
-                .visible(false)
-                .additional_browser_args("--no-sandbox")
-                .build()?;
-            // 磨砂必须靠 DWM transient 背板：透明 WebView2 里 CSS backdrop-filter
-            // 不生效（实测背景文字清晰透出）。背板只铺窗口矩形=卡片本身，卡片外无底色。
-            #[cfg(windows)]
-            if let Some(w) = app.get_webview_window("traymenu") {
-                if let Ok(hwnd) = w.hwnd() {
-                    use windows_sys::Win32::Graphics::Dwm::{
-                        DwmSetWindowAttribute, DWMWA_SYSTEMBACKDROP_TYPE, DWMWA_WINDOW_CORNER_PREFERENCE,
-                    };
-                    let raw = hwnd.0;
-                    // WS_BORDER 的清理必须等 show() 之后，见 show_tray_menu()。
-                    if frosted {
-                        let round = 2i32; // 系统圆角裁窗口：卡片外就是桌面，不留透明三角
-                        let kind = 3i32; // transient window（亚克力）
-                        unsafe {
-                            DwmSetWindowAttribute(raw, DWMWA_WINDOW_CORNER_PREFERENCE as u32, &round as *const i32 as *const core::ffi::c_void, 4);
-                            DwmSetWindowAttribute(raw, DWMWA_SYSTEMBACKDROP_TYPE as u32, &kind as *const i32 as *const core::ffi::c_void, 4);
-                        }
-                    }
-                }
-            }
-            // 点外部收起：菜单 focusable(false) 不抢焦点，Focused(false) 不会来；
-            // 改轮询全局左键 + 落点是否在菜单矩形内（矩形外即收起）。
-            {
-                let app_handle = app.handle().clone();
-                std::thread::spawn(move || {
-                    let mut was_down = false;
-                    loop {
-                        std::thread::sleep(std::time::Duration::from_millis(30));
-                        if !TRAY_MENU_OPEN.load(Ordering::Relaxed) { was_down = false; continue; }
-                        #[cfg(windows)]
-                        {
-                            use windows_sys::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState;
-                            use windows_sys::Win32::UI::WindowsAndMessaging::{GetCursorPos, GetWindowRect};
-                            use windows_sys::Win32::Foundation::POINT;
-                            unsafe {
-                                let down = (GetAsyncKeyState(0x01) as u16 & 0x8000) != 0;
-                                if !down { was_down = false; continue; }
-                                if was_down { continue; } // 只认按下沿，避免拖动连发
-                                was_down = true;
-                                let mut pt = POINT { x: 0, y: 0 };
-                                GetCursorPos(&mut pt);
-                                if let Some(m) = app_handle.get_webview_window("traymenu") {
-                                    if let Ok(hwnd) = m.hwnd() {
-                                        let mut r = std::mem::zeroed();
-                                        GetWindowRect(hwnd.0, &mut r);
-                                        let inside = pt.x >= r.left && pt.x <= r.right
-                                            && pt.y >= r.top && pt.y <= r.bottom;
-                                        if !inside {
-                                            let _ = m.hide();
-                                            TRAY_MENU_OPEN.store(false, Ordering::Relaxed);
-                                        }
-                                    }
-                                }
-                            }
-                        }
                     }
                 });
             }
@@ -909,103 +829,35 @@ fn restart_server(app: &tauri::AppHandle) {
     }
 }
 
-/// 把自绘菜单弹到托盘图标上方。
-/// DPI 换算（2026-12-13 实测，本机 150%）：
-///   TrayIconEvent::Click.position 给的物理坐标（点 1457 → 收到 1457）；
-///   set_position(LogicalPosition) 会再乘 scale（1359 → 物理 2039）；
-///   set_position(PhysicalPosition) 在这台机器上反而被反缩放（1359 → 物理 873）。
-/// 所以正确组合是：物理点击坐标 ÷ scale → LogicalPosition → 落回物理点击点。
-fn show_tray_menu(app: &tauri::AppHandle, position: tauri::PhysicalPosition<f64>) {
-    let Some(menu) = app.get_webview_window("traymenu") else { return };
-    if menu.is_visible().unwrap_or(false) {
-        let _ = menu.hide();
-        TRAY_MENU_OPEN.store(false, Ordering::Relaxed);
-        return;
-    }
-    let scale = app.primary_monitor()
-        .ok()
-        .flatten()
-        .map(|m| m.scale_factor())
-        .filter(|s| *s > 0.0)
-        .unwrap_or(1.0);
-    let (px, py) = (position.x / scale, position.y / scale);
-    // 窗口 = 卡片 = 172×172 逻辑像素；图标中心 = 卡片左下角（x=px, 底边 y+h=py）。
-    let h = 172.0f64;
-    let x = px;
-    let y = if py > h + 12.0 { py - h } else { py + 16.0 };
-    let _ = menu.set_position(tauri::LogicalPosition::new(x, y));
-    let _ = menu.show();
-    // Tauri decorations(false) 仍留 WS_BORDER，系统沿客户区画 1px 灰线。
-    // 必须在 show() 之后清：build() 时清会被 Tauri 显示流程重新加上。
-    // DWMWA_BORDER_COLOR 只管 DWM 那圈，管不到这个传统样式位。
-    #[cfg(windows)]
-    if let Ok(hwnd) = menu.hwnd() {
-        use windows_sys::Win32::UI::WindowsAndMessaging::{
-            GetWindowLongW, SetWindowLongW, SetWindowPos, GWL_STYLE, SWP_FRAMECHANGED,
-            SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, WS_BORDER,
-        };
-        let raw = hwnd.0;
-        unsafe {
-            let style = GetWindowLongW(raw, GWL_STYLE) & !(WS_BORDER as i32);
-            SetWindowLongW(raw, GWL_STYLE, style);
-            // 必须带 FRAMECHANGED 让 DWM 重算非客户区，否则样式位清了线还在。
-            SetWindowPos(
-                raw,
-                std::ptr::null_mut(),
-                0,
-                0,
-                0,
-                0,
-                (SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED) as u32,
-            );
-        }
-    }
-    // 不 set_focus：托盘溢出面板与菜单一起留存；点外部由轮询线程收起。
-    TRAY_MENU_OPEN.store(true, Ordering::Relaxed);
-}
-
-#[tauri::command]
-fn tray_open(app: tauri::AppHandle) {
-    TRAY_MENU_OPEN.store(false, Ordering::Relaxed);
-    if let Some(menu) = app.get_webview_window("traymenu") { let _ = menu.hide(); }
-    if let Some(w) = app.get_webview_window("main") {
-        let _ = w.show();
-        let _ = w.unminimize();
-        let _ = w.set_focus();
-    }
-}
-
-#[tauri::command]
-fn tray_restart(app: tauri::AppHandle) {
-    TRAY_MENU_OPEN.store(false, Ordering::Relaxed);
-    if let Some(menu) = app.get_webview_window("traymenu") { let _ = menu.hide(); }
-    restart_server(&app);
-}
-
-#[tauri::command]
-fn tray_quit(app: tauri::AppHandle) {
-    TRAY_MENU_OPEN.store(false, Ordering::Relaxed);
-    if let Some(menu) = app.get_webview_window("traymenu") { let _ = menu.hide(); }
-    shutdown_service(&app);
-    if let Some(w) = app.get_webview_window("main") { let _ = w.destroy(); }
-    if let Some(m) = app.get_webview_window("traymenu") { let _ = m.destroy(); }
-    app.exit(0);
-}
-
 fn create_tray(app: &tauri::AppHandle) -> tauri::Result<()> {
-    // 原生菜单换成自绘窗口：托盘点击（左/右键的抬起）在图标位置弹出 HTML 菜单。
+    // 关窗后图标还在托盘：左键/「打开拾笺」回窗口，右键「退出」才真正结束。
+    let open = MenuItem::with_id(app, "open", "打开拾笺", true, None::<&str>)?;
+    let restart = MenuItem::with_id(app, "restart", "重启服务", true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", "退出拾笺", true, None::<&str>)?;
+    let sep = PredefinedMenuItem::separator(app)?;
+    let menu = Menu::with_items(app, &[&open, &restart, &sep, &quit])?;
     TrayIconBuilder::with_id("main")
         .icon(app.default_window_icon().unwrap().clone())
         .tooltip("拾笺")
-        .on_tray_icon_event(|tray, event| {
-            if let TrayIconEvent::Click {
-                button_state: MouseButtonState::Up,
-                position,
-                ..
-            } = event
-            {
-                show_tray_menu(tray.app_handle(), position);
+        .menu(&menu)
+        .show_menu_on_left_click(true)
+        .on_menu_event(|app, event| match event.id.as_ref() {
+            "open" => {
+                if let Some(w) = app.get_webview_window("main") {
+                    let _ = w.show();
+                    let _ = w.unminimize();
+                    let _ = w.set_focus();
+                }
             }
+            "restart" => restart_server(app),
+            "quit" => {
+                shutdown_service(app);
+                if let Some(w) = app.get_webview_window("main") {
+                    let _ = w.destroy();
+                }
+                app.exit(0);
+            }
+            _ => {}
         })
         .build(app)?;
     Ok(())
