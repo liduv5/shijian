@@ -589,7 +589,7 @@ fn main() {
                 .resizable(false)
                 .shadow(true)
                 .focusable(false)
-                .inner_size(196.0, 172.0)
+                .inner_size(172.0, 172.0)
                 .visible(false)
                 .additional_browser_args("--no-sandbox")
                 .build()?;
@@ -600,13 +600,16 @@ fn main() {
                 if let Some(w) = app.get_webview_window("traymenu") {
                  if let Ok(hwnd) = w.hwnd() {
                     use windows_sys::Win32::Graphics::Dwm::{
-                        DwmSetWindowAttribute, DWMWA_SYSTEMBACKDROP_TYPE, DWMWA_WINDOW_CORNER_PREFERENCE,
+                        DwmSetWindowAttribute, DWMWA_BORDER_COLOR, DWMWA_COLOR_NONE,
+                        DWMWA_SYSTEMBACKDROP_TYPE, DWMWA_WINDOW_CORNER_PREFERENCE,
                     };
                     let raw = hwnd.0;
                     let round = 2i32; // 系统圆角裁窗口：卡片外就是桌面，不留透明三角
                     let kind = 3i32; // transient window（亚克力）
+                    let no_border = DWMWA_COLOR_NONE;
                     unsafe {
                         DwmSetWindowAttribute(raw, DWMWA_WINDOW_CORNER_PREFERENCE as u32, &round as *const i32 as *const core::ffi::c_void, 4);
+                        DwmSetWindowAttribute(raw, DWMWA_BORDER_COLOR as u32, &no_border as *const u32 as *const core::ffi::c_void, 4);
                         DwmSetWindowAttribute(raw, DWMWA_SYSTEMBACKDROP_TYPE as u32, &kind as *const i32 as *const core::ffi::c_void, 4);
                     }
                  }
@@ -928,10 +931,10 @@ fn show_tray_menu(app: &tauri::AppHandle, position: tauri::PhysicalPosition<f64>
         .filter(|s| *s > 0.0)
         .unwrap_or(1.0);
     let (px, py) = (position.x / scale, position.y / scale);
-    // 窗口 = 卡片 = 196×172 逻辑像素；底边距托盘图标 8px。
-    let (w, h) = (196.0f64, 172.0f64);
-    let x = px - w / 2.0;
-    let y = if py > h + 12.0 { py - h - 8.0 } else { py + 16.0 };
+    // 窗口 = 卡片 = 172×172 逻辑像素；图标中心 = 卡片左下角（x=px, 底边 y+h=py）。
+    let h = 172.0f64;
+    let x = px;
+    let y = if py > h + 12.0 { py - h } else { py + 16.0 };
     let _ = menu.set_position(tauri::LogicalPosition::new(x, y));
     let _ = menu.show();
     // 不 set_focus：托盘溢出面板与菜单一起留存；点外部由轮询线程收起。
