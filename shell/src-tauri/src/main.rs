@@ -601,16 +601,8 @@ fn main() {
                     use windows_sys::Win32::Graphics::Dwm::{
                         DwmSetWindowAttribute, DWMWA_SYSTEMBACKDROP_TYPE, DWMWA_WINDOW_CORNER_PREFERENCE,
                     };
-                    use windows_sys::Win32::UI::WindowsAndMessaging::{
-                        GetWindowLongW, SetWindowLongW, GWL_STYLE, WS_BORDER,
-                    };
                     let raw = hwnd.0;
-                    // Tauri decorations(false) 仍留 WS_BORDER，系统沿客户区画 1px 线，
-                    // DWMWA_BORDER_COLOR 管不到。清掉样式位才是那条灰线的真解。
-                    unsafe {
-                        let style = GetWindowLongW(raw, GWL_STYLE) & !(WS_BORDER as i32);
-                        SetWindowLongW(raw, GWL_STYLE, style);
-                    }
+                    // WS_BORDER 的清理必须等 show() 之后，见 show_tray_menu()。
                     if frosted {
                         let round = 2i32; // 系统圆角裁窗口：卡片外就是桌面，不留透明三角
                         let kind = 3i32; // transient window（亚克力）
@@ -943,6 +935,31 @@ fn show_tray_menu(app: &tauri::AppHandle, position: tauri::PhysicalPosition<f64>
     let y = if py > h + 12.0 { py - h } else { py + 16.0 };
     let _ = menu.set_position(tauri::LogicalPosition::new(x, y));
     let _ = menu.show();
+    // Tauri decorations(false) 仍留 WS_BORDER，系统沿客户区画 1px 灰线。
+    // 必须在 show() 之后清：build() 时清会被 Tauri 显示流程重新加上。
+    // DWMWA_BORDER_COLOR 只管 DWM 那圈，管不到这个传统样式位。
+    #[cfg(windows)]
+    if let Ok(hwnd) = menu.hwnd() {
+        use windows_sys::Win32::UI::WindowsAndMessaging::{
+            GetWindowLongW, SetWindowLongW, SetWindowPos, GWL_STYLE, SWP_FRAMECHANGED,
+            SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, WS_BORDER,
+        };
+        let raw = hwnd.0;
+        unsafe {
+            let style = GetWindowLongW(raw, GWL_STYLE) & !(WS_BORDER as i32);
+            SetWindowLongW(raw, GWL_STYLE, style);
+            // 必须带 FRAMECHANGED 让 DWM 重算非客户区，否则样式位清了线还在。
+            SetWindowPos(
+                raw,
+                std::ptr::null_mut(),
+                0,
+                0,
+                0,
+                0,
+                (SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED) as u32,
+            );
+        }
+    }
     // 不 set_focus：托盘溢出面板与菜单一起留存；点外部由轮询线程收起。
     TRAY_MENU_OPEN.store(true, Ordering::Relaxed);
 }
