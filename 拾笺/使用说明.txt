@@ -297,7 +297,7 @@
   平时纯本地运行，数据存在你自己电脑上，不上传任何服务器；
   只有你主动点「同步」时才把数据存到云端仓库，按邮箱账号隔离，
   换台设备用同一个邮箱登录就能看到同一份笔记。
-  详细的开发说明、快捷键、导出功能见 README.md
+  快捷键、导出格式、技术说明与边界说明见本文末各节。
 
 【固定到任务栏（Windows 11）】
   Win11 和 Win10 不一样：不能把文件直接拖到任务栏。两种做法都能用。
@@ -372,3 +372,35 @@
   以后程序有更新：
     · git 方式：在新电脑的仓库目录执行 git pull
     · 拷贝方式：把新文件覆盖过去，data 文件夹不要动
+
+【快捷键】
+  Ctrl / Cmd + K      搜索笔记
+  Ctrl / Cmd + N      新建笔记
+  Ctrl / Cmd + S      立即保存
+  Ctrl / Cmd + B / I  加粗 / 斜体（Markdown）
+  Ctrl / Cmd + V      粘贴截图（自动上传并插入正文）
+
+【导出说明】
+  Word (.docx)   直接生成，保留标题层级、加粗斜体、列表、代码块、表格，图片一并嵌入
+  PDF            调浏览器打印对话框，选「另存为 PDF」；内置 A4 打印样式
+  Markdown (.md) 导出当前笔记的源文
+  整本 zip        左下角「更多工具」→ 导出整本 Markdown：每篇一个带 YAML front matter
+                  的 .md，附件在 files/，README.md 按类别做索引，可被其它笔记软件读取
+
+【边界说明】
+  · 默认只监听 127.0.0.1，仅本机可访问；同步走外部 HTTPS，不用开端口或配内网穿透
+  · 端口被占用自动顺延（5174、5175…），命令行窗口会打印实际地址
+  · 附件单文件上限 20MB，每条笔记最多 10 个标签
+  · 手机端笔记存浏览器 localStorage，图片附件存 IndexedDB；清「网站数据」两者一起清
+  · 富文本与 Markdown 互转依赖 HTML 结构，极复杂排版（如嵌套表格）可能有细微差异
+  · 历史版本节流：两次快照至少间隔 2 分钟，避免每次输入都产生版本
+
+【技术说明】
+  后端 Node 内置 http 模块，零第三方依赖；JSON 持久化用临时文件 + rename 原子写。
+  前端原生 JS、无构建步骤；marked / DOMPurify / turndown / highlight.js / docx 等库
+  都在 public/vendor/，断网可用。
+  云端同步用 WorkBuddy 云服务的 PostgreSQL（sj_categories / sj_notes / sj_versions），
+  RLS 按 owner_id = auth.uid() 隔离；登录走邮箱验证码，无密码存储。
+  默认端口 5173，可用 PORT=8080 node server.js 修改。
+  构建号唯一真源是根目录 build.json；桌面壳 bin/shijian.exe 已纳入 git 同步，
+  改壳要同提交带 exe；办公电脑 pull 前先从托盘退出拾笺（exe 被占用会拉不下来）。
