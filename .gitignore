@@ -6,8 +6,9 @@
 # Tauri 壳编译产物
 shell/src-tauri/target/
 shell/src-tauri/gen/
-# 壳成品副本（scripts/build-shell.js 生成，二进制不进 git）
-/bin/
+# 壳成品：只跟踪 shijian.exe（办公电脑 pull 即用，免手动拷贝）；bin 其余产物忽略
+/bin/*
+!/bin/shijian.exe
 *.genie
 
 # workbuddy internal memory

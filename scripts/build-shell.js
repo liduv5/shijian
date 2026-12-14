@@ -101,4 +101,5 @@ fs.copyFileSync(BUILT, BIN);
 if (fs.statSync(BIN).size < 1024 * 1024) fail('复制后的 exe 异常，检查 ' + BIN);
 
 console.log('\n完成：' + BIN + '  ' + mb(fs.statSync(BIN).size));
+console.log('bin/shijian.exe 已纳入 git 同步：提交壳改动时一并 git add bin/shijian.exe。');
 console.log('启动入口仍是 拾笺\\启动.vbs（优先 bin，缺失时回退 target\\release）。');

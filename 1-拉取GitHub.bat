@@ -58,6 +58,19 @@ if /I "!BR!"=="HEAD" set "BR=master"
 echo Branch: !BR!
 
 echo.
+
+rem ---- exe 已纳入 git；运行时被 Windows 锁定，pull 会覆盖失败。先提示托盘退出 ----
+"!GIT!" ls-files --error-unmatch bin/shijian.exe >nul 2>&1
+if not errorlevel 1 (
+  tasklist /FI "IMAGENAME eq shijian.exe" 2>nul | findstr /I "shijian.exe" >nul
+  if not errorlevel 1 (
+    echo [NOTE] Shijian is running; bin\shijian.exe is locked. Quit it from the tray icon, then retry.
+    echo.
+    pause
+    exit /b 1
+  )
+)
+
 echo Pulling latest from GitHub (branch "!BR!"^)...
 "!GIT!" pull origin !BR!
 if errorlevel 1 (
