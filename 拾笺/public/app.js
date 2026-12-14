@@ -2639,6 +2639,7 @@ window.addEventListener('hashchange', () => {
     /* 换笔记会重建工具条：色板跟着收掉，别浮在下一篇笔记上 */
     closeColorPop();
     closeBlockPop();
+    closeOutlinePop();
     /* 换笔记要收起工具条上的小菜单（对齐/缩进/插入），否则浮层跟着到下一篇 */
     closeTbMenu();
     bar.innerHTML = '';
@@ -2754,6 +2755,11 @@ window.addEventListener('hashchange', () => {
     tbInsertBtn = btn(
       `<span class="tb-align-ico">${I.plus}</span><span class="tb-caret"></span>`,
       '插入', () => toggleInsertPop(tbInsertBtn), 'tb-insert'
+    );
+    /* 大纲：扫正文 H1~H5，点条目滚到对应标题。长文找节用，只读不改动正文。 */
+    tbOutlineBtn = btn(
+      '<span class="tb-text" style="font-weight:600">☰</span>',
+      '大纲', () => toggleOutlinePop(tbOutlineBtn), 'tb-outline'
     );
     sep();
     /* 正文行距：直接给像素值（原来只有标准/适中/紧凑三档，不够用）。
@@ -3100,7 +3106,19 @@ window.addEventListener('hashchange', () => {
       let ok = false;
       try { ok = document.execCommand('hiliteColor', false, color); } catch (_) { ok = false; }
       /* 个别实现不认 rgba 的 hiliteColor，退到同一个命令的旧名字 */
-      if (!ok) { try { document.execCommand('backColor', false, color); } catch (_) {} }
+      if (!ok) { try { ok = document.execCommand('backColor', false, color); } catch (_) { ok = false; } }
+      /* execCommand 两档都不认（未来 WebView 弃用时）就用 Range 包 span，
+         不依赖 execCommand 也能把选中文字染上底色。只在有选区时可兜。 */
+      if (!ok && !collapsed && range && !range.collapsed) {
+        try {
+          const span = document.createElement('span');
+          span.style.backgroundColor = color;
+          span.appendChild(range.extractContents());
+          range.insertNode(span);
+          savedRange = document.createRange();
+          savedRange.selectNodeContents(span);
+        } catch (_) {}
+      }
     }
     if (collapsed) caretToBlockEnd(block);
     syncUI();
@@ -3132,8 +3150,9 @@ window.addEventListener('hashchange', () => {
   let blockPopAnchor = null;
   const BLOCK_OPTS = [['h1', 'H1'], ['h2', 'H2'], ['h3', 'H3'], ['h4', 'H4'], ['h5', 'H5'], ['p', '正文']];
 
-  /* 光标落在哪个块上：标题直接回报 h1~h5，其余（段落、列表、引用）
-     都算正文 —— 菜单里没有列表/引用，按钮上就不该冒出它们。 */
+  /* 光标落在哪个块上：标题回报 h1~h5；列表/引用/代码块回报真实块名
+     （下拉里没有对应项，按钮上就显示这个中文名，不再一律误标为「正文」）。
+     只认最内层块：LI 在 UL 里要报 li、不能冒出外层的 ul。 */
   function blockTagAtCaret() {
     const pane = $('#richPane');
     if (!pane) return 'p';
@@ -3143,21 +3162,27 @@ window.addEventListener('hashchange', () => {
     else if (savedRange && pane.contains(savedRange.startContainer)) node = savedRange.startContainer;
     if (!node) return 'p';
     let el = node.nodeType === 1 ? node : node.parentElement;
-    while (el && el !== pane) {
-      const t = el.tagName;
-      if (/^H[1-5]$/.test(t)) return t.toLowerCase();
-      if (/^(P|LI|BLOCKQUOTE|PRE|DIV)$/.test(t)) return 'p';
-      el = el.parentElement;
-    }
+    const chain = [];
+    while (el && el !== pane) { chain.push(el.tagName); el = el.parentElement; }
+    /* 先扫标题（最内层标题优先）；再扫特殊块——引用里的 p、列表项里的 p
+       都要报外层块名，不能让内层的 p 抢先。都没命中才是正文。 */
+    const head = chain.find((t) => /^H[1-5]$/.test(t));
+    if (head) return head.toLowerCase();
+    const special = chain.find((t) => t === 'LI' || t === 'BLOCKQUOTE' || t === 'PRE' || t === 'TD' || t === 'TH');
+    if (special) return special === 'TH' ? 'td' : special.toLowerCase();
     return 'p';
   }
 
+  /* 块名 → 按钮文字。下拉有对应项的用其标签；没有的（列表/引用/代码/表格）
+     用中文名直接显示，但不进下拉菜单，也不影响 applyBlockTag。 */
+  const BLOCK_LABELS = { li: '列表', blockquote: '引用', pre: '代码块', td: '表格' };
   function paintBlockLabel() {
     const lab = tbBlockBtn && tbBlockBtn.querySelector('.tb-block-label');
     if (!lab) return;
     const tag = blockTagAtCaret();
-    const opt = BLOCK_OPTS.find(([v]) => v === tag) || BLOCK_OPTS[5];
-    if (lab.textContent !== opt[1]) lab.textContent = opt[1];
+    const opt = BLOCK_OPTS.find(([v]) => v === tag);
+    const text = opt ? opt[1] : (BLOCK_LABELS[tag] || '正文');
+    if (lab.textContent !== text) lab.textContent = text;
   }
 
   function closeBlockPop() {
@@ -3227,8 +3252,68 @@ window.addEventListener('hashchange', () => {
   let tbAlignBtn = null;
   let tbIndentBtn = null;
   let tbInsertBtn = null;
+  let tbOutlineBtn = null;
+  let outlinePop = null;
+  let outlineAnchor = null;
   let tbMenuPop = null;
   let tbMenuAnchor = null;
+
+  /* 大纲浮层：只读扫一遍正文里的 H1~H5，点条目滚到对应标题。
+     不改动正文结构，也不进撤销栈。换笔记/收起工具条时关掉。 */
+  function closeOutlinePop() {
+    if (!outlinePop) return;
+    outlinePop.remove();
+    outlinePop = null;
+    document.removeEventListener('mousedown', onDocDownOutline, true);
+    document.removeEventListener('keydown', onKeyOutline);
+    if (outlineAnchor) { outlineAnchor.classList.remove('active'); outlineAnchor = null; }
+  }
+  function onKeyOutline(e) { if (e.key === 'Escape') closeOutlinePop(); }
+  function onDocDownOutline(e) {
+    if (!outlinePop) return;
+    if (outlinePop.contains(e.target)) return;
+    if (outlineAnchor && outlineAnchor.contains(e.target)) return;
+    closeOutlinePop();
+  }
+  function toggleOutlinePop(anchor) {
+    if (outlinePop) { closeOutlinePop(); return; }
+    closeTbMenu(); closeBlockPop(); closeColorPop();
+    const pane = $('#richPane');
+    if (!pane) return;
+    const heads = Array.from(pane.querySelectorAll('h1,h2,h3,h4,h5'));
+    const pop = document.createElement('div');
+    pop.className = 'tb-outline-pop';
+    if (!heads.length) {
+      pop.innerHTML = '<div class="tb-outline-empty">这篇笔记还没有标题（H1–H5）</div>';
+    } else {
+      pop.innerHTML = '<div class="tb-outline-title">大纲</div>' + heads.map((h, i) => {
+        const level = parseInt(h.tagName.slice(1), 10);
+        const label = (h.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 40) || '（空标题）';
+        return '<button type="button" class="tb-outline-item lv' + level + '" data-idx="' + i + '">'
+          + '<span class="tb-outline-tag">H' + level + '</span>'
+          + '<span class="tb-outline-label">' + label + '</span></button>';
+      }).join('');
+      pop.addEventListener('mousedown', (e) => e.preventDefault());
+      pop.addEventListener('click', (e) => {
+        const it = e.target.closest('[data-idx]');
+        if (!it) return;
+        const target = heads[parseInt(it.dataset.idx, 10)];
+        if (target && typeof target.scrollIntoView === 'function') {
+          target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+        closeOutlinePop();
+      });
+    }
+    document.body.appendChild(pop);
+    placeFixedPop(pop, anchor);
+    outlinePop = pop;
+    outlineAnchor = anchor;
+    anchor.classList.add('active');
+    setTimeout(() => {
+      document.addEventListener('mousedown', onDocDownOutline, true);
+      document.addEventListener('keydown', onKeyOutline);
+    }, 0);
+  }
 
   const ALIGN_OPTS = [
     ['left', '左对齐', 'justifyLeft', 'alignLeft'],
@@ -6070,25 +6155,51 @@ window.addEventListener('hashchange', () => {
     ta.remove();
   }
 
+  /* 跨应用读剪贴板：优先 ClipboardItem.read() 取 text/html（保住从 Word /
+     网页复制的富文本），拿不到再退 readText() 纯文本。两档都带 1.8s 超时，
+     权限被拒也不卡住。两端逐字一致。 */
+  async function readClipboardRich() {
+    const out = { html: '', text: '' };
+    if (!navigator.clipboard) return out;
+    const timeout = (p) => Promise.race([
+      Promise.resolve(p).then((v) => v || '', () => ''),
+      new Promise((res) => setTimeout(() => res(''), 1800)),
+    ]);
+    if (typeof navigator.clipboard.read === 'function') {
+      try {
+        const items = await timeout(navigator.clipboard.read());
+        for (const item of items || []) {
+          if (!out.html && item.types && item.types.indexOf('text/html') >= 0) {
+            const blob = await timeout(item.getType('text/html'));
+            if (blob && blob.text) out.html = await timeout(blob.text());
+          }
+          if (!out.text && item.types && item.types.indexOf('text/plain') >= 0) {
+            const blob = await timeout(item.getType('text/plain'));
+            if (blob && blob.text) out.text = await timeout(blob.text());
+          }
+        }
+      } catch (_) { /* 权限或格式不支持，落到 readText */ }
+    }
+    if (!out.text && typeof navigator.clipboard.readText === 'function') {
+      try { out.text = await timeout(navigator.clipboard.readText()); } catch (_) {}
+    }
+    return out;
+  }
+
   /* 自建右键菜单补上「粘贴」：execCommand('paste') 在 Chromium 被禁，
      所以走两条路 —— 本软件刚复制过的内容留在内存里（连私有标记和结构一起），
-     跨应用的纯文本用 clipboard.readText()（带超时，拿不到就提示 Shift+右键）。
-     最后派发一个 paste 事件，复用既有的净化 / Markdown / 图片上传管线，
-     粘贴行为与 Ctrl+V 完全一致，不另写一套。两端逐字一致。 */
+     跨应用用 readClipboardRich() 拿富文本或纯文本。最后派发一个 paste 事件，
+     复用既有的净化 / Markdown / 图片上传管线，粘贴行为与 Ctrl+V 完全一致，
+     不另写一套。两端逐字一致。 */
   async function pasteClipboardText(prepare) {
     let html = '';
     let text = '';
     const memo = window.__SJ_CLIP_MEMO;
     if (memo && memo.text) { html = memo.html || ''; text = memo.text; }
-    if (!text) {
-      try {
-        text = await Promise.race([
-          (navigator.clipboard && navigator.clipboard.readText
-            ? navigator.clipboard.readText() : Promise.reject(new Error('no clipboard')))
-            .then((t) => t || '', () => ''),
-          new Promise((res) => setTimeout(() => res(''), 1800)),
-        ]);
-      } catch (_) { /* 没权限就留给下面的提示 */ }
+    if (!text && !html) {
+      const rich = await readClipboardRich();
+      html = rich.html || '';
+      text = rich.text || '';
     }
     if (!text && !html) { toast('剪贴板没有可读文字，按 Ctrl+V 或 Shift+右键'); return; }
     try { prepare(); } catch (_) { /* 焦点没拿到也尝试粘贴 */ }

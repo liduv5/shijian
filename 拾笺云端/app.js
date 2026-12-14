@@ -5911,25 +5911,51 @@ function unwrapInlineCode(code) {
     ta.remove();
   }
 
+  /* 跨应用读剪贴板：优先 ClipboardItem.read() 取 text/html（保住从 Word /
+     网页复制的富文本），拿不到再退 readText() 纯文本。两档都带 1.8s 超时，
+     权限被拒也不卡住。两端逐字一致。 */
+  async function readClipboardRich() {
+    const out = { html: '', text: '' };
+    if (!navigator.clipboard) return out;
+    const timeout = (p) => Promise.race([
+      Promise.resolve(p).then((v) => v || '', () => ''),
+      new Promise((res) => setTimeout(() => res(''), 1800)),
+    ]);
+    if (typeof navigator.clipboard.read === 'function') {
+      try {
+        const items = await timeout(navigator.clipboard.read());
+        for (const item of items || []) {
+          if (!out.html && item.types && item.types.indexOf('text/html') >= 0) {
+            const blob = await timeout(item.getType('text/html'));
+            if (blob && blob.text) out.html = await timeout(blob.text());
+          }
+          if (!out.text && item.types && item.types.indexOf('text/plain') >= 0) {
+            const blob = await timeout(item.getType('text/plain'));
+            if (blob && blob.text) out.text = await timeout(blob.text());
+          }
+        }
+      } catch (_) { /* 权限或格式不支持，落到 readText */ }
+    }
+    if (!out.text && typeof navigator.clipboard.readText === 'function') {
+      try { out.text = await timeout(navigator.clipboard.readText()); } catch (_) {}
+    }
+    return out;
+  }
+
   /* 自建右键菜单补上「粘贴」：execCommand('paste') 在 Chromium 被禁，
      所以走两条路 —— 本软件刚复制过的内容留在内存里（连私有标记和结构一起），
-     跨应用的纯文本用 clipboard.readText()（带超时，拿不到就提示 Shift+右键）。
-     最后派发一个 paste 事件，复用既有的净化 / Markdown / 图片上传管线，
-     粘贴行为与 Ctrl+V 完全一致，不另写一套。两端逐字一致。 */
+     跨应用用 readClipboardRich() 拿富文本或纯文本。最后派发一个 paste 事件，
+     复用既有的净化 / Markdown / 图片上传管线，粘贴行为与 Ctrl+V 完全一致，
+     不另写一套。两端逐字一致。 */
   async function pasteClipboardText(prepare) {
     let html = '';
     let text = '';
     const memo = window.__SJ_CLIP_MEMO;
     if (memo && memo.text) { html = memo.html || ''; text = memo.text; }
-    if (!text) {
-      try {
-        text = await Promise.race([
-          (navigator.clipboard && navigator.clipboard.readText
-            ? navigator.clipboard.readText() : Promise.reject(new Error('no clipboard')))
-            .then((t) => t || '', () => ''),
-          new Promise((res) => setTimeout(() => res(''), 1800)),
-        ]);
-      } catch (_) { /* 没权限就留给下面的提示 */ }
+    if (!text && !html) {
+      const rich = await readClipboardRich();
+      html = rich.html || '';
+      text = rich.text || '';
     }
     if (!text && !html) { toast('剪贴板没有可读文字，按 Ctrl+V 或 Shift+右键'); return; }
     try { prepare(); } catch (_) { /* 焦点没拿到也尝试粘贴 */ }

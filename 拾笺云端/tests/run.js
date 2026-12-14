@@ -2569,5 +2569,9 @@ console.log('\n全文检索索引');
   ok('invalidate() 之后重建仍正确', (() => { fts.invalidate(); return fts.rank('西瓜', notes).join(',') === 'n2'; })());
 }
 
+/* 编辑器真实行为（DOM shim）：与桌面端共用同一套用例，各自喂自己的源码。 */
+console.log('\n编辑器真实行为（DOM shim）');
+require('../../scripts/editor-test').run(path.join(__dirname, '..', 'app.js'), ok);
+
 console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败');
 process.exit(fail ? 1 : 0);

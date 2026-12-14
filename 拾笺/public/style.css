@@ -1417,6 +1417,65 @@ html[data-theme="dark"] .tb-select {
   border-top: 4px solid currentColor;
   opacity: .55;
 }
+/* 大纲浮层：扫正文 H1~H5，点条目跳转。只读，不改正文。 */
+.tb-outline-pop {
+  position: fixed;
+  z-index: 92;
+  width: 230px;
+  max-height: 340px;
+  overflow: auto;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, .18);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.tb-outline-title {
+  padding: 4px 9px 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-3);
+}
+.tb-outline-item {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 9px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--text);
+  cursor: pointer;
+  text-align: left;
+  transition: background .12s;
+}
+.tb-outline-item:hover { background: var(--surface-2); }
+.tb-outline-tag {
+  flex: none;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--accent);
+  min-width: 20px;
+}
+.tb-outline-label {
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tb-outline-item.lv2 { padding-left: 18px; }
+.tb-outline-item.lv3 { padding-left: 28px; }
+.tb-outline-item.lv4 { padding-left: 38px; }
+.tb-outline-item.lv5 { padding-left: 48px; }
+.tb-outline-empty {
+  padding: 12px 9px;
+  font-size: 12px;
+  color: var(--text-3);
+}
 .tb-block-pop {
   position: fixed;
   z-index: 90;

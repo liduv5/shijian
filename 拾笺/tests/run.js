@@ -109,6 +109,14 @@ ok('对齐收成一个下拉（左/右/居中/两端），按钮挂 tb-align',
   && /'justifyFull'/.test(js));
 ok('「插入」下拉能插入表格',
   /function toggleInsertPop\([\s\S]{0,700}\{ icon: I\.table, label: '表格', run: insertRichTable \}/.test(js));
+ok('大纲按钮 + 扫 H1~H5 浮层 + 点击跳转（只读不改正文）',
+  /tbOutlineBtn = btn\([\s\S]{0,120}'大纲', \(\) => toggleOutlinePop\(tbOutlineBtn\), 'tb-outline'/.test(js)
+  && /function toggleOutlinePop\([\s\S]{0,600}querySelectorAll\('h1,h2,h3,h4,h5'\)/.test(js)
+  && /scrollIntoView\(\{ behavior: 'smooth', block: 'start' \}\)/.test(js)
+  && /\.tb-outline-pop \{/.test(css));
+ok('跨应用粘贴读富文本：readClipboardRich 优先 text/html、退 readText',
+  /async function readClipboardRich\([\s\S]{0,700}text\/html[\s\S]{0,400}readText/.test(js)
+  && /async function pasteClipboardText\([\s\S]{0,300}readClipboardRich\(\)/.test(js));
 ok('对齐类命令用 styleWithCSS=true（否则净化会把样式抹掉）',
   /function cssCmd\([\s\S]{0,300}styleWithCSS', false, true/.test(js));
 
@@ -1994,6 +2002,11 @@ console.log('\nAcrylic 背板与专用配色（2026-12-06）');
   ok('bd-acrylic 下次要文字同步加深（底色压暗后原色只剩 1.7:1）',
     /html\.shell\.bd-acrylic \{[\s\S]*?--text-3: #6b7885/.test(css));
 }
+
+/* 编辑器真实行为（DOM shim）：从 app.js 抽函数真跑，补静态断言测不到的
+   拆平 / 连排 / 双键位 / 撤销光标。两端共用 scripts/editor-test.js。 */
+console.log('\n编辑器真实行为（DOM shim）');
+require('../../scripts/editor-test').run(path.join(__dirname, '..', 'public', 'app.js'), ok);
 
 console.log(`\n结果：${pass} 通过，${fail} 失败`);
 process.exit(fail ? 1 : 0);
