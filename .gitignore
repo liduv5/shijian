@@ -19,5 +19,6 @@ Thumbs.db
 Desktop.ini
 .DS_Store
 *.tmp
+/.hvigor/
 Local/Temp/
 shell/src-tauri/.cargo/

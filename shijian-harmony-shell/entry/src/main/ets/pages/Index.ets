@@ -40,9 +40,6 @@ struct Index {
         .onPageEnd((event) => {
           hilog.info(DOMAIN, TAG, 'page loaded: %{public}s', event?.url ?? '');
         })
-        .onError((event) => {
-          hilog.error(DOMAIN, TAG, 'page error: %{public}s', event?.description ?? '');
-        })
     }
     .width('100%')
     .height('100%')
