@@ -12,6 +12,11 @@ const SHIJIAN_URL: string =
 @Component
 struct Index {
   private controller: webview.WebviewController = new webview.WebviewController();
+  /* 原生壳里不需要「添加到桌面」提示：页面脚本读 sj_pwa_installed 判断已安装。 */
+  private noPwaTipScripts: Array<ScriptItem> = [{
+    script: "try{localStorage.setItem('sj_pwa_installed','1')}catch(e){}",
+    scriptRules: ['*'],
+  }];
 
   onBackPress(): boolean | void {
     try {
@@ -34,6 +39,7 @@ struct Index {
         .domStorageAccess(true)
         .databaseAccess(true)
         .imageAccess(true)
+        .javaScriptOnDocumentStart(this.noPwaTipScripts)
         .zoomAccess(false)
         .horizontalScrollBarAccess(false)
         .verticalScrollBarAccess(false)
