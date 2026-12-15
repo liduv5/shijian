@@ -56,7 +56,7 @@
          发布清单五处同步改：index.html 的 SWV、sw.js 的 VERSION、
          mobilesync.js 的 BUILD、quick.html 末尾注册脚本的 SWV、这里的兜底值。
          优先读内联脚本给的 SWV，保证各处 register() 用同一个脚本 URL。 */
-      const SW_BUILD = window.__SJ_SWV__ || '2026-12-15-001';
+      const SW_BUILD = window.__SJ_SWV__ || '2026-12-15-002';
       navigator.serviceWorker.register('/sw.js?sharecode=' + encodeURIComponent(sc) + '&v=' + SW_BUILD, { scope: '/' })
         .then((reg) => {
           pushCode(reg);
@@ -229,11 +229,11 @@
     if (isHuawei) {
       return {
         title: '添加到鸿蒙桌面',
-        sub: '华为自带浏览器：底部中间或右下角的 <b>⋮</b> 菜单里找「添加到桌面」。',
+        sub: '华为自带浏览器：底部中间或右下角的 <b>⋮</b> 菜单 →「添加至桌面」。',
         steps: [
           { icon: ICON_DOTS, text: '点浏览器<b>底部</b>的 <b>⋮</b> 菜单（不是右上角的）' },
-          { icon: ICON_PLUS, text: '选 <b>添加到桌面</b>；若没有，点 <b>分享</b> 里找' },
-          { icon: ICON_SHARE, text: '确认后桌面出现「拾笺」图标，点开即可全屏' },
+          { icon: ICON_PLUS, text: '面板里选 <b>添加至桌面</b>，确认后桌面出现「拾笺」' },
+          { icon: ICON_SHARE, text: '此快捷方式<b>带地址栏</b>（非全屏 App）；想全屏再点菜单里的 <b>全屏浏览</b>' },
         ],
       };
     }
