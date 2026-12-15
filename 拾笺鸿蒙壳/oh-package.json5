@@ -1,0 +1,11 @@
+{
+  "modelVersion": "26.0.0",
+  "name": "shijian-harmony-shell",
+  "version": "0.1.0",
+  "description": "拾笺鸿蒙原生壳（试用版）",
+  "main": "",
+  "author": "liduv",
+  "license": "MIT",
+  "dependencies": {},
+  "devDependencies": {}
+}
