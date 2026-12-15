@@ -3,6 +3,7 @@
 /oh_modules/
 /entry/oh_modules/
 /.idea/
+/.sign/
 /.hvigor/
 *.hap
 *.hsp
