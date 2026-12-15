@@ -4033,7 +4033,7 @@ function unwrapInlineCode(code) {
 
   /* 发布版本标记：与 index.html 的 SWV 等六处同步，供维护核对，
      不参与界面，也不影响运行。 */
-  const APP_BUILD = '2026-12-15-002';
+  const APP_BUILD = '2026-12-15-003';
   /* 暴露给 index.html 的内联版本守卫：HTML 每次都是新的、脚本可能还是缓存里的旧版，
      内联脚本拿这个值一比就知道要不要弹「发现新版本」，不用等用户去点某个功能。 */
   window.__SJ_APP_BUILD__ = APP_BUILD;
@@ -8829,9 +8829,9 @@ function unwrapInlineCode(code) {
             /* 明确点了正文某处：光标落点击处，不抢用户选的位置 */
             caretTo(point.x, point.y);
           } else {
-            /* 从「编辑」按钮进来没有点击位置：落正文末尾（2026-11-29）。
-               浏览器默认 focus() 落开头（顶格），与「接着写」相反。
-               revealTypingCaret 随后把末尾那行滚进可视区，光标始终看得见。 */
+            /* 从「编辑」进来没点击位置：落末尾（2026-11-29）。先滚到底再放光标，
+               避免内核从顶部长距离滚动；revealTypingCaret 再按键盘高度校正。 */
+            if (target.scrollTop !== target.scrollHeight) target.scrollTop = target.scrollHeight;
             caretToEnd(target);
           }
         }, 0);
