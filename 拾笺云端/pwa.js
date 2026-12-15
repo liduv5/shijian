@@ -13,6 +13,8 @@
   const UA = navigator.userAgent || '';
   const isIOS = /iPad|iPhone|iPod/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const isAndroid = /Android/i.test(UA);
+  /* 鸿蒙 NEXT 浏览器 UA 未必带 Android，单靠 isAndroid 会给不出准确步骤。 */
+  const isHuawei = /HarmonyOS|HuaweiBrowser|HMOS|ArkWeb/i.test(UA);
   const isWeChat = /MicroMessenger/i.test(UA);
   const isQQ = /\bQQ\/|QQBrowser/i.test(UA);
   const isSafari = /^((?!chrome|android|crios|fxios).)*safari/i.test(UA);
@@ -163,21 +165,29 @@
     if (deferredPrompt) {
       const dp = deferredPrompt;
       deferredPrompt = null;
+      let promptedAt = 0;
       try {
         /* prompt() 在部分环境里返回 rejected promise，且 userChoice 会一直挂着，
            所以这里加一个超时兜底，超时就走手动引导，不至于点了没反应。 */
         const ret = dp.prompt();
+        promptedAt = Date.now();
         if (ret && typeof ret.catch === 'function') ret.catch(() => {});
+        const uc = dp.userChoice;
+        if (!uc || typeof uc.then !== 'function') throw new Error('no userChoice');
         const choice = await Promise.race([
-          dp.userChoice.catch(() => ({ outcome: 'timeout' })),
+          uc.then((v) => v || { outcome: 'timeout' }).catch(() => ({ outcome: 'timeout' })),
           new Promise((r) => setTimeout(() => r({ outcome: 'timeout' }), 1500)),
         ]);
-        if (choice.outcome === 'accepted') {
+        if (choice && choice.outcome === 'accepted') {
           markInstalled();
           hideTip();
           return;
         }
-        if (choice.outcome === 'dismissed') return; // 用户自己点了取消，不再打扰
+        /* 「dismissed」不再一律静默 return：华为/鸿蒙自带浏览器的 prompt()
+           可能根本不弹系统安装框，userChoice 立即 dismissed，用户看到的就是
+           「点添加没反应」。真弹框要读文字再点取消，至少几百毫秒；极快的
+           dismissed 判为假响应，落下面的手动引导。（2026-12-15 真机反馈） */
+        if (choice && choice.outcome === 'dismissed' && Date.now() - promptedAt >= 600) return;
       } catch (_) { /* 落到下面的手动引导 */ }
     }
     openGuide();
@@ -213,6 +223,17 @@
           { icon: ICON_SHARE, text: '点屏幕底部（或顶部）的 <b>分享</b> 按钮' },
           { icon: ICON_PLUS, text: '在菜单里选 <b>添加到主屏幕</b>' },
           { icon: '<span class="pwa-badge">添加</span>', text: '右上角点 <b>添加</b>，图标就出现在桌面了' },
+        ],
+      };
+    }
+    if (isHuawei) {
+      return {
+        title: '添加到鸿蒙桌面',
+        sub: '华为自带浏览器：底部中间或右下角的 <b>⋮</b> 菜单里找「添加到桌面」。',
+        steps: [
+          { icon: ICON_DOTS, text: '点浏览器<b>底部</b>的 <b>⋮</b> 菜单（不是右上角的）' },
+          { icon: ICON_PLUS, text: '选 <b>添加到桌面</b>；若没有，点 <b>分享</b> 里找' },
+          { icon: ICON_SHARE, text: '确认后桌面出现「拾笺」图标，点开即可全屏' },
         ],
       };
     }
