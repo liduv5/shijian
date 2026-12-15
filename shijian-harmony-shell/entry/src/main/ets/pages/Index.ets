@@ -35,6 +35,9 @@ struct Index {
         .databaseAccess(true)
         .imageAccess(true)
         .zoomAccess(false)
+        .horizontalScrollBarAccess(false)
+        .verticalScrollBarAccess(false)
+        .overScrollMode(OverScrollMode.NEVER)
         .backgroundColor('#F4F3EF')
         .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP])
         .onPageEnd((event) => {
