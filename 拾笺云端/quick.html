@@ -190,8 +190,8 @@ body { height: 100%; }
   <div id="view"></div>
   <div class="isolated" id="isolatedTip" hidden>这个图标被独立安装过，有自己的数据分区。请删掉它，改用主程序顶栏的「随手记」。</div>
   <div class="desk" id="deskTip" hidden>
-    <div class="desk-h">想从桌面一步打开随手记？</div>
-    <div>先删掉旧的随手记图标，再复制下面的地址到浏览器打开，点菜单「<b>安装应用</b>」（没有就选「添加到主屏幕」）。新图标是<b>淡粉便签笔</b>，从桌面打开不带地址栏。</div>
+    <div class="desk-h" id="deskHead">想从桌面一步打开随手记？</div>
+    <div id="deskBody">先删掉旧的随手记图标，再复制下面的地址到浏览器打开，点菜单「<b>安装应用</b>」（没有就选「添加到主屏幕」）。新图标是<b>淡粉便签笔</b>，从桌面打开不带地址栏。</div>
     <div class="desk-url" id="deskUrl"></div>
     <div class="desk-row">
       <button type="button" class="ghost" id="copyDesk">复制地址</button>
@@ -431,6 +431,15 @@ body { height: 100%; }
     const box = document.getElementById('deskTip');
     const urlEl = document.getElementById('deskUrl');
     if (!box || !urlEl) return;
+    /* 鸿蒙实机结论（2026-12-15）：自带浏览器与 Chrome 鸿蒙版都没有「安装应用」，
+       「添加至桌面」只生成带地址栏的网页快捷方式。原文案两条都不成立，
+       按 UA 换成真实路径；其它平台保留原 PWA 安装引导。 */
+    if (/HarmonyOS|HuaweiBrowser|HMOS|ArkWeb/i.test(navigator.userAgent || '')) {
+      const head = document.getElementById('deskHead');
+      const body = document.getElementById('deskBody');
+      if (head) head.textContent = '想从桌面一步打开随手记？';
+      if (body) body.innerHTML = '鸿蒙浏览器「添加至桌面」得到的是<b>带地址栏</b>的网页快捷方式，没有「安装应用」。想全屏无地址栏，用桌面「拾笺」图标 → 顶栏「随手记」。';
+    }
     const hide = () => { box.hidden = true; };
     if (!FORCE_GUIDE && deskKnown()) hide();
     else {
@@ -502,7 +511,7 @@ body { height: 100%; }
    安装，每次打开主程序都触发 controllerchange → 整页自动刷新。 */
 (function () {
   if (!('serviceWorker' in navigator) || location.protocol !== 'https:') return;
-  var SWV = '2026-12-15-004';   /* 发布清单第五处，与 index.html 的 SWV 一致 */
+  var SWV = '2026-12-15-005';   /* 发布清单第五处，与 index.html 的 SWV 一致 */
   var sc = new URLSearchParams(location.search).get('sharecode') || 'X4WPKTHLIN';
   var url = '/sw.js?sharecode=' + encodeURIComponent(sc) + '&v=' + SWV;
   navigator.serviceWorker.getRegistration().then(function (reg) {
