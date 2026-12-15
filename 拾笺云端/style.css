@@ -3570,7 +3570,12 @@ html[data-theme="light"] .pwd-tip { background: var(--accent-solid, var(--accent
     width: 100% !important;
     z-index: 1;
     box-shadow: none;
+    /* 首页↔详情是整页替换，不是抽屉开合。这里关掉位移过渡：否则加
+       sj-note-open 的瞬间列表从铺满位退回抽屉位（translateX(-104%)），
+       整屏向左滑走，ArkWeb 上掉帧就是「从右往左闪过」。 */
+    transition: none;
   }
+  body.sj-note-open:not(.m-list) .list-pane { transition: none; }
   body:not(.sj-note-open) .note-list {
     padding: 6px 12px calc(96px + env(safe-area-inset-bottom, 0px));
   }
