@@ -11,6 +11,10 @@
     {
       "name": "EntryAbility_label",
       "value": "拾笺"
+    },
+    {
+      "name": "shortcut_quick",
+      "value": "随手记"
     }
   ]
 }
