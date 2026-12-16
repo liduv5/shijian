@@ -116,7 +116,12 @@ ok('大纲按钮 + 扫 H1~H5 浮层 + 点击跳转（只读不改正文）',
   && /\.tb-outline-pop \{/.test(css));
 ok('跨应用粘贴读富文本：readClipboardRich 优先 text/html、退 readText',
   /async function readClipboardRich\([\s\S]{0,700}text\/html[\s\S]{0,400}readText/.test(js)
-  && /async function pasteClipboardText\([\s\S]{0,300}readClipboardRich\(\)/.test(js));
+  && /async function pasteClipboardText\([\s\S]{0,1200}readClipboardRich\(\)/.test(js));
+ok('代码块复制按钮同步内存副本：右键粘贴拿到刚复制的代码，不再粘出旧文字',
+  /btn\.addEventListener\('click',[\s\S]{0,900}window\.__SJ_CLIP_MEMO = \{ html: '', text: txt \}/.test(mediaJs)
+  && /execCommand\('copy'\)[\s\S]{0,200}if \(ok\) \{ done\(\); return; \}/.test(mediaJs));
+ok('右键粘贴不无条件吃旧内存副本：已授权先读系统剪贴板，未授权才退内存副本',
+  /async function pasteClipboardText\([\s\S]{0,900}permissions\.query\(\{ name: 'clipboard-read' \}\)[\s\S]{0,500}trustedRead[\s\S]{0,300}const memo = window\.__SJ_CLIP_MEMO/.test(js));
 ok('对齐类命令用 styleWithCSS=true（否则净化会把样式抹掉）',
   /function cssCmd\([\s\S]{0,300}styleWithCSS', false, true/.test(js));
 

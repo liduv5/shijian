@@ -32,10 +32,27 @@ window.SJAppMedia = function (ctx) {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
       const code = pre.querySelector('code');
-      navigator.clipboard.writeText(code ? code.innerText : '').then(() => {
+      const txt = code ? (code.textContent || '') : '';
+      const done = () => {
+        /* 同步内存副本：右键「粘贴」优先拿它，不会再粘出上一次复制的旧文字 */
+        window.__SJ_CLIP_MEMO = { html: '', text: txt };
         btn.textContent = '已复制';
-        setTimeout(() => (btn.textContent = '复制'), 1200);
-      });
+        setTimeout(() => { btn.textContent = '复制'; }, 1200);
+      };
+      /* 先走同步 execCommand('copy')：不弹剪贴板权限询问，写完顺手更新内存副本 */
+      const ta = document.createElement('textarea');
+      ta.value = txt;
+      ta.setAttribute('readonly', '');
+      ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+      document.body.appendChild(ta);
+      ta.select();
+      let ok = false;
+      try { ok = document.execCommand('copy'); } catch (_) {}
+      ta.remove();
+      if (ok) { done(); return; }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).then(done).catch(() => {});
+      }
     });
     pre.appendChild(btn);
   }

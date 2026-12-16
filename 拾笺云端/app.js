@@ -6157,6 +6157,7 @@ function unwrapInlineCode(code) {
     try {
       if (navigator.clipboard && navigator.clipboard.writeText) {
         await navigator.clipboard.writeText(t);
+        window.__SJ_CLIP_MEMO = { html: '', text: t };
         toast('已复制');
         return;
       }
@@ -6166,8 +6167,13 @@ function unwrapInlineCode(code) {
     ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
     document.body.appendChild(ta);
     ta.select();
-    try { document.execCommand('copy'); toast('已复制'); } catch (_) { toast('复制失败，试试 Ctrl+C'); }
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch (_) {}
     ta.remove();
+    if (ok) {
+      window.__SJ_CLIP_MEMO = { html: '', text: t };
+      toast('已复制');
+    } else toast('复制失败，试试 Ctrl+C');
   }
 
   /* 跨应用读剪贴板：优先 ClipboardItem.read() 取 text/html（保住从 Word /
@@ -6209,8 +6215,24 @@ function unwrapInlineCode(code) {
   async function pasteClipboardText(prepare) {
     let html = '';
     let text = '';
-    const memo = window.__SJ_CLIP_MEMO;
-    if (memo && memo.text) { html = memo.html || ''; text = memo.text; }
+    /* 已授权读剪贴板时先取系统里的最新内容（外部刚复制的代码/文字）；
+       未授权时不在这里弹权限框，直接用内存副本顶住。 */
+    let trustedRead = false;
+    try {
+      if (navigator.permissions && navigator.permissions.query) {
+        const st = await navigator.permissions.query({ name: 'clipboard-read' });
+        trustedRead = !!(st && st.state === 'granted');
+      }
+    } catch (_) {}
+    if (trustedRead) {
+      const rich = await readClipboardRich();
+      html = rich.html || '';
+      text = rich.text || '';
+    }
+    if (!text && !html) {
+      const memo = window.__SJ_CLIP_MEMO;
+      if (memo && memo.text) { html = memo.html || ''; text = memo.text; }
+    }
     if (!text && !html) {
       const rich = await readClipboardRich();
       html = rich.html || '';
