@@ -1649,7 +1649,8 @@ html[data-theme="dark"] .tb-select {
   border-radius: var(--r-md);
   padding: 16px 18px;
   overflow-x: auto;
-  line-height: 1.65;
+  /* 代码行距收紧：1.65 在 13px 代码字上显得太松，连续代码看着散 */
+  line-height: 1.45;
   position: relative;
 }
 .markdown-body pre code {

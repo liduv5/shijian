@@ -21,25 +21,38 @@ window.SJAppMedia = function (ctx) {
      这里复用同一套渲染入口，避免两处实现漂移。 */
   window.SJRenderMarkdown = renderMarkdown;
 
+  /* 代码块右上角的「复制」按钮挂在可编辑的 pre 里，必须声明成非编辑岛。
+     否则在代码末尾按 Delete，浏览器会把它拆成带内联样式的纯文本塞进代码行。 */
+  function addCopyButton(pre) {
+    if (pre.querySelector('.copy-code')) return;
+    const btn = document.createElement('button');
+    btn.className = 'copy-code';
+    btn.textContent = '复制';
+    btn.setAttribute('contenteditable', 'false');
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const code = pre.querySelector('code');
+      navigator.clipboard.writeText(code ? code.innerText : '').then(() => {
+        btn.textContent = '已复制';
+        setTimeout(() => (btn.textContent = '复制'), 1200);
+      });
+    });
+    pre.appendChild(btn);
+  }
+
+  /* 选区删除 / 整块替换可能把按钮一起带走，输入后按需补回（不重跑高亮）。 */
+  function syncCopyButtons(container) {
+    if (!container || !container.querySelectorAll) return;
+    container.querySelectorAll('pre').forEach(addCopyButton);
+  }
+
   function decorate(container) {
     container.querySelectorAll('pre').forEach((pre) => {
       const code = pre.querySelector('code');
       if (code && window.hljs) {
         try { hljs.highlightElement(code); } catch (_) {}
       }
-      if (!pre.querySelector('.copy-code')) {
-        const btn = document.createElement('button');
-        btn.className = 'copy-code';
-        btn.textContent = '复制';
-        btn.addEventListener('click', (e) => {
-          e.stopPropagation();
-          navigator.clipboard.writeText(code ? code.innerText : '').then(() => {
-            btn.textContent = '已复制';
-            setTimeout(() => (btn.textContent = '复制'), 1200);
-          });
-        });
-        pre.appendChild(btn);
-      }
+      addCopyButton(pre);
     });
     container.querySelectorAll('a').forEach((a) => {
       a.target = '_blank';
@@ -405,5 +418,5 @@ window.SJAppMedia = function (ctx) {
     closeImgSizer();
   }
 
-  return { renderMarkdown, decorate, ensureImgSizer, readImgPct, liveImgWidth, applyImgWidth, openImgSizer, closeImgSizer, hideImgSizerOnOutside, cropEnsureUI, cropFetchDataUrl, cropClose, cropPaint, cropClamp, cropRatioOf, cropApplyRatio, cropReset, cropDrag, cropDone, openImgCrop, bindImgResize };
+  return { renderMarkdown, decorate, syncCopyButtons, ensureImgSizer, readImgPct, liveImgWidth, applyImgWidth, openImgSizer, closeImgSizer, hideImgSizerOnOutside, cropEnsureUI, cropFetchDataUrl, cropClose, cropPaint, cropClamp, cropRatioOf, cropApplyRatio, cropReset, cropDrag, cropDone, openImgCrop, bindImgResize };
 };

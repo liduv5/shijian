@@ -257,7 +257,7 @@
   /* isNarrow 用惰性壳传进去：NARROW 在本文件后面才用 const 定义，
      这里直接传值会撞暂时性死区；点正文时才求值，口径仍只有 NARROW 一份。 */
   const media = window.SJAppMedia({ $, $$, I, toast, onRichInput, exec, isNarrow: () => NARROW() });
-  const { renderMarkdown, decorate, ensureImgSizer, readImgPct, liveImgWidth, applyImgWidth, openImgSizer, closeImgSizer, cropEnsureUI, cropFetchDataUrl, cropClose, cropPaint, cropClamp, cropRatioOf, cropApplyRatio, cropReset, cropDrag, cropDone, openImgCrop, bindImgResize } = media;
+  const { renderMarkdown, decorate, syncCopyButtons, ensureImgSizer, readImgPct, liveImgWidth, applyImgWidth, openImgSizer, closeImgSizer, cropEnsureUI, cropFetchDataUrl, cropClose, cropPaint, cropClamp, cropRatioOf, cropApplyRatio, cropReset, cropDrag, cropDone, openImgCrop, bindImgResize } = media;
 
   document.addEventListener('click', (e) => {
     media.hideImgSizerOnOutside(e);
@@ -2135,6 +2135,7 @@ window.addEventListener('hashchange', () => {
     /* 先守结构再取 HTML，否则裸文本会被原样写进存储，下次载入又得补一遍。 */
     ensureRichTopLevel();
     syncEmptyHint();
+    syncCopyButtons($('#richPane'));
     const note = currentNote();
     if (!note) return;
     const html = serializeRich();
@@ -3033,7 +3034,24 @@ window.addEventListener('hashchange', () => {
     } catch (_) {
       return false;
     }
-    return !probe.toString().replace(/[\s\u00a0\u200b]+/g, '');
+    /* 「复制」按钮挂在 pre 里，文字不属于代码内容；不剔掉的话光标在末尾时
+       它会被算成后面还有字，Enter 跳不出代码块。 */
+    const frag = probe.cloneContents();
+    frag.querySelectorAll('.copy-code').forEach((b) => b.remove());
+    return !frag.textContent.replace(/[\s\u00a0\u200b]+/g, '');
+  }
+
+  /* 代码块末尾按 Delete：浏览器会把 contenteditable=false 的「复制」按钮
+     当原子节点整块删掉。这里在边界处拦下，按钮与正文都不动。 */
+  function guardCodeTailDelete(e) {
+    if (e.key !== 'Delete' || e.ctrlKey || e.metaKey || e.altKey) return false;
+    const sel = window.getSelection();
+    if (!sel || !sel.rangeCount || !sel.isCollapsed) return false;
+    const pre = caretInPre();
+    if (!pre || !pre.querySelector('.copy-code')) return false;
+    if (!atPreEnd(pre, sel.getRangeAt(0))) return false;
+    e.preventDefault();
+    return true;
   }
 
   /** 在光标处插入真实换行符，而不是让浏览器塞 <div>/<br> */
@@ -3710,6 +3728,7 @@ function unwrapInlineCode(code) {
       return;
     }
     if (e.key === 'ArrowRight') { stepOutOfInlineCode(e); return; }
+    if (e.key === 'Delete') { guardCodeTailDelete(e); return; }
     if (e.key !== 'Enter') return;
     if (handleInInlineCode(e)) return;
     if (handleInHeading(e)) return;
@@ -4033,7 +4052,7 @@ function unwrapInlineCode(code) {
 
   /* 发布版本标记：与 index.html 的 SWV 等六处同步，供维护核对，
      不参与界面，也不影响运行。 */
-  const APP_BUILD = '2026-12-16-001';
+  const APP_BUILD = '2026-12-16-002';
   /* 暴露给 index.html 的内联版本守卫：HTML 每次都是新的、脚本可能还是缓存里的旧版，
      内联脚本拿这个值一比就知道要不要弹「发现新版本」，不用等用户去点某个功能。 */
   window.__SJ_APP_BUILD__ = APP_BUILD;
