@@ -257,7 +257,7 @@
   /* isNarrow 用惰性壳传进去：NARROW 在本文件后面才用 const 定义，
      这里直接传值会撞暂时性死区；点正文时才求值，口径仍只有 NARROW 一份。 */
   const media = window.SJAppMedia({ $, $$, I, toast, onRichInput, exec, isNarrow: () => NARROW() });
-  const { renderMarkdown, decorate, syncCopyButtons, ensureImgSizer, readImgPct, liveImgWidth, applyImgWidth, openImgSizer, closeImgSizer, cropEnsureUI, cropFetchDataUrl, cropClose, cropPaint, cropClamp, cropRatioOf, cropApplyRatio, cropReset, cropDrag, cropDone, openImgCrop, bindImgResize } = media;
+  const { renderMarkdown, decorate, syncCopyButtons, scheduleCodeHighlight, ensureImgSizer, readImgPct, liveImgWidth, applyImgWidth, openImgSizer, closeImgSizer, cropEnsureUI, cropFetchDataUrl, cropClose, cropPaint, cropClamp, cropRatioOf, cropApplyRatio, cropReset, cropDrag, cropDone, openImgCrop, bindImgResize } = media;
 
   document.addEventListener('click', (e) => {
     media.hideImgSizerOnOutside(e);
@@ -2185,6 +2185,7 @@ window.addEventListener('hashchange', () => {
     ensureRichTopLevel();
     syncEmptyHint();
     syncCopyButtons($('#richPane'));
+    scheduleCodeHighlight();
     const note = currentNote();
     if (!note) return;
     const html = serializeRich();

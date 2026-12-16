@@ -2396,6 +2396,17 @@ ok('粘贴分流：自家内容带标记还原结构，外部内容一律纯文�
   && /function insertPlainBlocks\(text\)/.test(appSrc)
   && !/sjNormRichHtml/.test(appSrc));
 
+ok('云端代码块高亮：载入重建 code 重算高亮，终端会话误标 ini 纠正为 shell-session',
+  /function codeLangOf\(code, text\) \{[\s\S]{0,1600}shell-session/.test(mediaSrc)
+  && /function rebuildHighlightedCode\(pre\) \{[\s\S]{0,900}hljs\.highlightElement\(code\)/.test(mediaSrc)
+  && /function decorate\(container\) \{[\s\S]{0,200}rebuildHighlightedCode\(pre\)/.test(mediaSrc));
+ok('云端编辑代码块时防抖重算高亮并恢复光标，输入法合成中不动 DOM',
+  /scheduleCodeHighlight\(\);/.test(appSrc)
+  && /function rehighlightAtCaret\(\) \{[\s\S]{0,1600}restoreCodeRange\(code, start, end\)/.test(mediaSrc)
+  && /compositionstart[\s\S]{0,300}compositionend[\s\S]{0,200}scheduleCodeHighlight/.test(mediaSrc));
+ok('云端代码块底色柔和一些（浅色主题不再近黑）',
+  /--code-bg: #2f3c49;/.test(styleSrc) && /--code-bg: #161e26;/.test(styleSrc));
+
 /* 装饰物不入库（与桌面端同一份 serializeRich / stripRichDecor） */
 ok('序列化剔除装饰物（复制按钮 / data-img-idx），载入自愈',
   /function stripRichDecor\(root\) \{[\s\S]{0,260}copy-code[\s\S]{0,160}data-img-idx/.test(appSrc)

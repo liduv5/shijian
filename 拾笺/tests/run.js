@@ -605,6 +605,16 @@ ok('代码块结构收敛：code 内只有一段纯文本，脏块/复制按钮�
 ok('复制按钮不参与文字选择（避免「复制」两字混进代码）',
   /\.copy-code \{[\s\S]{0,600}user-select: none;/.test(css)
   && /user-select: none;/.test(css));
+ok('代码块高亮：载入重建 code 重算高亮，终端会话误标 ini 纠正为 shell-session',
+  /function codeLangOf\(code, text\) \{[\s\S]{0,1600}shell-session/.test(mediaJs)
+  && /function rebuildHighlightedCode\(pre\) \{[\s\S]{0,900}hljs\.highlightElement\(code\)/.test(mediaJs)
+  && /function decorate\(container\) \{[\s\S]{0,200}rebuildHighlightedCode\(pre\)/.test(mediaJs));
+ok('编辑代码块时防抖重算高亮并恢复光标，输入法合成中不动 DOM',
+  /scheduleCodeHighlight\(\);/.test(js)
+  && /function rehighlightAtCaret\(\) \{[\s\S]{0,1600}restoreCodeRange\(code, start, end\)/.test(mediaJs)
+  && /compositionstart[\s\S]{0,300}compositionend[\s\S]{0,200}scheduleCodeHighlight/.test(mediaJs));
+ok('代码块底色柔和一些（浅色主题不再近黑）',
+  /--code-bg: #2f3c49;/.test(css) && /--code-bg: #161e26;/.test(css));
 ok('换块／落盘都会拆平嵌套 p，且该函数两端逐字一致',
   /function flattenNestedParagraphs\(root\) \{[\s\S]{0,200}root\.querySelector\('p p'\)/.test(js)
   && /document\.execCommand\('formatBlock'[\s\S]{0,200}flattenNestedParagraphs\(pane\)/.test(js)

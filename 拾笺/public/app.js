@@ -267,7 +267,7 @@
 
   /* 图片与 Markdown 渲染按功能拆到 app-media.js，这里注入依赖后取回函数。 */
   const media = window.SJAppMedia({ $, $$, I, toast, onRichInput, exec });
-  const { renderMarkdown, decorate, syncCopyButtons, ensureImgSizer, readImgPct, liveImgWidth, applyImgWidth, openImgSizer, closeImgSizer, cropEnsureUI, cropFetchDataUrl, cropClose, cropPaint, cropClamp, cropRatioOf, cropApplyRatio, cropReset, cropDrag, cropDone, openImgCrop, bindImgResize } = media;
+  const { renderMarkdown, decorate, syncCopyButtons, scheduleCodeHighlight, ensureImgSizer, readImgPct, liveImgWidth, applyImgWidth, openImgSizer, closeImgSizer, cropEnsureUI, cropFetchDataUrl, cropClose, cropPaint, cropClamp, cropRatioOf, cropApplyRatio, cropReset, cropDrag, cropDone, openImgCrop, bindImgResize } = media;
 
   document.addEventListener('click', (e) => {
     media.hideImgSizerOnOutside(e);
@@ -2524,6 +2524,7 @@ window.addEventListener('hashchange', () => {
     ensureRichTopLevel();
     syncEmptyHint();
     syncCopyButtons($('#richPane'));
+    scheduleCodeHighlight();
     const note = currentNote();
     if (!note) return;
     const html = serializeRich();

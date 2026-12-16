@@ -12,6 +12,28 @@ window.SJAppMedia = function (ctx) {
   'use strict';
   const { $, $$, I, toast, onRichInput, exec, isNarrow } = ctx;
 
+  /* 代码块里的终端会话（`$ git reflog`、`PS C:////...>` 这类转录）hljs 自带
+     bash 基本不着色，ini 更是一个 token 都不出；这里补一套轻量语法，
+     让提示符、命令、哈希、HEAD@{}、冒号后的说明各有颜色。 */
+  if (window.hljs && !hljs.getLanguage('shell-session')) {
+    hljs.registerLanguage('shell-session', function () {
+      return {
+        name: 'Shell Session',
+        contains: [
+          { className: 'meta', begin: /^\s*(?:\$|P[S]\s+[^>\n]+>|>)\s/ },
+          { className: 'comment', begin: /^\s*#.*$/ },
+          { className: 'number', begin: /^\s*[0-9a-f]{7,40}\b/ },
+          { className: 'literal', begin: /\bHEAD@\{\d+\}/ },
+          { className: 'title', begin: /\b(?:HEAD|master|main|origin)(?:\s*->\s*[\w./-]+)?\b/ },
+          { className: 'string', begin: /"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'/ },
+          { className: 'attr', begin: /(?:^|\s)--?[A-Za-z][\w-]*/ },
+          { className: 'built_in', begin: /\b(?:git|cd|ls|pwd|ssh|scp|cat|echo|npm|npx|node|python3?|docker|curl|wget|grep|sed|awk|chmod|chown|mkdir|rm|cp|mv|export|source|bash|sh|zsh|timeout|tar)\b/ },
+          { className: 'comment', begin: /:\s+[A-Za-z][^\n]*$/ },
+        ],
+      };
+    });
+  }
+
   function renderMarkdown(md) {
     let html = marked.parse(md || '');
     html = DOMPurify.sanitize(html, { ADD_ATTR: ['target', 'rel'] });
@@ -57,18 +79,152 @@ window.SJAppMedia = function (ctx) {
     pre.appendChild(btn);
   }
 
-  /* 选区删除 / 整块替换可能把按钮一起带走，输入后按需补回（不重跑高亮）。 */
+  /* ---- 编辑时重算高亮 ----------------------------------------
+     光在载入时高亮不够：在代码块里敲字不会自动补色，新起的代码块也一直
+     是白字。输入停 350ms（且不在输入法合成中）后只重算光标所在的那一个
+     代码块，按纯文本偏移把光标/选区放回原处，不打断连续输入。 */
+  let codeHlTimer = null;
+  let codeComposing = false;
+  document.addEventListener('compositionstart', () => { codeComposing = true; });
+  document.addEventListener('compositionend', () => {
+    codeComposing = false;
+    scheduleCodeHighlight();
+  });
+
+  function codeTextOffset(code, container, off) {
+    let total = 0;
+    let found = -1;
+    const walk = (n) => {
+      if (found >= 0) return;
+      if (n === container) {
+        if (n.nodeType === 3) { found = total + Math.min(off, n.nodeValue.length); return; }
+        let sum = 0;
+        const kids = Array.from(n.childNodes);
+        for (let i = 0; i < off && i < kids.length; i++) sum += kids[i].textContent.length;
+        found = total + sum;
+        return;
+      }
+      if (n.nodeType === 3) { total += n.nodeValue.length; return; }
+      for (const c of Array.from(n.childNodes)) { walk(c); if (found >= 0) return; }
+    };
+    walk(code);
+    return found;
+  }
+
+  function restoreCodeRange(code, start, end) {
+    const sel = window.getSelection();
+    if (!sel) return;
+    const nodes = [];
+    let total = 0;
+    const walk = (n) => {
+      if (n.nodeType === 3) {
+        if (n.nodeValue.length) { nodes.push({ node: n, start: total, len: n.nodeValue.length }); total += n.nodeValue.length; }
+        return;
+      }
+      Array.from(n.childNodes).forEach(walk);
+    };
+    walk(code);
+    if (!nodes.length) return;
+    const locate = (o) => {
+      for (const it of nodes) {
+        if (o <= it.start + it.len) return { node: it.node, offset: Math.max(0, o - it.start) };
+      }
+      const last = nodes[nodes.length - 1];
+      return { node: last.node, offset: last.len };
+    };
+    const a = locate(start);
+    const b = locate(Math.max(start, end));
+    const r = document.createRange();
+    r.setStart(a.node, a.offset);
+    r.setEnd(b.node, b.offset);
+    sel.removeAllRanges();
+    sel.addRange(r);
+  }
+
+  function rehighlightAtCaret() {
+    const pane = document.getElementById('richPane');
+    const sel = window.getSelection();
+    if (!pane || !sel || !sel.rangeCount || codeComposing || !window.hljs) return;
+    const range = sel.getRangeAt(0);
+    let el = range.startContainer;
+    if (el.nodeType !== 1) el = el.parentElement;
+    while (el && el !== pane && el.tagName !== 'PRE') el = el.parentElement;
+    if (!el || el.tagName !== 'PRE' || !pane.contains(el)) return;
+    const old = el.querySelector('code');
+    if (!old || !old.contains(range.startContainer) || !old.contains(range.endContainer)) return;
+    const start = codeTextOffset(old, range.startContainer, range.startOffset);
+    const end = codeTextOffset(old, range.endContainer, range.endOffset);
+    const code = rebuildHighlightedCode(el);
+    if (!code || start < 0 || end < 0) return;
+    restoreCodeRange(code, start, end);
+  }
+
+  function scheduleCodeHighlight() {
+    if (codeComposing) return;
+    clearTimeout(codeHlTimer);
+    codeHlTimer = setTimeout(() => {
+      codeHlTimer = null;
+      if (codeComposing) return;
+      try { rehighlightAtCaret(); } catch (_) {}
+    }, 350);
+  }
+
+  /* 选区删除 / 整块替换可能把按钮一起带走，输入后按需补回。 */
   function syncCopyButtons(container) {
     if (!container || !container.querySelectorAll) return;
     container.querySelectorAll('pre').forEach(addCopyButton);
   }
 
+  /* code 内纯文本（含 <br> 换行），用于重建高亮时保留原有内容。 */
+  function codePlainText(el) {
+    let out = '';
+    Array.from(el.childNodes).forEach((n) => {
+      if (n.nodeType === 3) out += n.nodeValue;
+      else if (n.nodeName === 'BR') out += '\n';
+      else if (n.nodeType === 1) out += codePlainText(n);
+    });
+    return out;
+  }
+
+  /* 代码块语言判定：历史数据里有块被自动检测误标成 ini/text（把 `$ git
+     reflog` 会话认成 ini，ini 高亮一个 token 都不出，看着像没高亮）；
+     无语言类的块直接交给 highlightAuto 会把命令行会话/git 输出猜成 perl。
+     这里按内容特征把明显的 shell 会话/命令改成 bash，显式标纯文本的保持
+     plaintext，其余沿用原语言（未知语言交回自动检测）。 */
+  function codeLangOf(code, text) {
+    const raw = /(?:^|\s)language-([\w-]+)/.exec((code && code.className) || '');
+    const lang = raw ? raw[1].toLowerCase() : '';
+    const registered = (l) => !!(window.hljs && hljs.getLanguage && hljs.getLanguage(l));
+    if (lang === 'text' || lang === 'txt') return 'plaintext';
+    if (lang && lang !== 'ini' && registered(lang)) return lang;
+    const SH = '(?:cd|ls|pwd|git|ssh|scp|curl|wget|npm|npx|yarn|pnpm|node|python3?|pip|docker|cat|echo|mkdir|rm|cp|mv|grep|sed|awk|chmod|chown|export|source|bash|sh|zsh|timeout|tar|systemctl|brew)';
+    const shellLike = new RegExp('^\\s*(?:\\$|>)\\s+\\S|^\\s*P[S] [^>\\n]+>|^\\s*' + SH + '\\s+\\S', 'm').test(text);
+    if (shellLike) return registered('shell-session') ? 'shell-session' : 'bash';
+    if (lang === 'ini') return 'ini';
+    if (lang && registered(lang)) return lang;
+    return '';
+  }
+
+  /* 按当前内容重建 code 并重算高亮。高亮 span 只是界面装饰，落盘时
+     stripRichDecor 会按纯文本收回去，所以这里只动屏幕不动笔记内容。 */
+  function rebuildHighlightedCode(pre) {
+    const old = pre.querySelector('code');
+    if (!old) return null;
+    const text = codePlainText(old);
+    const lang = codeLangOf(old, text);
+    const code = document.createElement('code');
+    if (lang) code.className = 'language-' + lang;
+    code.textContent = text;
+    old.parentNode.replaceChild(code, old);
+    if (window.hljs && text.trim()) {
+      try { hljs.highlightElement(code); } catch (_) {}
+    }
+    return code;
+  }
+
   function decorate(container) {
     container.querySelectorAll('pre').forEach((pre) => {
-      const code = pre.querySelector('code');
-      if (code && window.hljs) {
-        try { hljs.highlightElement(code); } catch (_) {}
-      }
+      rebuildHighlightedCode(pre);
       addCopyButton(pre);
     });
     container.querySelectorAll('a').forEach((a) => {
@@ -435,5 +591,5 @@ window.SJAppMedia = function (ctx) {
     closeImgSizer();
   }
 
-  return { renderMarkdown, decorate, syncCopyButtons, ensureImgSizer, readImgPct, liveImgWidth, applyImgWidth, openImgSizer, closeImgSizer, hideImgSizerOnOutside, cropEnsureUI, cropFetchDataUrl, cropClose, cropPaint, cropClamp, cropRatioOf, cropApplyRatio, cropReset, cropDrag, cropDone, openImgCrop, bindImgResize };
+  return { renderMarkdown, decorate, syncCopyButtons, scheduleCodeHighlight, ensureImgSizer, readImgPct, liveImgWidth, applyImgWidth, openImgSizer, closeImgSizer, hideImgSizerOnOutside, cropEnsureUI, cropFetchDataUrl, cropClose, cropPaint, cropClamp, cropRatioOf, cropApplyRatio, cropReset, cropDrag, cropDone, openImgCrop, bindImgResize };
 };
