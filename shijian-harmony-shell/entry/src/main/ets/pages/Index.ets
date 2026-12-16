@@ -3,6 +3,8 @@ import { BusinessError } from '@kit.BasicServicesKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { fileIo } from '@kit.CoreFileKit';
 import { util } from '@kit.ArkTS';
+import { connection } from '@kit.NetworkKit';
+import { resourceManager } from '@kit.LocalizationKit';
 
 const DOMAIN: number = 0x0000;
 const TAG: string = 'ShijianShell';
@@ -14,17 +16,81 @@ const SHIJIAN_URL: string =
 const QUICK_URL: string =
   'https://wbapp-qlmdiie5vedhwtjpkrwebn.app.workbuddy.host/quick.html?sharecode=X4WPKTHLIN&from=desk';
 
+const SHIJIAN_ORIGIN: string = 'https://wbapp-qlmdiie5vedhwtjpkrwebn.app.workbuddy.host';
+
 /* 用户可见的下载目录（应用专属 Download 子目录，文件管理器可见）。 */
 const DOWNLOAD_DIR: string =
   '/storage/Users/currentUser/Download/com.liduv.shijian.harmony';
 
-/* 注入到页面：屏蔽 PWA 安装横幅 + 接管 blob 附件下载。
-   blob 只在页面 JS 上下文有效，原生 WebDownloadDelegate 拿 blob: URL 必失败
-   （实测 item.start code=2、runJavaScript fetch 返回 null）。所以在页面上下文
-   用 FileReader 把 blob 读成 base64，交给原生 JSProxy 写入 Download 目录。 */
+/* 本地优先：
+   · 数据层本来就是本地的（local.js 写 WebView localStorage，附件进 IndexedDB），
+     只有用户在同步面板手动点同步才联网。
+   · 页面外壳：构建前由 sync-web.js 把 拾笺云端 的运行时资源同步进安装包
+     rawfile/web。联网时每次从云端拉最新页面（CacheMode.Online，不吃旧缓存）；
+     断网时由 onInterceptRequest 直接从安装包读同一份资源回给 WebView，
+     页面 URL / origin 不变，localStorage、IndexedDB 里的笔记与附件照常读写。 */
+const OFFLINE_MIME_MAP: Map<string, string> = new Map<string, string>();
+OFFLINE_MIME_MAP.set('html', 'text/html');
+OFFLINE_MIME_MAP.set('htm', 'text/html');
+OFFLINE_MIME_MAP.set('js', 'application/javascript');
+OFFLINE_MIME_MAP.set('mjs', 'application/javascript');
+OFFLINE_MIME_MAP.set('css', 'text/css');
+OFFLINE_MIME_MAP.set('json', 'application/json');
+OFFLINE_MIME_MAP.set('webmanifest', 'application/manifest+json');
+OFFLINE_MIME_MAP.set('png', 'image/png');
+OFFLINE_MIME_MAP.set('jpg', 'image/jpeg');
+OFFLINE_MIME_MAP.set('jpeg', 'image/jpeg');
+OFFLINE_MIME_MAP.set('webp', 'image/webp');
+OFFLINE_MIME_MAP.set('gif', 'image/gif');
+OFFLINE_MIME_MAP.set('ico', 'image/x-icon');
+OFFLINE_MIME_MAP.set('svg', 'image/svg+xml');
+OFFLINE_MIME_MAP.set('woff', 'font/woff');
+OFFLINE_MIME_MAP.set('woff2', 'font/woff2');
+OFFLINE_MIME_MAP.set('ttf', 'font/ttf');
+OFFLINE_MIME_MAP.set('txt', 'text/plain');
+
+/* 同源 URL → 安装包内相对路径；非本站、带 .. 路径一律不接管。 */
+function offlinePathOf(url: string): string {
+  if (!url.startsWith(SHIJIAN_ORIGIN)) return '';
+  let rest: string = url.substring(SHIJIAN_ORIGIN.length);
+  const q: number = rest.indexOf('?');
+  if (q >= 0) rest = rest.substring(0, q);
+  const h: number = rest.indexOf('#');
+  if (h >= 0) rest = rest.substring(0, h);
+  if (rest.indexOf('..') >= 0) return '';
+  if (rest === '' || rest === '/') return '/index.html';
+  if (rest.endsWith('/')) return rest + 'index.html';
+  return rest;
+}
+
+function offlineMimeOf(path: string): string {
+  const dot: number = path.lastIndexOf('.');
+  if (dot < 0) return 'application/octet-stream';
+  const ext: string = path.substring(dot + 1).toLowerCase();
+  const mime: string | undefined = OFFLINE_MIME_MAP.get(ext);
+  return mime ? mime : 'application/octet-stream';
+}
+
+/* 当前是否没有可用网络。查询失败时按「在线」处理，宁可走网络也不误判离线。 */
+function deviceOffline(): boolean {
+  try {
+    return !connection.hasDefaultNetSync();
+  } catch (e) {
+    return false;
+  }
+}
+
+/* 注入到页面（文档开始前）：
+   1. 屏蔽 PWA 安装横幅；
+   2. 停用 Service Worker：原生壳自己负责离线（安装包 rawfile 兜底）与在线拉新，
+      不让 SW 缓存再插一层，避免缓存被清/版本错位时断网打不开；
+   3. 接管 blob 附件下载：blob 只在页面 JS 上下文有效，原生 WebDownloadDelegate
+      拿 blob: URL 必失败（实测 item.start code=2、runJavaScript fetch 返回 null）。
+      页面上下文用 FileReader 把 blob 读成 base64，交给原生 JSProxy 写入 Download 目录。 */
 const INJECT_SCRIPTS: Array<ScriptItem> = [{
   script: [
     "try{localStorage.setItem('sj_pwa_installed','1')}catch(e){}",
+    "(function(){try{var c=navigator.serviceWorker;if(c){var off=function(){return Promise.reject(new Error('sw off in shell'));};try{Object.defineProperty(c,'register',{value:off,configurable:true});}catch(e){try{c.register=off;}catch(e2){}}if(c.getRegistrations){c.getRegistrations().then(function(rs){rs.forEach(function(r){try{r.unregister();}catch(e){}});}).catch(function(){});}}}catch(e){}})();",
     "(function(){",
     "  var dir=" + JSON.stringify(DOWNLOAD_DIR) + ";",
     "  var orig=HTMLAnchorElement.prototype.click;",
@@ -83,12 +149,47 @@ struct Index {
   private controller: webview.WebviewController = new webview.WebviewController();
   private bridge: ShellBridge = new ShellBridge();
   private proxyReady: boolean = false;
+  private resMgr: resourceManager.ResourceManager | null = null;
 
   @StorageLink('sjShortCutKey') @Watch('onShortCutChange') shortCutKey: string = '';
   @State pageUrl: string = SHIJIAN_URL;
 
   aboutToAppear(): void {
+    try {
+      this.resMgr = getContext(this).resourceManager;
+    } catch (e) {
+      hilog.warn(DOMAIN, TAG, 'get resourceManager failed');
+    }
     this.pageUrl = this.shortCutKey === 'quick' ? QUICK_URL : SHIJIAN_URL;
+    hilog.info(DOMAIN, TAG, 'offline=%{public}d', deviceOffline() ? 1 : 0);
+  }
+
+  /* 断网时把同源静态资源请求换成安装包里的离线副本；返回 null 表示不接管。 */
+  private interceptOffline(url: string): WebResourceResponse | null {
+    if (!deviceOffline() || !this.resMgr) return null;
+    const path: string = offlinePathOf(url);
+    if (!path) return null;
+    /* 云端接口（同步 / 存储 / 登录）永远不接管，断网时就让它如实失败。 */
+    if (path.startsWith('/.cloud/') || path.startsWith('/api/') || path.startsWith('/__sjdl/')) return null;
+    try {
+      const bytes: Uint8Array = this.resMgr.getRawFileContentSync('web' + path);
+      const mime: string = offlineMimeOf(path);
+      const resp: WebResourceResponse = new WebResourceResponse();
+      resp.setResponseCode(200);
+      resp.setReasonMessage('OK');
+      resp.setResponseEncoding('utf-8');
+      resp.setResponseMimeType(mime);
+      const headers: Array<Header> = [
+        { headerKey: 'Content-Type', headerValue: mime },
+        { headerKey: 'Cache-Control', headerValue: 'no-store' },
+      ];
+      resp.setResponseHeader(headers);
+      resp.setResponseData(bytes.buffer as ArrayBuffer);
+      resp.setResponseIsReady(true);
+      return resp;
+    } catch (e) {
+      return null;
+    }
   }
 
   onShortCutChange(): void {
@@ -124,6 +225,21 @@ struct Index {
         .databaseAccess(true)
         .imageAccess(true)
         .javaScriptOnDocumentStart(INJECT_SCRIPTS)
+        .onInterceptRequest((event) => {
+          if (!event || !event.request) return null;
+          try {
+            if (event.request.getRequestMethod() !== 'GET') return null;
+            const url: string = event.request.getRequestUrl();
+            const resp: WebResourceResponse | null = this.interceptOffline(url);
+            if (resp) {
+              hilog.info(DOMAIN, TAG, 'offline serve: %{public}s', url);
+            }
+            return resp;
+          } catch (e) {
+            return null;
+          }
+        })
+        .cacheMode(CacheMode.Online)
         .zoomAccess(false)
         .horizontalScrollBarAccess(false)
         .verticalScrollBarAccess(false)

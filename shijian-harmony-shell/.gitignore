@@ -7,3 +7,5 @@
 /.hvigor/
 *.hap
 *.hsp
+# 构建前由 sync-web.js 从 拾笺云端 同步生成的离线网页资源（不入库）
+/entry/src/main/resources/rawfile/web/
