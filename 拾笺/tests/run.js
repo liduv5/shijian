@@ -570,8 +570,9 @@ ok('H1/H2/H3/正文 不再各占一个按钮，合成一个下拉',
   !/'<span class="tb-text">H1<\/span>'/.test(js)
   && /'<span class="tb-block-label">正文<\/span><span class="tb-caret"><\/span>'/.test(js)
   && /function toggleBlockPop\(/.test(js));
-ok('菜单里有 H1~H5 和正文，并且只标当前那一条',
-  /const BLOCK_OPTS = \[\['h1', 'H1'\], \['h2', 'H2'\], \['h3', 'H3'\], \['h4', 'H4'\], \['h5', 'H5'\], \['p', '正文'\]\]/.test(js)
+ok('菜单里有 H1~H5、代码块和正文，并且只标当前那一条',
+  /const BLOCK_OPTS = \[\['h1', 'H1'\], \['h2', 'H2'\], \['h3', 'H3'\], \['h4', 'H4'\], \['h5', 'H5'\], \['pre', '代码块'\], \['p', '正文'\]\]/.test(js)
+  && /if \(tag === 'pre'\) \{[\s\S]{0,160}richCodeBlock\(\);/.test(js)
   && /tb-block-chk/.test(js)
   && /function blockTagAtCaret\(/.test(js));
 ok('按钮上写的是光标所在的块名，光标一动就跟着换',
@@ -591,6 +592,14 @@ ok('正文模式：有选区扫选区块、没选区扫全文；拆连排并降�
   && /const merged = cur === 'p' && caretIsMerged\(\);/.test(js)
   && /if \(tag === 'p' && caretIsMerged\(\)\) text = '连排';/.test(js)
   && /data-block-action="merge">[\s\S]{0,120}连排<\/span>/.test(js));
+ok('代码块结构收敛：code 内只有一段纯文本，脏块/复制按钮被拆平，两端逐字一致',
+  /function codeTextOf\(root\) \{[\s\S]{0,1400}lines\.join\('\\n'\)/.test(js)
+  && /function normalizeCodeBlocks\(root\) \{[\s\S]{0,800}pre\.appendChild\(code\);/.test(js)
+  && /normalizeCodeBlocks\(root\);/.test(js)
+  && /const prePaste = caretInPre\(\);[\s\S]{0,900}document\.createTextNode\(plain\)/.test(js));
+ok('复制按钮不参与文字选择（避免「复制」两字混进代码）',
+  /\.copy-code \{[\s\S]{0,600}user-select: none;/.test(css)
+  && /user-select: none;/.test(css));
 ok('换块／落盘都会拆平嵌套 p，且该函数两端逐字一致',
   /function flattenNestedParagraphs\(root\) \{[\s\S]{0,200}root\.querySelector\('p p'\)/.test(js)
   && /document\.execCommand\('formatBlock'[\s\S]{0,200}flattenNestedParagraphs\(pane\)/.test(js)

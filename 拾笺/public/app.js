@@ -1665,6 +1665,7 @@
     $('#titleInput').value = n.title || '';
     $('#richPane').innerHTML = richHtml(n);
     enhanceTableScroll($('#richPane'));
+    decorate($('#richPane'));
     syncEmptyHint();
     applyFormat();
     renderNoteTags(); renderList(); wordCount();
@@ -2313,6 +2314,53 @@ window.addEventListener('hashchange', () => {
     return noteHtml(note) || '<p><br></p>';
   }
 
+  /* 代码块内容取纯文本：块元素（contenteditable 塞进来的 <p>/<div>）按行拆分，
+     <br> 与 <code> 并列边界都算换行；复制按钮等装饰物直接跳过。 */
+  function codeTextOf(root) {
+    const lines = [''];
+    const emit = (s) => {
+      const segs = String(s).split('\n');
+      lines[lines.length - 1] += segs[0];
+      for (let i = 1; i < segs.length; i++) lines.push(segs[i]);
+    };
+    const nl = () => { lines.push(''); };
+    const walk = (n) => {
+      if (n.nodeType === 3) { emit(n.nodeValue); return; }
+      if (n.nodeType !== 1) return;
+      if (n.classList && n.classList.contains('copy-code')) return;
+      if (/^(SPAN|BUTTON)$/.test(n.tagName) && n.textContent.trim() === '复制'
+        && (n.tagName === 'BUTTON' || /font-size:\s*11px/i.test(n.getAttribute('style') || ''))) return;
+      if (n.tagName === 'BR') { nl(); return; }
+      const block = /^(P|DIV|LI)$/.test(n.tagName);
+      if (block && lines[lines.length - 1] !== '') nl();
+      if (n.tagName === 'CODE' && n.previousElementSibling && lines[lines.length - 1] !== '') nl();
+      Array.from(n.childNodes).forEach(walk);
+      if (block) nl();
+    };
+    Array.from(root.childNodes).forEach(walk);
+    while (lines.length > 1 && lines[lines.length - 1] === '') lines.pop();
+    return lines.join('\n').replace(/^\n+/, '');
+  }
+
+  /* 一个 pre 只保留一个 code，内容只有纯文本：历史脏数据（code 里套 p、
+     多个 code、混进「复制」文字）载入和落盘时都收敛成干净结构。 */
+  function normalizeCodeBlocks(root) {
+    if (!root || !root.querySelectorAll) return root;
+    const pres = Array.from(root.querySelectorAll('pre'));
+    if (root.tagName === 'PRE') pres.unshift(root);
+    pres.forEach((pre) => {
+      const old = pre.querySelector('code');
+      const lang = old && /(?:^|\s)(language-[\w-]+)/.exec(old.className || '');
+      const text = codeTextOf(pre);
+      const code = document.createElement('code');
+      if (lang) code.className = lang[1];
+      code.textContent = text;
+      pre.textContent = '';
+      pre.appendChild(code);
+    });
+    return root;
+  }
+
   /* 装饰物（代码块「复制」按钮、图片 data-img-idx）只属于界面，不属于正文。
      入库 / 进撤销栈 / 写草稿前统一从这里过一遍。 */
   function stripRichDecor(root) {
@@ -2325,6 +2373,7 @@ window.addEventListener('hashchange', () => {
       if (t && w.parentNode) w.parentNode.insertBefore(t, w);
       w.remove();
     });
+    normalizeCodeBlocks(root);
     return root;
   }
   /* 正文序列化的唯一出口：克隆一份再剔装饰，不动屏幕上正在编辑的 DOM。 */
@@ -3149,7 +3198,7 @@ window.addEventListener('hashchange', () => {
   let tbBlockBtn = null;
   let blockPop = null;
   let blockPopAnchor = null;
-  const BLOCK_OPTS = [['h1', 'H1'], ['h2', 'H2'], ['h3', 'H3'], ['h4', 'H4'], ['h5', 'H5'], ['p', '正文']];
+  const BLOCK_OPTS = [['h1', 'H1'], ['h2', 'H2'], ['h3', 'H3'], ['h4', 'H4'], ['h5', 'H5'], ['pre', '代码块'], ['p', '正文']];
 
   /* 光标落在哪个块上：标题回报 h1~h5；列表/引用/代码块回报真实块名
      （下拉里没有对应项，按钮上就显示这个中文名，不再一律误标为「正文」）。
@@ -3174,7 +3223,7 @@ window.addEventListener('hashchange', () => {
     return 'p';
   }
 
-  /* 块名 → 按钮文字。下拉有对应项的用其标签；没有的（列表/引用/代码/表格）
+  /* 块名 → 按钮文字。下拉有对应项的用其标签；没有的（列表/引用/表格）
      用中文名直接显示，但不进下拉菜单，也不影响 applyBlockTag。 */
   const BLOCK_LABELS = { li: '列表', blockquote: '引用', pre: '代码块', td: '表格' };
   /* 光标所在顶层段落是不是「连排」：段内有 <br> 软换行（不是空段占位）。 */
@@ -3788,6 +3837,12 @@ window.addEventListener('hashchange', () => {
     const pane = $('#richPane');
     if (!pane) return;
     if (tag === 'p') { applyNormalMode(); return; }
+    if (tag === 'pre') {
+      if (blockTagAtCaret() === 'pre') return;
+      richCodeBlock();
+      syncUI();
+      return;
+    }
     prepareRange();
     const sel = window.getSelection();
     if (!sel || !sel.rangeCount) return;
@@ -5118,6 +5173,35 @@ window.addEventListener('hashchange', () => {
     if (files.length) {
       e.preventDefault();
       await uploadFiles(files, { insert: true });
+      return;
+    }
+    /* 代码块内粘贴只收纯文本：HTML 粘进来会把 <p>/<span>/复制按钮塞进 code，
+       行距和内容一起乱掉；换行统一落成文本 \n。 */
+    const prePaste = caretInPre();
+    if (prePaste) {
+      e.preventDefault();
+      const plain = (e.clipboardData.getData('text/plain') || '').replace(/\r\n?/g, '\n');
+      if (!plain) return;
+      const sel = window.getSelection();
+      if (!sel || !sel.rangeCount) return;
+      const range = sel.getRangeAt(0);
+      let code = prePaste.querySelector('code');
+      if (!code) {
+        code = document.createElement('code');
+        prePaste.textContent = '';
+        prePaste.appendChild(code);
+      }
+      const inside = code.contains(range.startContainer) && code.contains(range.endContainer);
+      if (inside) range.deleteContents();
+      const tn = document.createTextNode(plain);
+      if (inside) range.insertNode(tn);
+      else code.appendChild(tn);
+      const caret = document.createRange();
+      caret.setStart(tn, tn.length);
+      caret.collapse(true);
+      sel.removeAllRanges();
+      sel.addRange(caret);
+      onRichInput();
       return;
     }
     const html = e.clipboardData.getData('text/html') || '';

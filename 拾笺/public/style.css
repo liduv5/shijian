@@ -1513,6 +1513,7 @@ html[data-theme="dark"] .tb-select {
 .tb-block-h4 { font-size: 13.5px; }
 .tb-block-h5 { font-size: 12.5px; }
 .tb-block-sep { height: 1px; margin: 4px 6px; background: var(--border); }
+.tb-block-h.tb-block-pre { font-size: 12.5px; font-weight: 500; font-family: var(--font-mono); }
 .tb-block-p .tb-block-h { font-size: 13px; font-weight: 500; }
 .tb-block-act .tb-block-h { font-size: 13px; font-weight: 500; color: var(--text-2); }
 
@@ -1653,6 +1654,12 @@ html[data-theme="dark"] .tb-select {
   line-height: 1.45;
   position: relative;
 }
+/* 历史脏数据里 code 可能裹着 <p>/<div>，块边距会把行距撑得忽大忽小；
+   结构在载入/落盘已收敛，这里再兜一道，保证每行等高。 */
+.markdown-body pre p,
+.markdown-body pre div { margin: 0; }
+.markdown-body pre code,
+.markdown-body pre code * { line-height: 1.45; }
 .markdown-body pre code {
   background: none;
   padding: 0;
@@ -1687,6 +1694,9 @@ html[data-theme="dark"] .tb-select {
   opacity: 0;
   transition: opacity .15s, background .15s;
   font-family: var(--font-ui);
+  /* 按钮是界面装饰，不能被划进选区跟着复制成「复制」两个字混进代码 */
+  user-select: none;
+  -webkit-user-select: none;
 }
 .markdown-body pre:hover .copy-code { opacity: 1; }
 .copy-code:hover { background: rgba(255, 255, 255, .2); color: #fff; }
