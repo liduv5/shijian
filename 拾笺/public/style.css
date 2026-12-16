@@ -4223,6 +4223,9 @@ html.shell .app { height: auto; flex: 1; min-height: 0; }
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
+/* 正文编辑区本身是可编辑输入（contenteditable 点击也会命中 :focus-visible），
+   全局焦点环会沿整块纸包一圈蓝框；编辑态的可用性靠光标与工具条高亮，不需要外框。 */
+.rich-pane:focus-visible { outline: none; }
 
 /* 标题是无边框输入，矩形 focus ring 会像选中整行；
    改成底部 2px 细线，键盘焦点仍可见，鼠标点进去不再套蓝框。 */
