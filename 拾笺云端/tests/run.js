@@ -15,7 +15,7 @@ const crypto = require('crypto');
 
 const CLOUD = path.join(__dirname, '..');
 const DESKTOP = path.join(CLOUD, '..', '拾笺');
-const BUILD = '2026-12-16-004';
+const BUILD = '2026-12-16-005';
 const SC = 'X4WPKTHLIN';
 const SHARED = ['export.js', 'sjplus.js', 'sjplus.css', 'backlinks.js', 'conflict.js', 'diffview.js', 'fts.js',
   /* 2026-11-26：富文本⇄Markdown 的内核也收成两端一份，
@@ -27,6 +27,8 @@ const SHARED = ['export.js', 'sjplus.js', 'sjplus.css', 'backlinks.js', 'conflic
   /* 2026-11-28：笔记层纯逻辑（转义 / 空判定 / 排序 / 高亮）收成两端一份。
      这四类以前在两端 app.js 里各写一遍，escapeHtml 少一处转义就是 XSS。 */
   'notes-core.js',
+  /* 2026-12-16：思维导图内核（正文标记 / Markdown 大纲互转）与画布组件。 */
+  'mindmap-core.js', 'mindmap-ui.js',
   /* 2026-11-28：两端接口契约（请求体字段白名单 + 差分端点表）。 */
   'api-contract.js'];
 
@@ -2589,6 +2591,49 @@ console.log('\n全文检索索引');
   ok('编辑笔记后立刻能搜到新词', fts.rank('菠萝', notes).join(',') === 'n1');
   ok('数据未变时仍命中旧词', fts.rank('西瓜', notes).join(',') === 'n2');
   ok('invalidate() 之后重建仍正确', (() => { fts.invalidate(); return fts.rank('西瓜', notes).join(',') === 'n2'; })());
+}
+
+
+console.log('\n思维导图笔记（2026-12-16）');
+{
+  const mmCorePath = path.join(CLOUD, 'mindmap-core.js');
+  ok('云端有脑图内核 / 画布组件 / 离线库',
+    fs.existsSync(mmCorePath) && fs.existsSync(path.join(CLOUD, 'mindmap-ui.js'))
+    && fs.existsSync(path.join(CLOUD, 'vendor', 'sj-mindmap.js'))
+    && fs.existsSync(path.join(CLOUD, 'vendor', 'sj-mindmap.css')));
+  const C = require(mmCorePath);
+  const content = C.buildContent({ data: { text: '中心主题' }, children: [{ data: { text: '分支' }, children: [] }] });
+  ok('云端内核同样能识别并解析脑图正文',
+    C.isMindmapNote({ content, format: 'rich' })
+    && C.parseContent(content).tree.children[0].data.text === '分支');
+  ok('云端页面在内核之后加载 app.js、之后加载画布组件',
+    indexSrc.indexOf('/mindmap-core.js') > 0
+    && indexSrc.indexOf('/mindmap-core.js') < indexSrc.indexOf('/app.js')
+    && indexSrc.indexOf('/mindmap-ui.js') > indexSrc.indexOf('/app.js'));
+  ok('云端新建入口：FAB 三项含新建脑图 + 侧栏脑图入口 + 导入接受 .xmind',
+    /data-act="mindmap"/.test(indexSrc) && /id="newMindBtn"/.test(indexSrc)
+    && /id="importInput"[^>]*accept="[^"]*\.xmind/.test(indexSrc)
+    && /\.sj-fab-item\[data-act="mindmap"\]/.test(styleSrc));
+  ok('云端 app.js 接入脑图打开 / 保存 / 草稿恢复 / 导入 / 导出 / FAB',
+    /function isMindmapNote\(/.test(appSrc)
+    && /applyMindmapMode/.test(appSrc)
+    && /createMindmapNote/.test(appSrc) && /importMindmapFile/.test(appSrc)
+    && /SJMindMap\.open\(/.test(appSrc) && /SJMindMap\.flush\(\)/.test(appSrc)
+    && /act === 'mindmap'/.test(appSrc) && /exportXMind/.test(appSrc));
+  ok('云端样式：脑图铺满手机可视区（无底栏占位）并隐藏编辑底栏',
+    /\.mm-pane \{[\s\S]{0,200}display: flex; flex-direction: column;/.test(styleSrc)
+    && /body\.sj-note-open\.sj-note-edit\.sj-mm-note \.app \{ bottom: 0; \}/.test(styleSrc)
+    && /body\.sj-mm-note \.sj-edit-bar,[\s\S]{0,80}\.sj-detail-bar \{ display: none !important; \}/.test(styleSrc));
+  ok('云端脑图编辑栏同宽对齐 + 分支间距浮层',
+    /\.mm-bar \{[\s\S]{0,160}max-width: 880px/.test(styleSrc)
+    && /\.mm-gap-pop \{[\s\S]{0,160}position: absolute/.test(styleSrc)
+    && /mm-gap-pop/.test(fs.readFileSync(path.join(CLOUD, 'mindmap-ui.js'), 'utf8'))
+    && /data-mm="gap"/.test(fs.readFileSync(path.join(CLOUD, 'mindmap-ui.js'), 'utf8')));
+  const sw = fs.readFileSync(path.join(CLOUD, 'sw.js'), 'utf8');
+  ok('Service Worker 预缓存脑图内核与画布，离线库走按需缓存',
+    /'\/mindmap-core\.js'/.test(sw) && /'\/mindmap-ui\.js'/.test(sw)
+    && /RUNTIME_ASSETS = new Set\(\[[\s\S]{0,120}'\/vendor\/sj-mindmap\.js'/.test(sw)
+    && /'\/vendor\/sj-mindmap\.css'/.test(sw));
 }
 
 /* 编辑器真实行为（DOM shim）：与桌面端共用同一套用例，各自喂自己的源码。 */

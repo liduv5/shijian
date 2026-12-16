@@ -583,6 +583,98 @@
     return text;
   }
 
+  /* ---------------------------------------------------------- 思维导图笔记
+     脑图在拾笺里不是新数据类型：仍是一篇 format:'rich' 的普通笔记，正文用
+     mindmap-core 的标记 div 保存整棵树 + 大纲文本（列表摘要 / 搜索直接可读）。
+     打开 / 关闭 / 标脏 / 保存都走原有 openNote / markDirty / saveNow 链路；
+     画布本身在 mindmap-ui.js（两端共用），这里只做几处接线。 */
+  function isMindmapNote(n) {
+    return !!(n && window.SJMindMapCore && window.SJMindMapCore.isMindmapNote(n));
+  }
+  function mindmapFreshContent() {
+    return window.SJMindMapCore
+      ? window.SJMindMapCore.buildContent(window.SJMindMapCore.blankTree('中心主题'))
+      : '';
+  }
+  function onMindmapChange(content) {
+    const note = currentNote();
+    if (!note) return;
+    note.content = content;
+    note.format = 'rich';
+    note.updatedAt = Date.now();
+    wordCount();
+    markDirty();
+  }
+  function mindmapHostOpts() {
+    return { onChange: onMindmapChange, toast };
+  }
+  function syncNotesAfterCreate(notes) {
+    if (typeof setState === 'function') setState({ notes });
+    else state['notes'] = notes;
+  }
+  async function createMindmapNote(categoryId) {
+    if (!window.SJMindMap || !window.SJMindMapCore) { toast('脑图组件未加载'); return; }
+    await saveNow();
+    if (draftSaving) await draftSaving;
+    let target = categoryId;
+    if (target === undefined) {
+      target = state.categories.some((c) => c.id === state.selCat) ? state.selCat : null;
+    }
+    try {
+      const note = await api('/api/notes', {
+        method: 'POST',
+        body: {
+          title: '未命名脑图',
+          content: mindmapFreshContent(),
+          format: 'rich', categoryId: target, tags: [], starred: false,
+        },
+      });
+      const s2 = await api('/api/state');
+      syncNotesAfterCreate(s2.notes);
+      renderTree();
+      renderList();
+      renderTags();
+      openNote(note.id);
+      closeDrawer();
+    } catch (e) {
+      toast('新建脑图失败：' + e.message);
+    }
+  }
+  async function importMindmapFile(file) {
+    if (!window.SJMindMap || !window.SJMindMapCore) { toast('脑图组件未加载'); return; }
+    if (file.size > 60 * 1024 * 1024) { toast('脑图文件超过 60MB，无法导入'); return; }
+    let parsed;
+    try {
+      toast('正在解析脑图…');
+      parsed = await window.SJMindMap.readFile(file);
+    } catch (e) {
+      toast('解析脑图失败：' + (e && e.message || e));
+      return;
+    }
+    const title = String((parsed && parsed.title) || file.name.replace(/\.(xmind|md|markdown)$/i, '') || '').trim().slice(0, 120);
+    await saveNow();
+    try {
+      const note = await api('/api/notes', {
+        method: 'POST',
+        body: {
+          title,
+          content: window.SJMindMapCore.buildContent(parsed.tree),
+          format: 'rich', tags: [], starred: false,
+        },
+      });
+      const s2 = await api('/api/state');
+      syncNotesAfterCreate(s2.notes);
+      renderTree();
+      renderList();
+      renderTags();
+      openNote(note.id);
+      closeDrawer();
+      toast(`已导入「${title || '未命名脑图'}」，可继续编辑`);
+    } catch (err) {
+      toast('导入失败：' + err.message);
+    }
+  }
+
   /* ---------------------------------------------------------- 列表批量整理（-72）
      排序与置顶是「本机视图偏好」，存 localStorage，不写进笔记数据：
      不动数据格式、不动服务端 / 同步 / 导出 / 旧库；换设备不跟随（已知取舍）。 */
@@ -1624,6 +1716,13 @@
       starred: !!d.starred, tags: Array.isArray(d.tags) ? d.tags.slice() : [],
     });
     $('#titleInput').value = n.title || '';
+    if (isMindmapNote(n)) {
+      if (window.SJMindMap) window.SJMindMap.reload(n, mindmapHostOpts());
+      renderNoteTags(); renderList(); wordCount();
+      markDirty();
+      toast('已恢复上次未保存的内容，离开时会保存');
+      return true;
+    }
     $('#richPane').innerHTML = richHtml(n);
     enhanceTableScroll($('#richPane'));
     decorate($('#richPane'));
@@ -1765,16 +1864,21 @@ window.addEventListener('hashchange', () => {
     $('#emptyState').classList.add('hidden');
     $('#editorWrap').classList.remove('hidden');
 
+    const mmNote = isMindmapNote(note);
     $('#titleInput').value = note.title || '';
     $('#starBtn').classList.toggle('on', !!note.starred);
 
     /* 正文统一进富文本容器：存储层只有富文本一种格式，
-       读出来直接就是 HTML，不需要任何渲染分支。 */
-    $('#richPane').innerHTML = richHtml(note);
-    enhanceTableScroll($('#richPane'));
-    decorate($('#richPane'));
-    $('#richPane').classList.remove('hidden');
-    syncEmptyHint();
+       读出来直接就是 HTML，不需要任何渲染分支。
+       脑图笔记不进 richPane：正文是标记 JSON，交给 mindmap-ui 画布。 */
+    if (!mmNote) {
+      if (window.SJMindMap) window.SJMindMap.close();
+      $('#richPane').innerHTML = richHtml(note);
+      enhanceTableScroll($('#richPane'));
+      decorate($('#richPane'));
+      $('#richPane').classList.remove('hidden');
+      syncEmptyHint();
+    }
 
     $('#metaInfo').innerHTML = metaInfoHTML(note);
     setSaveState('', `已保存 ${new Date(note.updatedAt).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })}`);
@@ -1798,6 +1902,12 @@ window.addEventListener('hashchange', () => {
     if (focusTitle) {
       $('#titleInput').focus();
       $('#titleInput').select();
+    }
+    if (mmNote) {
+      document.body.classList.add('sj-note-edit');
+      const tiM = $('#titleInput');
+      if (tiM) { tiM.readOnly = false; tiM.style.opacity = ''; }
+      if (window.SJMindMap) window.SJMindMap.open(note, mindmapHostOpts());
     }
     try { localStorage.removeItem('sj_opening_note'); } catch (_) {}
     writeNoteHash(id);
@@ -2132,6 +2242,7 @@ window.addEventListener('hashchange', () => {
   }
 
   async function saveNow() {
+    if (window.SJMindMap) window.SJMindMap.flush();
     /* -70：空白新建草稿：全空就同步丢弃（一个请求都不发），有内容才落库。
        已有笔记的「输入只标脏、离开时 PATCH」链路保持原样。 */
     if (draftNote && state.selNote === DRAFT_ID) {
@@ -4293,7 +4404,7 @@ function unwrapInlineCode(code) {
 
   /* 发布版本标记：与 index.html 的 SWV 等六处同步，供维护核对，
      不参与界面，也不影响运行。 */
-  const APP_BUILD = '2026-12-16-004';
+  const APP_BUILD = '2026-12-16-005';
   /* 暴露给 index.html 的内联版本守卫：HTML 每次都是新的、脚本可能还是缓存里的旧版，
      内联脚本拿这个值一比就知道要不要弹「发现新版本」，不用等用户去点某个功能。 */
   window.__SJ_APP_BUILD__ = APP_BUILD;
@@ -5677,6 +5788,7 @@ function unwrapInlineCode(code) {
   }
 
   function closeEditor() {
+    if (window.SJMindMap) window.SJMindMap.close();
     closeInsertPop();
     /* 收起编辑器也是「离开」：先落盘。删除笔记时该篇已从 state 移除，
        saveNow 会因找不到当前笔记直接返回，不会对已删记录发 PATCH。 */
@@ -5852,6 +5964,16 @@ function unwrapInlineCode(code) {
     const note = currentNote();
     if (!note) return;
     const r = anchor.getBoundingClientRect();
+    if (isMindmapNote(note)) {
+      showCtx(r.right - 208, r.bottom + 6, [
+        { label: '导出为 XMind (.xmind)', icon: I.download, onClick: () => { if (window.SJMindMap) window.SJMindMap.exportXMind(); } },
+        { label: '导出为 Markdown 大纲 (.md)', icon: I.code, onClick: () => { if (window.SJMindMap) window.SJMindMap.exportMarkdown(); } },
+        { label: '查看 / 复制 Markdown 大纲', icon: I.code, onClick: () => showMarkdownSource() },
+        { label: '存为版本（手动快照）', icon: I.doc, onClick: () => saveAsVersion() },
+        { label: '🔒 加密备份（.vault）', icon: I.lock || I.doc, onClick: () => { if (window.SJE2EE) window.SJE2EE.openPanel(); } },
+      ]);
+      return;
+    }
     showCtx(r.right - 208, r.bottom + 6, [
       { label: '导出为 Word (.docx)', icon: I.doc, onClick: () => doExport('docx') },
       /* -72：手机浏览器普遍不支持「另存为 PDF」，打印入口点了没结果。
@@ -5870,8 +5992,13 @@ function unwrapInlineCode(code) {
     const note = currentNote();
     if (!note) return;
     let src = '';
-    try { src = td.turndown(note.content || ''); }
-    catch (_) { src = note.content || ''; }
+    if (isMindmapNote(note) && window.SJMindMapCore) {
+      const parsed = window.SJMindMapCore.parseContent(note.content);
+      src = parsed ? window.SJMindMapCore.treeToMarkdown(parsed.tree) : '';
+    } else {
+      try { src = td.turndown(note.content || ''); }
+      catch (_) { src = note.content || ''; }
+    }
     const m = openModal(`
       <h3>Markdown 源码</h3>
       <textarea class="sj-src-box" readonly spellcheck="false"></textarea>
@@ -6831,6 +6958,8 @@ function unwrapInlineCode(code) {
   });
 
   $('#newNoteBtn').addEventListener('click', () => createNote());
+  const NEW_MIND_BTN = $('#newMindBtn');
+  if (NEW_MIND_BTN) NEW_MIND_BTN.addEventListener('click', () => createMindmapNote());
 
   /* 最近笔记：标题行折叠开关 + 条目点击（事件委托，重绘后不必重绑） */
   if ($('#recentHead')) {
@@ -7214,6 +7343,7 @@ function unwrapInlineCode(code) {
     if (!file) return;
     if (file.size > 40 * 1024 * 1024) return toast('备份文件超过 40MB，无法导入');
     if (/\.(md|markdown)$/i.test(file.name)) return importCloudMarkdownFile(file);
+    if (/\.xmind$/i.test(file.name)) return importMindmapFile(file);
 
     /* v1.8.0：.vault 是口令加密备份，先解密再汇入 */
     if (file.name.toLowerCase().endsWith('.vault')) return importVaultFile(file);
@@ -7875,6 +8005,7 @@ function unwrapInlineCode(code) {
         const act = el.dataset.act;
         hideFabMenu();
         if (act === 'new') createNote();
+        else if (act === 'mindmap') createMindmapNote();
         else if (act === 'quick') { hideCatSheet(); openQuick(); }
       });
     });
@@ -9056,9 +9187,26 @@ function unwrapInlineCode(code) {
       renderToolbar();
       decorateRichAttachments();
     }
+    /* 脑图笔记始终是「可编辑画布」形态：不受阅读/编辑切换影响，
+       标题可改、富文本容器留空，真正的编辑在 #mmPane 里。 */
+    function applyMindmapMode(note) {
+      setKbManual(false);
+      document.body.classList.add('sj-note-edit');
+      document.body.classList.remove('sj-note-fmt');
+      closeStyleSheet();
+      if (EDIT_BAR) EDIT_BAR.classList.add('hidden');
+      const ti = $('#titleInput');
+      if (ti) { ti.readOnly = false; ti.style.opacity = ''; ti.style.transform = ''; }
+      const rp = $('#richPane');
+      if (rp) rp.setAttribute('contenteditable', 'false');
+      mountTitle();
+      syncCollapse();
+      noteModeId = String(note.id);
+    }
     function setNoteMode(mode, point, opts) {
       const note = currentNote();
       if (!note) return;
+      if (isMindmapNote(note)) { applyMindmapMode(note); return; }
       const edit = mode === 'edit';
       const doFocus = !opts || opts.focus !== false;
       /* 两种形态的滚动容器不是同一个：阅读态滚 .editor-body（大标题 + 正文一起），
@@ -9140,6 +9288,7 @@ function unwrapInlineCode(code) {
       mountMeta();
       const ebStar = EDIT_BAR && EDIT_BAR.querySelector('[data-act="star"]');
       if (ebStar) ebStar.classList.toggle('on', !!note.starred);
+      if (isMindmapNote(note)) { applyMindmapMode(note); return; }
       /* 桌面端沿用原来的双栏编辑界面，不进这套形态 */
       if (!NARROW()) {
         setKbManual(false);

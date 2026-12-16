@@ -609,6 +609,98 @@
     return text;
   }
 
+  /* ---------------------------------------------------------- 思维导图笔记
+     脑图在拾笺里不是新数据类型：仍是一篇 format:'rich' 的普通笔记，正文用
+     mindmap-core 的标记 div 保存整棵树 + 大纲文本（列表摘要 / 搜索直接可读）。
+     打开 / 关闭 / 标脏 / 保存都走原有 openNote / markDirty / saveNow 链路；
+     画布本身在 mindmap-ui.js（两端共用），这里只做几处接线。 */
+  function isMindmapNote(n) {
+    return !!(n && window.SJMindMapCore && window.SJMindMapCore.isMindmapNote(n));
+  }
+  function mindmapFreshContent() {
+    return window.SJMindMapCore
+      ? window.SJMindMapCore.buildContent(window.SJMindMapCore.blankTree('中心主题'))
+      : '';
+  }
+  function onMindmapChange(content) {
+    const note = currentNote();
+    if (!note) return;
+    note.content = content;
+    note.format = 'rich';
+    note.updatedAt = Date.now();
+    wordCount();
+    markDirty();
+  }
+  function mindmapHostOpts() {
+    return { onChange: onMindmapChange, toast };
+  }
+  function syncNotesAfterCreate(notes) {
+    if (typeof setState === 'function') setState({ notes });
+    else state['notes'] = notes;
+  }
+  async function createMindmapNote(categoryId) {
+    if (!window.SJMindMap || !window.SJMindMapCore) { toast('脑图组件未加载'); return; }
+    await saveNow();
+    if (draftSaving) await draftSaving;
+    let target = categoryId;
+    if (target === undefined) {
+      target = state.categories.some((c) => c.id === state.selCat) ? state.selCat : null;
+    }
+    try {
+      const note = await api('/api/notes', {
+        method: 'POST',
+        body: {
+          title: '未命名脑图',
+          content: mindmapFreshContent(),
+          format: 'rich', categoryId: target, tags: [], starred: false,
+        },
+      });
+      const s2 = await api('/api/state');
+      syncNotesAfterCreate(s2.notes);
+      renderTree();
+      renderList();
+      renderTags();
+      openNote(note.id);
+      closeDrawer();
+    } catch (e) {
+      toast('新建脑图失败：' + e.message);
+    }
+  }
+  async function importMindmapFile(file) {
+    if (!window.SJMindMap || !window.SJMindMapCore) { toast('脑图组件未加载'); return; }
+    if (file.size > 60 * 1024 * 1024) { toast('脑图文件超过 60MB，无法导入'); return; }
+    let parsed;
+    try {
+      toast('正在解析脑图…');
+      parsed = await window.SJMindMap.readFile(file);
+    } catch (e) {
+      toast('解析脑图失败：' + (e && e.message || e));
+      return;
+    }
+    const title = String((parsed && parsed.title) || file.name.replace(/\.(xmind|md|markdown)$/i, '') || '').trim().slice(0, 120);
+    await saveNow();
+    try {
+      const note = await api('/api/notes', {
+        method: 'POST',
+        body: {
+          title,
+          content: window.SJMindMapCore.buildContent(parsed.tree),
+          format: 'rich', tags: [], starred: false,
+        },
+      });
+      const s2 = await api('/api/state');
+      syncNotesAfterCreate(s2.notes);
+      renderTree();
+      renderList();
+      renderTags();
+      openNote(note.id);
+      closeDrawer();
+      toast(`已导入「${title || '未命名脑图'}」，可继续编辑`);
+    } catch (err) {
+      toast('导入失败：' + err.message);
+    }
+  }
+
   /* ---------------------------------------------------------- 列表批量整理（-72）
      排序与置顶是「本机视图偏好」，存 localStorage，不写进笔记数据：
      不动数据格式、不动服务端 / 同步 / 导出 / 旧库；换设备不跟随（已知取舍）。 */
@@ -1663,6 +1755,13 @@
       starred: !!d.starred, tags: Array.isArray(d.tags) ? d.tags.slice() : [],
     });
     $('#titleInput').value = n.title || '';
+    if (isMindmapNote(n)) {
+      if (window.SJMindMap) window.SJMindMap.reload(n, mindmapHostOpts());
+      renderNoteTags(); renderList(); wordCount();
+      markDirty();
+      toast('已恢复上次未保存的内容，离开时会保存');
+      return true;
+    }
     $('#richPane').innerHTML = richHtml(n);
     enhanceTableScroll($('#richPane'));
     decorate($('#richPane'));
@@ -2005,15 +2104,19 @@ window.addEventListener('hashchange', () => {
     $('#emptyState').classList.add('hidden');
     $('#editorWrap').classList.remove('hidden');
 
+    const mmNote = isMindmapNote(note);
     $('#titleInput').value = note.title || '';
     $('#starBtn').classList.toggle('on', !!note.starred);
 
-    $('#richPane').innerHTML = richHtml(note);
-    enhanceTableScroll($('#richPane'));
-    decorate($('#richPane'));
-    $('#richPane').classList.remove('hidden');
-    syncEmptyHint();
-    richHistReset(serializeRich());
+    if (!mmNote) {
+      if (window.SJMindMap) window.SJMindMap.close();
+      $('#richPane').innerHTML = richHtml(note);
+      enhanceTableScroll($('#richPane'));
+      decorate($('#richPane'));
+      $('#richPane').classList.remove('hidden');
+      syncEmptyHint();
+      richHistReset(serializeRich());
+    }
 
     $('#metaInfo').innerHTML = metaInfoHTML(note);
     setSaveState('', `已保存 ${new Date(note.updatedAt).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })}`);
@@ -2035,10 +2138,13 @@ window.addEventListener('hashchange', () => {
     /* 形态同步：已有笔记进阅读态（先读后写），新建草稿直接进编辑态。
        正文只有富文本一个编辑面，Markdown 笔记进来时已经是渲染好的 HTML。 */
     syncNoteMode(note);
-    if (id === DRAFT_ID) {
+    if (id === DRAFT_ID || mmNote) {
       setNoteMode(true, { focus: false });
     } else {
       setNoteMode(false);
+    }
+    if (mmNote) {
+      if (window.SJMindMap) window.SJMindMap.open(note, mindmapHostOpts());
     }
 
     if (focusTitle) {
@@ -2470,6 +2576,7 @@ window.addEventListener('hashchange', () => {
   /* 返回本次真正落库的笔记 id（草稿落库后是真实 id，不是 __sj_draft__）。
      ✅ 要用这个返回值静默推；用保存前抓的 id 会把新建笔记推个空。 */
   async function saveNow() {
+    if (window.SJMindMap) window.SJMindMap.flush();
     /* -70：空白新建草稿：全空就同步丢弃（一个请求都不发），有内容才落库。
        已有笔记的「输入只标脏、离开时 PATCH」链路保持原样。 */
     if (draftNote && state.selNote === DRAFT_ID) {
@@ -6010,6 +6117,7 @@ window.addEventListener('hashchange', () => {
   }
 
   function closeEditor() {
+    if (window.SJMindMap) window.SJMindMap.close();
     closeTbMenu();
     /* 收起编辑器也是「离开」：先落盘。删除笔记时该篇已从 state 移除，
        saveNow 会因找不到当前笔记直接返回，不会对已删记录发 PATCH。 */
@@ -6173,6 +6281,16 @@ window.addEventListener('hashchange', () => {
     const note = currentNote();
     if (!note) return;
     const r = anchor.getBoundingClientRect();
+    if (isMindmapNote(note)) {
+      showCtx(r.right - 208, r.bottom + 6, [
+        { label: '导出为 XMind (.xmind)', icon: I.download, onClick: () => { if (window.SJMindMap) window.SJMindMap.exportXMind(); } },
+        { label: '导出为 Markdown 大纲 (.md)', icon: I.code, onClick: () => { if (window.SJMindMap) window.SJMindMap.exportMarkdown(); } },
+        { label: '查看 / 复制 Markdown 大纲', icon: I.code, onClick: () => showMarkdownSource() },
+        { label: '存为版本（手动快照）', icon: I.doc, onClick: () => saveAsVersion() },
+        { label: '🔒 加密备份（.vault）', icon: I.lock || I.doc, onClick: () => { if (window.SJE2EE) window.SJE2EE.openPanel(); } },
+      ]);
+      return;
+    }
     showCtx(r.right - 208, r.bottom + 6, [
       { label: '导出为 Word (.docx)', icon: I.doc, onClick: () => doExport('docx') },
       { label: '导出为 PDF（打印）', icon: I.eye, onClick: () => doExport('pdf') },
@@ -6189,8 +6307,13 @@ window.addEventListener('hashchange', () => {
     const note = currentNote();
     if (!note) return;
     let src = '';
-    try { src = td.turndown(note.content || ''); }
-    catch (_) { src = note.content || ''; }
+    if (isMindmapNote(note) && window.SJMindMapCore) {
+      const parsed = window.SJMindMapCore.parseContent(note.content);
+      src = parsed ? window.SJMindMapCore.treeToMarkdown(parsed.tree) : '';
+    } else {
+      try { src = td.turndown(note.content || ''); }
+      catch (_) { src = note.content || ''; }
+    }
     const m = openModal(`
       <h3>Markdown 源码</h3>
       <textarea class="sj-src-box" readonly spellcheck="false"></textarea>
@@ -6989,6 +7112,8 @@ window.addEventListener('hashchange', () => {
   });
 
   $('#newNoteBtn').addEventListener('click', () => createNote());
+  const NEW_MIND_BTN = $('#newMindBtn');
+  if (NEW_MIND_BTN) NEW_MIND_BTN.addEventListener('click', () => createMindmapNote());
 
   /* 最近笔记：标题行折叠开关 + 条目点击（事件委托，重绘后不必重绑） */
   if ($('#recentHead')) {
@@ -7369,6 +7494,7 @@ window.addEventListener('hashchange', () => {
     if (!file) return;
     if (file.size > 40 * 1024 * 1024) return toast('备份文件超过 40MB，无法导入');
     if (/\.(md|markdown)$/i.test(file.name)) return importMarkdownFile(file);
+    if (/\.xmind$/i.test(file.name)) return importMindmapFile(file);
     if (file.name.toLowerCase().endsWith('.vault')) {
       if (window.SJE2EE && window.SJE2EE.importVaultFile) return window.SJE2EE.importVaultFile(file);
       return toast('加密备份模块未加载');

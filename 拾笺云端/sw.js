@@ -11,7 +11,7 @@
            所有 js/css 全部 403 —— 表现为「界面在、进度条卡住、按钮点不动」。
            所以每个同源请求都由 SW 主动补上访问码，不依赖 cookie。
    ============================================================ */
-const VERSION = 'sj-2026-12-16-004';
+const VERSION = 'sj-2026-12-16-005';
 const CACHE = 'shijian-' + VERSION;
 
 const SC_KEY = 'sharecode';
@@ -56,6 +56,11 @@ const RAW_SHELL = [
   /* 笔记层纯逻辑（转义 / 空判定 / 排序 / 高亮）：app.js 在首屏就要用，
      漏了它离线打开会直接白屏（SJNotes is not defined）。 */
   '/notes-core.js',
+  /* 思维导图内核 + 画布组件（与桌面端逐字相同）：打开脑图笔记就要用。
+     离线库 /vendor/sj-mindmap.js 约 590KB，不进预缓存（首装不白拉），
+     第一次打开脑图时按需下载并回填缓存，之后离线也能打开。 */
+  '/mindmap-core.js',
+  '/mindmap-ui.js',
   /* 接口契约：local.js 每次 api() 都要查它，离线时漏了会导致所有写操作报错。 */
   '/api-contract.js',
   /* 图片与 Markdown 渲染：app.js 首屏就要从工厂里取回这些函数。 */
@@ -110,6 +115,8 @@ const ASSET_PATHS = new Set(RAW_SHELL);
    全站只剩 /sj-brand.woff2 这 1KB 品牌字，已在 RAW_SHELL 里预缓存。） */
 const RUNTIME_ASSETS = new Set([
   '/vendor/docx.umd.js',
+  '/vendor/sj-mindmap.js',
+  '/vendor/sj-mindmap.css',
 ]);
 function isRuntimeAsset(path) {
   return RUNTIME_ASSETS.has(path);

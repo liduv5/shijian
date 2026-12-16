@@ -19,7 +19,7 @@
      内联兜底注册必须和 pwa.js / 速记页用**完全相同**的脚本 URL：两个不同
      v= 会互相顶替安装，每次启动都触发 controllerchange → 整页自动刷新，
      刚点开的列表抽屉被刷掉，看起来就是「闪一下又回到笔记」。 */
-  var SWV = '2026-12-16-004';
+  var SWV = '2026-12-16-005';
   window.__SJ_SWV__ = SWV;
   try {
     var saved = localStorage.getItem(SC_LS) || '';
@@ -409,6 +409,10 @@
         <svg viewBox="0 0 24 24" class="ico"><path d="M12 5v14M5 12h14"/></svg>
         <span class="rail-label">新建</span>
       </button>
+      <button class="rail-btn" id="newMindBtn" data-tip="新建思维导图" aria-label="新建思维导图">
+        <svg viewBox="0 0 24 24" class="ico"><rect x="3" y="9" width="7" height="6" rx="1.5"/><path d="M10 12h4M14 12l3 5M14 12l3-5"/><rect x="17" y="4" width="4" height="4" rx="1"/><rect x="17" y="16" width="4" height="4" rx="1"/></svg>
+        <span class="rail-label">脑图</span>
+      </button>
       <div class="rail-sep" aria-hidden="true"></div>
       <button class="rail-btn" id="importBtn" data-tip="导入备份 / Markdown 文件" aria-label="导入备份或 Markdown 文件">
         <svg viewBox="0 0 24 24" class="ico"><path d="M12 3v10M8.5 9.5 12 13l3.5-3.5M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
@@ -490,7 +494,7 @@
 
     </div><!-- /.sb-main -->
 
-    <input type="file" id="importInput" accept=".json,application/json,.vault,.md,.markdown,text/markdown" class="hidden">
+    <input type="file" id="importInput" accept=".json,application/json,.vault,.md,.markdown,text/markdown,.xmind" class="hidden">
   </aside>
 
   <!-- ============ 笔记列表 ============ -->
@@ -537,6 +541,10 @@
       <button type="button" class="sj-fab-item" data-act="new" aria-label="新建笔记">
         <span class="sj-fab-item-ico"><svg viewBox="0 0 24 24" class="ico"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 12h7M9 16h7"/></svg></span>
         <span class="sj-fab-item-txt">新建笔记</span>
+      </button>
+      <button type="button" class="sj-fab-item" data-act="mindmap" aria-label="新建脑图">
+        <span class="sj-fab-item-ico"><svg viewBox="0 0 24 24" class="ico"><rect x="3" y="9" width="7" height="6" rx="1.5"/><path d="M10 12h4M14 12l3 5M14 12l3-5"/><rect x="17" y="4" width="4" height="4" rx="1"/><rect x="17" y="16" width="4" height="4" rx="1"/></svg></span>
+        <span class="sj-fab-item-txt">新建脑图</span>
       </button>
       <button type="button" class="sj-fab-item" data-act="quick" aria-label="随手记">
         <span class="sj-fab-item-ico"><svg viewBox="0 0 24 24" class="ico"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17v3z"/><path d="M13.5 6.5l3 3"/></svg></span>
@@ -979,6 +987,8 @@
 <!-- 笔记层纯逻辑内核（与桌面端同一份文件，md5 校验）：转义 / 空判定 / 排序 / 高亮。
      app.js 里同名函数只是壳，必须排在 app.js 之前。 -->
 <script src="/notes-core.js?sharecode=X4WPKTHLIN" onerror="window.__SJ_LOAD_ERR=1"></script>
+<!-- 思维导图内核：正文标记编解码 / Markdown 大纲互转，必须在 app.js 之前。 -->
+<script src="/mindmap-core.js?sharecode=X4WPKTHLIN" onerror="window.__SJ_LOAD_ERR=1"></script>
 <script src="/api-contract.js?sharecode=X4WPKTHLIN" onerror="window.__SJ_LOAD_ERR=1"></script>
 <script src="/export.js?sharecode=X4WPKTHLIN"></script>
 <script src="/attstore.js?sharecode=X4WPKTHLIN"></script>
@@ -992,6 +1002,8 @@
 <script src="/e2ee.js?sharecode=X4WPKTHLIN"></script>
 <script src="/app-media.js?sharecode=X4WPKTHLIN" onerror="window.__SJ_LOAD_ERR=1"></script>
 <script src="/app.js?sharecode=X4WPKTHLIN" onerror="window.__SJ_LOAD_ERR=1"></script>
+<!-- 思维导图编辑器：画布 / 工具条 / 导入导出；离线库 vendor/sj-mindmap.js 按需加载。 -->
+<script src="/mindmap-ui.js?sharecode=X4WPKTHLIN" onerror="window.__SJ_LOAD_ERR=1"></script>
 <script src="/sjplus.js?sharecode=X4WPKTHLIN"></script>
 <script src="/pwa.js?sharecode=X4WPKTHLIN"></script>
 </body>

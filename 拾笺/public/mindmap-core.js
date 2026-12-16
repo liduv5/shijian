@@ -1,0 +1,285 @@
+/* ============================================================
+   拾笺 · 思维导图内核（两端共用）
+   ------------------------------------------------------------
+   这个文件在桌面端和云端各存一份，内容必须逐字相同：
+     · 同步：拾笺/scripts/sync-shared.js --write 一键复制
+     · 守卫：两端回归测试用 md5 比对，漂移会直接报错
+
+   为什么是「普通笔记 + 正文标记」而不是新数据类型：
+     拾笺的列表、搜索、分类、标签、收藏、回收站、历史版本、导入导出、
+     端到端加密、云端同步、手机本地缓存全部以 note.content 字符串为准。
+     脑图笔记仍然是一篇 format:'rich' 的普通笔记，正文是一个带标记的
+     <div class="sj-mm-note" data-sj-mm="1" data-mm-b64="...">：
+       · data-mm-b64 存整棵树（UTF-8 JSON → Base64，不含引号/尖括号，能安全
+         穿过服务端的 stripDangerous 与备份/加密链路）
+       · 元素文本存大纲文本（outlineText），列表摘要、搜索、字数统计
+         直接走 plainText 就能读到节点文字，不需要任何额外索引
+     解析失败 / 标记缺失时一律退回普通笔记渲染，旧数据零影响。
+
+   本文件不碰 DOM、不碰网络，Node 与浏览器共用（UMD）。
+   ============================================================ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.SJMindMapCore = factory();
+}(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+
+  const MARK_CLASS = 'sj-mm-note';
+  const MAX_NODES = 5000;
+  const MAX_DEPTH = 40;
+  const MAX_TEXT = 4000;
+
+  function escapeHtml(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  /* ---------------- UTF-8 Base64（浏览器 / Node 都可用） ---------------- */
+  function b64encode(str) {
+    const s = String(str == null ? '' : str);
+    if (typeof Buffer === 'function' && typeof Buffer.from === 'function') {
+      try { return Buffer.from(s, 'utf8').toString('base64'); } catch (_) {}
+    }
+    if (typeof btoa === 'function') {
+      let bin = '';
+      if (typeof TextEncoder === 'function') {
+        const bytes = new TextEncoder().encode(s);
+        for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      } else {
+        bin = unescape(encodeURIComponent(s));
+      }
+      return btoa(bin);
+    }
+    return encodeURIComponent(s);
+  }
+
+  function b64decode(b64) {
+    const s = String(b64 || '');
+    if (typeof Buffer === 'function' && typeof Buffer.from === 'function') {
+      try { return Buffer.from(s, 'base64').toString('utf8'); } catch (_) {}
+    }
+    if (typeof atob === 'function') {
+      const bin = atob(s);
+      if (typeof TextDecoder === 'function') {
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        return new TextDecoder('utf-8').decode(bytes);
+      }
+      try { return decodeURIComponent(escape(bin)); } catch (_) { return bin; }
+    }
+    return decodeURIComponent(s);
+  }
+
+  /* ---------------- 树结构：只保留 text + children ----------------
+     界面库 getData() 会带 uid/style/expand 等一堆视图字段。存库时全部剥掉：
+       · 内容体积小，同步 / 版本 / 加密备份都轻
+       · 两台设备看到的是同一套主题渲染，不会被某台机器的临时样式污染
+       · 旧的脏数据（缺 data、text 为对象、children 不是数组）顺手理干净 */
+  function cleanText(v) {
+    if (v && typeof v === 'object') {
+      /* 富文本节点：simple-mind-map 的 data.text 可能是 { content } 形态 */
+      if (typeof v.content === 'string') v = v.content;
+      else if (typeof v.text === 'string') v = v.text;
+      else v = '';
+    }
+    return String(v == null ? '' : v)
+      .replace(/\r\n?/g, '\n')
+      .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '')
+      .trim()
+      .slice(0, MAX_TEXT);
+  }
+
+  function normalizeTree(input) {
+    let count = 0;
+    function walk(node, depth) {
+      if (!node || typeof node !== 'object') return null;
+      /* 脏数据（没有 data / text / children 的对象）直接丢掉，不要变成一个空节点 */
+      if (!(node.data && typeof node.data === 'object') && typeof node.text !== 'string'
+        && !Array.isArray(node.children)) return null;
+      const d = (node.data && typeof node.data === 'object') ? node.data : {};
+      const raw = (d.text != null) ? d.text : (typeof node.text === 'string' ? node.text : '');
+      const out = { data: { text: cleanText(raw) }, children: [] };
+      count++;
+      const kids = Array.isArray(node.children) ? node.children : [];
+      if (depth < MAX_DEPTH) {
+        for (let i = 0; i < kids.length; i++) {
+          if (count >= MAX_NODES) break;
+          const c = walk(kids[i], depth + 1);
+          if (c) out.children.push(c);
+        }
+      }
+      return out;
+    }
+    const root = walk(input, 0);
+    return root || blankTree('');
+  }
+
+  function blankTree(rootText) {
+    return {
+      data: { text: String(rootText == null ? '中心主题' : rootText) },
+      children: [],
+    };
+  }
+
+  function countNodes(tree) {
+    let n = 0;
+    (function walk(node) {
+      if (!node || typeof node !== 'object') return;
+      n++;
+      (node.children || []).forEach(walk);
+    })(tree);
+    return n;
+  }
+
+  /* 大纲文本：正文元素的可见文本，供列表摘要 / 搜索 / 字数统计使用。
+     深度优先，每层缩进两格；过长时截断，避免超长导图把列表摘要算慢。 */
+  function outlineText(tree, maxChars) {
+    const cap = Math.max(200, Number(maxChars) || 12000);
+    const lines = [];
+    let total = 0;
+    (function walk(node, depth) {
+      if (!node || typeof node !== 'object' || total >= cap) return;
+      const text = (node.data && node.data.text) || '';
+      if (text || depth === 0) {
+        let line = new Array(depth + 1).join('  ') + text;
+        if (line.length > 300) line = line.slice(0, 300) + '…';
+        lines.push(line);
+        total += line.length + 1;
+      }
+      (node.children || []).forEach((c) => walk(c, depth + 1));
+    })(tree, 0);
+    let out = lines.join('\n');
+    if (out.length > cap) out = out.slice(0, cap) + '…';
+    return out;
+  }
+
+  /* ---------------- 正文编解码 ---------------- */
+  function buildContent(tree) {
+    const t = normalizeTree(tree);
+    const json = JSON.stringify(t);
+    return '<div class="' + MARK_CLASS + '" data-sj-mm="1" data-mm-b64="' + b64encode(json) + '">'
+      + escapeHtml(outlineText(t)) + '</div>';
+  }
+
+  function isMindmapContent(content) {
+    return typeof content === 'string'
+      && content.indexOf(MARK_CLASS) >= 0
+      && /data-mm-b64="/.test(content);
+  }
+
+  function isMindmapNote(note) {
+    return !!(note && isMindmapContent(note.content));
+  }
+
+  function parseContent(content) {
+    if (!isMindmapContent(content)) return null;
+    const m = /data-mm-b64="([^"]+)"/.exec(content);
+    if (!m) return null;
+    try {
+      const raw = b64decode(m[1]);
+      const obj = JSON.parse(raw);
+      if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return null;
+      return { tree: normalizeTree(obj) };
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /* ---------------- Markdown 大纲 ⇄ 树 ----------------
+     mdToTree 兼容两类常见写法，粘贴 / 导入都能直接用：
+       ① 标题大纲：# / ## / ### …，标题下用 - * + 或 1. 缩进列子项
+       ② 纯列表大纲：只有 - / * / + / 1. 缩进，没有标题
+     代码围栏 ``` 内的行不当节点；frontmatter 跳过；空行忽略。
+     顶层只有一个节点时它当根；有多个顶层节点时自动套一个「思维导图」根。 */
+  function mdToTree(md) {
+    let body = String(md || '').replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
+    if (/^---\n[\s\S]*?\n---\n?/.test(body)) {
+      body = body.replace(/^---\n[\s\S]*?\n---\n?/, '');
+    }
+    const lines = body.split('\n');
+    const items = [];
+    let inFence = false;
+    let headingDepth = -1;
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i].replace(/\t/g, '    ');
+      if (/^\s*(```|~~~)/.test(line)) { inFence = !inFence; continue; }
+      if (inFence) continue;
+      if (!line.trim()) continue;
+      let m = /^(#{1,6})\s+(.*?)\s*#*\s*$/.exec(line);
+      if (m) {
+        const level = m[1].length - 1;
+        const text = m[2].trim();
+        if (!text) continue;
+        items.push({ depth: level, text });
+        headingDepth = level;
+        continue;
+      }
+      m = /^(\s*)(?:[-*+]|\d+[.)])\s+(.*)$/.exec(line);
+      if (m) {
+        const indent = m[1].length;
+        const subs = Math.floor(indent / 2);
+        const base = headingDepth >= 0 ? headingDepth + 1 : 0;
+        const text = m[2].trim();
+        if (text) items.push({ depth: base + subs, text });
+        continue;
+      }
+      const text = line.trim();
+      if (!text || /^([-*_]\s*){3,}$/.test(text)) continue;
+      /* 普通段落：挂在当前标题下面当一条子节点，不丢内容 */
+      items.push({ depth: headingDepth >= 0 ? headingDepth + 1 : 0, text });
+    }
+    if (!items.length) return blankTree('思维导图');
+
+    const virtual = { data: { text: '' }, children: [] };
+    const stack = [{ depth: -1, node: virtual }];
+    for (let i = 0; i < items.length; i++) {
+      const it = items[i];
+      const depth = Math.max(0, it.depth);
+      while (stack.length > 1 && stack[stack.length - 1].depth >= depth) stack.pop();
+      const node = { data: { text: it.text.slice(0, MAX_TEXT) }, children: [] };
+      stack[stack.length - 1].node.children.push(node);
+      stack.push({ depth, node });
+    }
+    if (virtual.children.length === 1) return normalizeTree(virtual.children[0]);
+    return normalizeTree({ data: { text: '思维导图' }, children: virtual.children });
+  }
+
+  /* 导出 Markdown：前 6 层用标题，更深的层用缩进列表，和 mdToTree 严格互逆。 */
+  function treeToMarkdown(tree) {
+    const out = [];
+    (function walk(node, depth) {
+      const text = String((node.data && node.data.text) || '').replace(/\n/g, ' ').trim();
+      if (depth <= 5) out.push(new Array(depth + 2).join('#') + ' ' + text);
+      else out.push(new Array(depth - 5).join('  ') + '- ' + text);
+      (node.children || []).forEach((c) => walk(c, depth + 1));
+    })(normalizeTree(tree), 0);
+    return out.join('\n\n') + '\n';
+  }
+
+  /* 从第一行 Markdown 标题里取一个合适的默认标题（导入 .md 用）。 */
+  function titleFromMarkdown(md) {
+    const m = /^\s*#\s+(.+?)\s*#*\s*$/m.exec(String(md || ''));
+    return m ? m[1].trim().slice(0, 120) : '';
+  }
+
+  return {
+    MARK_CLASS,
+    MAX_NODES,
+    MAX_DEPTH,
+    MAX_TEXT,
+    escapeHtml,
+    b64encode,
+    b64decode,
+    normalizeTree,
+    blankTree,
+    countNodes,
+    outlineText,
+    buildContent,
+    parseContent,
+    isMindmapContent,
+    isMindmapNote,
+    mdToTree,
+    treeToMarkdown,
+    titleFromMarkdown,
+  };
+}));

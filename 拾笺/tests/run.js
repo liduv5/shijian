@@ -779,7 +779,7 @@ console.log('两端共享内核（2026-11-26）');
    以前 mdconv 两边各抄一份，已经漂成 44/84 行相同。 */
 const CLOUD_DIR = path.join(__dirname, '..', '..', '拾笺云端');
 const md5 = (p) => crypto.createHash('md5').update(fs.readFileSync(p)).digest('hex');
-for (const f of ['mdconv-core.js', 'richtext-core.js', 'cat-core.js']) {
+for (const f of ['mdconv-core.js', 'richtext-core.js', 'cat-core.js', 'mindmap-core.js', 'mindmap-ui.js']) {
   const a = path.join(ROOT, f);
   const b = path.join(CLOUD_DIR, f);
   ok('共享内核两端逐字相同：' + f,
@@ -2031,6 +2031,80 @@ console.log('\nAcrylic 背板与专用配色（2026-12-06）');
     /html\.shell\.bd-acrylic \.tree-count \{[\s\S]*?background: rgba\(255, 255, 255, \.32\)/.test(css));
   ok('bd-acrylic 下次要文字同步加深（底色压暗后原色只剩 1.7:1）',
     /html\.shell\.bd-acrylic \{[\s\S]*?--text-3: #6b7885/.test(css));
+}
+
+
+console.log('\n思维导图笔记（2026-12-16）');
+{
+  const mmCorePath = path.join(ROOT, 'mindmap-core.js');
+  ok('脑图内核与画布组件落在桌面 public/，离线库在 vendor/',
+    fs.existsSync(mmCorePath) && fs.existsSync(path.join(ROOT, 'mindmap-ui.js'))
+    && fs.existsSync(path.join(ROOT, 'vendor', 'sj-mindmap.js'))
+    && fs.existsSync(path.join(ROOT, 'vendor', 'sj-mindmap.css'))
+    && fs.statSync(path.join(ROOT, 'vendor', 'sj-mindmap.js')).size > 100000);
+  const C = require(mmCorePath);
+  let t = C.blankTree('中心主题');
+  let content = C.buildContent(t);
+  ok('空白脑图正文可被识别为脑图笔记',
+    C.isMindmapNote({ content, format: 'rich' })
+    && !C.isMindmapNote({ content: '<p>普通笔记</p>', format: 'rich' }));
+  ok('正文标记里含纯文本大纲（列表摘要 / 搜索可读）',
+    /class="sj-mm-note"/.test(content) && content.indexOf('中心主题') >= 0);
+  const parsed = C.parseContent(content);
+  ok('正文往返：解析回来的树与写出去的树一致',
+    !!parsed && parsed.tree.data.text === '中心主题' && parsed.tree.children.length === 0);
+  t = { data: { text: '根' }, children: [
+    { data: { text: '甲' }, children: [{ data: { text: '甲一' }, children: [] }] },
+    { data: { text: '乙<script>alert(1)</script>' }, children: [] },
+  ] };
+  content = C.buildContent(t);
+  const p2 = C.parseContent(content);
+  ok('节点文字转义：<script> 不会以标签形式写回正文',
+    content.indexOf('<script>') < 0 && p2 && p2.tree.children[1].data.text.indexOf('<script>') > 0);
+  ok('大纲文本按两层缩进，节点文字逐行可读',
+    C.outlineText(t).split('\n').length >= 4 && / 甲一/.test(C.outlineText(t)));
+  const norm = C.normalizeTree({ data: { text: ' 根 ', uid: 'x', style: { color: 'red' } }, children: [
+    { data: { text: '子', uid: 'y' }, children: [] }, { bad: 1 },
+  ] });
+  ok('normalizeTree 只留文字与 children，剥离 uid/style 视图字段',
+    norm.data.uid === undefined && norm.data.text === '根' && norm.children.length === 1
+    && norm.children[0].data.uid === undefined && norm.children[0].children.length === 0);
+  const md = '# Git 管理\n\n## 基础\n\n- 工作区\n- 暂存区\n\n## 分支\n\n- 合并\n  - rebase\n';
+  const fromMd = C.mdToTree(md);
+  const round = C.treeToMarkdown(fromMd);
+  const again = C.mdToTree(round);
+  ok('Markdown 大纲 → 树 → Markdown 往返节点数一致',
+    C.countNodes(fromMd) === C.countNodes(again) && C.countNodes(fromMd) >= 7
+    && C.titleFromMarkdown(md) === 'Git 管理');
+  ok('缩进列表（无标题）也能成为脑图',
+    C.mdToTree('- 一\n  - 二\n- 三').children.length === 2);
+  ok('非法正文 / 坏 Base64 不被误判为脑图',
+    C.parseContent('<div class="sj-mm-note" data-sj-mm="1" data-mm-b64="!!!">x</div>') === null
+    && C.parseContent('<p>x</p>') === null);
+  ok('页面在 app.js 之前加载脑图内核、之后加载画布组件',
+    html.indexOf('/mindmap-core.js') > 0
+    && html.indexOf('/mindmap-core.js') < html.indexOf('/app.js')
+    && html.indexOf('/mindmap-ui.js') > html.indexOf('/app.js'));
+  ok('桌面侧栏有新建脑图入口，导入接受 .xmind',
+    /id="newMindBtn"/.test(html)
+    && /id="importInput"[^>]*accept="[^"]*\.xmind/.test(html));
+  ok('桌面 app.js 接入脑图打开 / 保存 / 草稿恢复 / 导入 / 导出',
+    /function isMindmapNote\(/.test(js)
+    && /createMindmapNote/.test(js) && /importMindmapFile/.test(js)
+    && /SJMindMap\.open\(/.test(js) && /SJMindMap\.flush\(\)/.test(js)
+    && /SJMindMap\.reload\(/.test(js) && /exportXMind/.test(js) && /exportMarkdown/.test(js));
+  ok('脑图样式：画布铺满编辑区，脑图态隐藏正文与格式工具条',
+    /\.mm-pane \{[\s\S]{0,200}display: flex; flex-direction: column;/.test(css)
+    && /body\.sj-mm-note #richPane[\s\S]{0,120}display: none/.test(css)
+    && /\.mm-bar \{[\s\S]{0,200}overflow-x: auto/.test(css));
+  ok('脑图编辑栏与正文列同宽对齐（沿用 .toolbar 的 --doc-col 规则）',
+    /\.mm-bar \{[\s\S]{0,160}max-width: var\(--doc-col, 880px\)/.test(css)
+    && /body\.sj-note-edit\.nav-sb-collapse \.mm-bar \{[\s\S]{0,160}max-width: min\(calc\(100% - 2 \* clamp\(180px, 12\.5vw, 300px\)\), 1180px\)/.test(css));
+  ok('脑图分支间距可调：滑杆 + 预设 + 本机记忆 + 动态 setThemeConfig',
+    /data-mm="gap"/.test(fs.readFileSync(path.join(ROOT, 'mindmap-ui.js'), 'utf8'))
+    && /\.mm-gap-pop \{[\s\S]{0,160}position: absolute/.test(css)
+    && /sj_mm_gap_v1/.test(fs.readFileSync(path.join(ROOT, 'mindmap-ui.js'), 'utf8'))
+    && /setThemeConfig\(/.test(fs.readFileSync(path.join(ROOT, 'mindmap-ui.js'), 'utf8')));
 }
 
 /* 编辑器真实行为（DOM shim）：从 app.js 抽函数真跑，补静态断言测不到的

@@ -34,6 +34,12 @@ const SHARED = [
   /* 两端接口契约：请求体字段白名单 + 差分测试的端点表。
      server.js 与 local.js 都必须读同一份，否则「哪端认可哪些字段」会漂。 */
   'public/api-contract.js',
+  /* 思维导图内核：正文标记编解码 / Markdown 大纲互转 / 树归一化。
+     两端必须同一套规则，否则一台存进去的脑图另一台解不开。 */
+  'public/mindmap-core.js',
+  /* 思维导图编辑器组件（画布 + 工具条 + 导入导出）。离线库在 vendor/ 下，
+     两端各放一份同字节的 sj-mindmap.js / sj-mindmap.css。 */
+  'public/mindmap-ui.js',
 ];
 
 const write = process.argv.includes('--write');

@@ -4262,3 +4262,141 @@ html.shell .app { height: auto; flex: 1; min-height: 0; }
   .note-card-title { padding-right: 44px; }
   .pwa-close { width: 40px; height: 40px; }
 }
+
+/* ===== 思维导图笔记（2026-12-16） =====
+   脑图是普通富文本笔记的另一种视图：正文里只存大纲文本 + Base64 标记，
+   打开时 #mmPane 盖住正文区，画布与工具条都归 mindmap-ui.js 管。
+   两端同一份样式，视觉沿用拾笺的浅/深主题变量。 */
+.mm-pane {
+  flex: 1 1 0; min-width: 0; min-height: 0; width: 100%;
+  display: flex; flex-direction: column;
+  background: var(--bg);
+}
+.mm-pane.hidden { display: none; }
+.mm-bar {
+  flex: none; display: flex; align-items: center; gap: 6px;
+  padding: 8px 14px; overflow-x: auto; overflow-y: hidden; white-space: nowrap;
+  border-bottom: 1px solid var(--border); background: var(--surface);
+  -webkit-overflow-scrolling: touch; scrollbar-width: none;
+}
+.mm-bar::-webkit-scrollbar { display: none; }
+.mm-btn {
+  flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  height: 34px; padding: 0 10px;
+  border: 1px solid var(--border); border-radius: 9px;
+  background: var(--surface); color: var(--text-2);
+  font: 500 13px/1 var(--font-ui); cursor: pointer;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  transition: background .15s var(--ease), color .15s var(--ease);
+}
+.mm-btn:hover:not(:disabled) { color: var(--text); background: var(--surface-2); }
+.mm-btn:active:not(:disabled) { transform: translateY(1px); }
+.mm-btn:disabled { opacity: .38; cursor: default; }
+.mm-btn:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--accent-solid, var(--accent)); }
+.mm-btn .ico {
+  width: 17px; height: 17px; flex: none;
+  fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round;
+}
+.mm-btn.mm-primary { color: #fff; background: var(--accent); border-color: transparent; }
+.mm-btn.mm-primary:hover:not(:disabled) { color: #fff; background: var(--accent); filter: brightness(.93); }
+.mm-btn.mm-ico { width: 34px; padding: 0; }
+.mm-bar-sep { flex: none; width: 1px; height: 20px; margin: 0 2px; background: var(--border); }
+.mm-stage {
+  position: relative; flex: 1 1 auto; min-height: 0; min-width: 0;
+  overflow: hidden; background: var(--bg);
+}
+.mm-loading, .mm-error {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  padding: 24px; text-align: center; color: var(--text-3); font-size: 13.5px; line-height: 1.6;
+}
+.mm-error { color: var(--danger, #c0392b); }
+.mm-tip {
+  flex: none; padding: 6px 14px calc(6px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--border); background: var(--surface);
+  color: var(--text-3); font-size: 12px; line-height: 1.4;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.mm-file { display: none !important; }
+
+/* 脑图态：正文容器与格式工具条让位给画布，标题 / 分类 / 标签照常可改 */
+body.sj-mm-note #richPane,
+body.sj-mm-note .sj-read-hero,
+body.sj-mm-note #toolbar { display: none !important; }
+body.sj-mm-note .editor-pane { background: var(--bg); }
+body.sj-mm-note .editor-body { background: var(--bg); }
+
+@media (max-width: 980px) {
+  /* 手机端脑图没有编辑底栏（画布自带工具条），主区铺到底，不再给底栏留 52px */
+  body.sj-note-open.sj-note-edit.sj-mm-note .app { bottom: 0; }
+  body.sj-mm-note .sj-edit-bar,
+  body.sj-mm-note .sj-detail-bar { display: none !important; }
+  body.sj-mm-note .mm-bar { padding: 6px 10px; gap: 5px; }
+  body.sj-mm-note .mm-btn { height: 38px; padding: 0 9px; font-size: 12.5px; }
+  body.sj-mm-note .mm-btn.mm-ico { width: 38px; padding: 0; }
+  body.sj-mm-note .mm-tip { font-size: 11px; padding: 5px 10px calc(5px + env(safe-area-inset-bottom, 0px)); }
+}
+
+/* ---- 脑图：分支间距浮层（2026-12-16 追加） ---- */
+.mm-pane { position: relative; }
+.mm-gap-pop {
+  position: absolute; z-index: 8; top: 50px; left: 50%; transform: translateX(-50%);
+  width: 238px; max-width: calc(100% - 24px); padding: 12px 14px 10px;
+  border: 1px solid var(--border); border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow-md, 0 12px 30px rgba(20, 30, 40, .16));
+}
+.mm-gap-pop.hidden { display: none; }
+.mm-gap-head {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 8px; font-size: 12.5px; color: var(--text-2);
+}
+.mm-gap-val {
+  font-variant-numeric: tabular-nums; font-weight: 700;
+  color: var(--accent, #3d7fc4);
+}
+.mm-gap-range {
+  display: block; width: 100%; margin: 0 0 10px;
+  accent-color: var(--accent-solid, var(--accent, #3d7fc4)); cursor: pointer;
+}
+.mm-gap-presets { display: flex; gap: 6px; }
+.mm-gap-presets button {
+  flex: 1; height: 28px; padding: 0;
+  border: 1px solid var(--border); border-radius: 8px;
+  background: var(--surface); color: var(--text-2);
+  font: 500 12px/1 var(--font-ui); cursor: pointer;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+.mm-gap-presets button:hover { color: var(--text); background: var(--surface-2); }
+.mm-gap-presets button:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--accent-solid, var(--accent, #3d7fc4)); }
+@media (max-width: 980px) {
+  .mm-gap-pop { top: 54px; }
+  .mm-gap-presets button { height: 34px; }
+}
+
+/* ---- 脑图编辑栏与正文列对齐（2026-12-16，对齐原编辑器 .toolbar 的宽度规则） ---- */
+@media (min-width: 981px) {
+  .mm-bar {
+    width: 100%;
+    max-width: var(--doc-col, 880px);
+    margin-left: auto;
+    margin-right: auto;
+    padding: 4px 32px 10px;
+    background: transparent;
+    border-bottom-color: transparent;
+  }
+}
+@media (min-width: 1440px) {
+  body.sj-note-edit .mm-bar {
+    max-width: var(--doc-col, 880px);
+    margin-left: clamp(104px, 6.5vw, 168px);
+    margin-right: auto;
+  }
+}
+@media (min-width: 981px) {
+  body.sj-note-edit.nav-sb-collapse .mm-bar {
+    width: 100%;
+    max-width: min(calc(100% - 2 * clamp(180px, 12.5vw, 300px)), 1180px);
+    margin-left: auto;
+    margin-right: auto;
+  }
+}

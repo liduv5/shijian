@@ -75,6 +75,10 @@
         <svg viewBox="0 0 24 24" class="ico"><path d="M12 5v14M5 12h14"/></svg>
         <span class="rail-label">新建</span>
       </button>
+      <button class="rail-btn" id="newMindBtn" data-tip="新建思维导图" aria-label="新建思维导图">
+        <svg viewBox="0 0 24 24" class="ico"><rect x="3" y="9" width="7" height="6" rx="1.5"/><path d="M10 12h4M14 12l3 5M14 12l3-5"/><rect x="17" y="4" width="4" height="4" rx="1"/><rect x="17" y="16" width="4" height="4" rx="1"/></svg>
+        <span class="rail-label">脑图</span>
+      </button>
       <div class="rail-sep" aria-hidden="true"></div>
       <button class="rail-btn" id="importBtn" data-tip="导入备份 / Markdown 文件" aria-label="导入备份或 Markdown 文件">
         <svg viewBox="0 0 24 24" class="ico"><path d="M12 3v10M8.5 9.5 12 13l3.5-3.5M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
@@ -155,7 +159,7 @@
 
     </div><!-- /.sb-main -->
 
-    <input type="file" id="importInput" accept=".json,application/json,.md,.markdown,text/markdown" class="hidden">
+    <input type="file" id="importInput" accept=".json,application/json,.md,.markdown,text/markdown,.xmind" class="hidden">
   </aside>
 
   <!-- ============ 笔记列表 ============ -->
@@ -331,10 +335,14 @@
 <!-- 笔记层纯逻辑内核：转义 / 空判定 / 排序 / 高亮，与云端同一份文件（md5 校验）。
      app.js 里同名函数只是壳，必须先加载它。 -->
 <script defer src="/notes-core.js"></script>
+<!-- 思维导图内核：正文标记编解码 / Markdown 大纲互转，必须在 app.js 之前。 -->
+<script defer src="/mindmap-core.js"></script>
 <script defer src="/api-contract.js"></script>
 <script defer src="/export.js"></script>
 <script defer src="/app-media.js"></script>
 <script defer src="/app.js"></script>
+<!-- 思维导图编辑器：画布 / 工具条 / 导入导出；离线库 vendor/sj-mindmap.js 按需加载。 -->
+<script defer src="/mindmap-ui.js"></script>
 <script defer src="/sjplus.js"></script>
 <script defer src="/vendor/workbuddy-cloud-sdk.js"></script>
 <script defer src="/sync.js"></script>
