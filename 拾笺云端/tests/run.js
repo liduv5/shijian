@@ -2405,10 +2405,11 @@ ok('云端编辑代码块时防抖重算高亮并恢复光标，输入法合成�
   && /function rehighlightAtCaret\(\) \{[\s\S]{0,1600}restoreCodeRange\(code, start, end\)/.test(mediaSrc)
   && /compositionstart[\s\S]{0,300}compositionend[\s\S]{0,200}scheduleCodeHighlight/.test(mediaSrc));
 ok('云端代码块底色柔和一些（浅色主题不再近黑，带低对比内描边）',
-  /--code-bg: #3b434c;/.test(styleSrc) && /--code-bg: #1c2630;/.test(styleSrc)
+  /--code-bg: #48525d;/.test(styleSrc) && /--code-bg: #242f3b;/.test(styleSrc)
+  && /--inline-code-bg: #d5dee8;/.test(styleSrc) && /--inline-code-bg: #313d49;/.test(styleSrc)
   && /\.markdown-body pre \{[\s\S]{0,460}box-shadow: inset 0 0 0 1px rgba\(255, 255, 255, \.055\)/.test(styleSrc));
-ok('云端行内代码保持原来的浅色底，不跟代码块变深',
-  /\.markdown-body code \{[\s\S]{0,160}background: var\(--surface-2\);/.test(styleSrc)
+ok('云端行内代码用独立浅底变量（比 surface-2 深一档），不跟代码块变深',
+  /\.markdown-body code \{[\s\S]{0,160}background: var\(--inline-code-bg\);/.test(styleSrc)
   && !/\.markdown-body code \{[\s\S]{0,160}background: var\(--code-bg\);/.test(styleSrc));
 
 /* 装饰物不入库（与桌面端同一份 serializeRich / stripRichDecor） */
