@@ -2100,11 +2100,68 @@ console.log('\n思维导图笔记（2026-12-16）');
   ok('脑图编辑栏与正文列同宽对齐（沿用 .toolbar 的 --doc-col 规则）',
     /\.mm-bar \{[\s\S]{0,160}max-width: var\(--doc-col, 880px\)/.test(css)
     && /body\.sj-note-edit\.nav-sb-collapse \.mm-bar \{[\s\S]{0,160}max-width: min\(calc\(100% - 2 \* clamp\(180px, 12\.5vw, 300px\)\), 1180px\)/.test(css));
+  const mmUi = fs.readFileSync(path.join(ROOT, 'mindmap-ui.js'), 'utf8');
   ok('脑图分支间距可调：滑杆 + 预设 + 本机记忆 + 动态 setThemeConfig',
-    /data-mm="gap"/.test(fs.readFileSync(path.join(ROOT, 'mindmap-ui.js'), 'utf8'))
+    /data-mm="gap"/.test(mmUi)
     && /\.mm-gap-pop \{[\s\S]{0,160}position: absolute/.test(css)
-    && /sj_mm_gap_v1/.test(fs.readFileSync(path.join(ROOT, 'mindmap-ui.js'), 'utf8'))
-    && /setThemeConfig\(/.test(fs.readFileSync(path.join(ROOT, 'mindmap-ui.js'), 'utf8')));
+    && /sj_mm_gap_v1/.test(mmUi)
+    && /setThemeConfig\(/.test(mmUi));
+  ok('脑图支持拖拽改节点宽度 / 拖分支间圆点调间距：手柄层与样式齐全',
+    /id="mmOverlay"/.test(mmUi) && /id="mmResizeH"/.test(mmUi)
+    && /id="mmGapLayer"/.test(mmUi) && /data-gap-grip="1"/.test(mmUi)
+    && /function onResizeDown\(/.test(mmUi) && /function onGapDown\(/.test(mmUi)
+    && /function onDragMove\(/.test(mmUi) && /function onDragEnd\(/.test(mmUi)
+    && /function clearAllGapOverrides\(/.test(mmUi)
+    && /\.mm-overlay \{[\s\S]{0,120}pointer-events: none/.test(css)
+    && /\.mm-resize-h \{[\s\S]{0,200}cursor: ew-resize/.test(css)
+    && /\.mm-gap-h-pill \{[\s\S]{0,320}cursor: ns-resize/.test(css)
+    && /\.mm-gap-reset \{/.test(css));
+  ok('离线脑图库已带补丁：普通节点自定义宽度 + 布局按节点 gapBefore',
+    /getChildGapBefore/.test(fs.readFileSync(path.join(ROOT, 'vendor', 'sj-mindmap.js'), 'utf8'))
+    && /gapBefore/.test(fs.readFileSync(path.join(ROOT, 'vendor', 'sj-mindmap.js'), 'utf8'))
+    && /customTextWidth/.test(fs.readFileSync(path.join(ROOT, 'vendor', 'sj-mindmap.js'), 'utf8')));
+  ok('手动版式字段随笔记保存：normalizeTree 保留并收敛宽度 / 绝对间距',
+    (() => {
+      const r = C.normalizeTree({ data: { text: '根', uid: 'u', customTextWidth: '9999', gapBefore: -3.6 }, children: [
+        { data: { text: '子', customTextWidth: 5, gapBefore: 0 }, children: [] },
+        { data: { text: '远', gapBefore: '9999' }, children: [] },
+        { data: { text: '脏', customTextWidth: 'x', gapBefore: 'y' }, children: [] },
+      ] });
+      return r.data.uid === undefined && r.data.customTextWidth === 800 && r.data.gapBefore === 8
+        && r.children[0].data.customTextWidth === 40 && r.children[0].data.gapBefore === undefined
+        && r.children[1].data.gapBefore === 640
+        && r.children[2].data.customTextWidth === undefined && r.children[2].data.gapBefore === undefined;
+    })());
+  /* 2026-12-16：手动拖拽 = 单独固定某一组节点的间距（绝对像素），与工具栏「间距」
+     的统一调整互相独立：每个有 ≥2 个子节点的父节点都出自己的手柄，所有层级都能直接拖。 */
+  ok('脑图每个节点的间距都能单独拖：全层级手柄 + 绝对间距独立于统一滑杆',
+    /function collect\(n\) \{[\s\S]{0,200}list\.length >= 2[\s\S]{0,160}list\.forEach\(collect\)/.test(mmUi)
+    && /function clampGapAbs\(/.test(mmUi)
+    && /clampGapAbs\(gapBaseOf\(child\)\)/.test(mmUi)
+    && /clampGapAbs\(drag\.startVal \+ dy\)/.test(mmUi)
+    && /Math\.abs\(d\.value - baseEnd\) <= 1 \? undefined : d\.value/.test(mmUi)
+    && !/clampGapExtra/.test(mmUi)
+    && /统一调整所有间距；拖画布上节点之间的圆点可单独固定某一组/.test(mmUi));
+  /* 2026-12-16：脑图也按「先读后写」——打开是只读画布，点铅笔进编辑，
+     保存（完成）回阅读态，再进来仍是阅读态；编辑区铺满不滚动，退出不位移。 */
+  ok('脑图先读后写：打开已有脑图进阅读态，新建 / 导入 / 草稿才直接进编辑',
+    /function openNote\(id, \{ focusTitle = false, startEdit = false \} = \{\}\)/.test(js)
+    && /if \(id === DRAFT_ID \|\| startEdit\) \{\s*setNoteMode\(true, \{ focus: false \}\);\s*\} else \{\s*setNoteMode\(false\);/.test(js)
+    && /openNote\(note\.id, \{ startEdit: true \}\)/.test(js)
+    && /setNoteMode\(true, \{ focus: false \}\)/.test(js));
+  ok('脑图编辑 / 阅读形态联动画布：setNoteMode 通知 setEditing，画布切只读 / 可编辑',
+    /if \(window\.SJMindMap && window\.SJMindMap\.setEditing\) window\.SJMindMap\.setEditing\(!!edit\);/.test(js)
+    && /function setEditing\(on\) \{/.test(mmUi)
+    && /mm\.setMode\(editing \? 'edit' : 'readonly'\)/.test(mmUi)
+    && /readonly: !editing/.test(mmUi)
+    && /setEditing,/.test(mmUi)
+    && /if \(!editing\) \{[\s\S]{0,220}resizeHandle\.classList\.add\('hidden'\)[\s\S]{0,220}overlay\.classList\.add\('hidden'\)/.test(mmUi));
+  ok('脑图阅读态隐藏工具条 / 提示 / 手柄；编辑区在阅读态仍 flex 铺满不滚动',
+    /body\.sj-mm-note:not\(\.sj-note-edit\) \.mm-bar,\s*body\.sj-mm-note:not\(\.sj-note-edit\) \.mm-tip \{ display: none; \}/.test(css)
+    && /body\.sj-mm-note:not\(\.sj-note-edit\) \.mm-overlay \{ display: none; \}/.test(css)
+    && /body\.sj-mm-note \.editor-body,\s*body\.sj-note-open\.sj-mm-note \.editor-body \{ display: flex; overflow: hidden; \}/.test(css)
+    && /body\.sj-mm-note\.sj-note-read \.title-input \{ opacity: 1; pointer-events: auto; \}/.test(css)
+    && /body\.sj-mm-note \.read-aa-btn \{ display: none; \}/.test(css));
 }
 
 /* 编辑器真实行为（DOM shim）：从 app.js 抽函数真跑，补静态断言测不到的

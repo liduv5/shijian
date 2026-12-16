@@ -30,6 +30,11 @@
   const GAP_DEF = 40;
   const GAP_MIN = 16;
   const GAP_MAX = 96;
+  /* 节点自定义宽度（拖右侧竖条）与单组间距（拖节点间圆点，绝对像素）的范围 */
+  const WIDTH_MIN = 64;
+  const WIDTH_MAX = 720;
+  const GAP_TOTAL_MIN = 8;
+  const GAP_TOTAL_MAX = 640;
 
   let loading = null;
   let mm = null;
@@ -50,6 +55,16 @@
   let gapRange = null;
   let gapVal = null;
   let gapTimer = 0;
+  let gapReset = null;
+  let overlay = null;
+  let resizeHandle = null;
+  let gapLayer = null;
+  let drag = null;
+  let dragRaf = 0;
+  let syncRaf = 0;
+  /* 阅读态 / 编辑态：脑图和普通笔记一样「先读后写」——打开先只读画布
+     （可平移缩放、不出工具条和手柄），点顶栏铅笔才进编辑态。 */
+  let editing = false;
 
   const ICON = {
     child: '<svg viewBox="0 0 24 24" class="ico"><rect x="3" y="9" width="7" height="6" rx="1.5"/><path d="M10 12h4M14 12l3 5M14 12l3-5"/><rect x="17" y="4" width="4" height="4" rx="1"/><rect x="17" y="16" width="4" height="4" rx="1"/></svg>',
@@ -60,6 +75,7 @@
     redo: '<svg viewBox="0 0 24 24" class="ico"><path d="M15 7l5 5-5 5"/><path d="M20 12h-9a5 5 0 0 0 0 10h2"/></svg>',
     fit: '<svg viewBox="0 0 24 24" class="ico"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><circle cx="12" cy="12" r="2.2"/></svg>',
     gap: '<svg viewBox="0 0 24 24" class="ico"><rect x="4" y="3" width="16" height="4" rx="1"/><rect x="4" y="17" width="16" height="4" rx="1"/><path d="M12 9v6M9.6 11.4 12 9l2.4 2.4M9.6 14.6 12 17l2.4-2.4"/></svg>',
+    gapPill: '<svg viewBox="0 0 24 24" class="ico"><path d="M12 5v14M8.4 8.6 12 5l3.6 3.6M8.4 15.4 12 19l3.6-3.6"/></svg>',
     imp: '<svg viewBox="0 0 24 24" class="ico"><path d="M12 3v10M8.5 9.5 12 13l3.5-3.5M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>',
     xmind: '<svg viewBox="0 0 24 24" class="ico"><path d="M12 13V3M8.5 6.5 12 3l3.5 3.5M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>',
     md: '<svg viewBox="0 0 24 24" class="ico"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12v5M9 12l2 2.2L13 12v5"/></svg>',
@@ -142,9 +158,16 @@
       + '<button type="button" data-gap="24">紧凑</button>'
       + '<button type="button" data-gap="40">标准</button>'
       + '<button type="button" data-gap="72">宽松</button>'
-      + '</div></div>'
+      + '</div>'
+      + '<button type="button" class="mm-gap-reset hidden" id="mmGapReset">清除手动拖拽间距</button>'
+      + '<div class="mm-gap-tip">这里统一调整所有间距；拖画布上节点之间的圆点可单独固定某一组，不受滑杆影响（双击圆点恢复跟随）</div>'
+      + '</div>'
       + '<div class="mm-stage" id="mmStage"><div class="mm-loading">正在加载脑图…</div></div>'
-      + '<div class="mm-tip">双击节点改字 · 拖动空白平移 · 双指或 Ctrl+滚轮缩放 · 点空白再点节点可选中</div>'
+      + '<div class="mm-overlay hidden" id="mmOverlay" aria-hidden="true">'
+      + '<div class="mm-resize-h hidden" id="mmResizeH" title="左右拖动调整节点宽度（双击恢复自适应）"><span class="mm-resize-grip"></span></div>'
+      + '<div class="mm-gap-layer" id="mmGapLayer"></div>'
+      + '</div>'
+      + '<div class="mm-tip">双击节点改字 · 拖右侧竖条改宽 · 拖节点间圆点单独固定间距 · 空白平移 · 双指缩放</div>'
       + '<input type="file" class="mm-file" accept=".xmind,.md,.markdown,text/markdown" hidden>';
     hostEl.appendChild(pane);
     stage = pane.querySelector('#mmStage');
@@ -154,8 +177,24 @@
     gapPop = pane.querySelector('#mmGapPop');
     gapRange = pane.querySelector('#mmGapRange');
     gapVal = pane.querySelector('#mmGapVal');
+    gapReset = pane.querySelector('#mmGapReset');
+    overlay = pane.querySelector('#mmOverlay');
+    resizeHandle = pane.querySelector('#mmResizeH');
+    gapLayer = pane.querySelector('#mmGapLayer');
     pane.addEventListener('click', onBarClick);
     fileInput.addEventListener('change', onPickFile);
+    if (gapReset) gapReset.addEventListener('click', clearAllGapOverrides);
+    if (resizeHandle) {
+      resizeHandle.addEventListener('pointerdown', onResizeDown);
+      resizeHandle.addEventListener('dblclick', onResizeReset);
+    }
+    if (gapLayer) {
+      gapLayer.addEventListener('pointerdown', onGapDown);
+      gapLayer.addEventListener('dblclick', onGapDblClick);
+    }
+    document.addEventListener('pointermove', onDragMove, { passive: false });
+    document.addEventListener('pointerup', onDragEnd);
+    document.addEventListener('pointercancel', onDragEnd);
     if (gapRange) {
       gapRange.addEventListener('input', () => {
         const v = clampGap(gapRange.value);
@@ -184,7 +223,28 @@
     return pane;
   }
 
+  /* 切阅读 / 编辑形态：由 app.js 的 setNoteMode 调进来。
+     阅读态让画布进只读（simple-mind-map 的 readonly 会挡住改字、拖节点、右键菜单），
+     同时收起工具条浮层与拖拽手柄并把编辑区滚动归零，避免退出编辑时画布错位下滚。 */
+  function setEditing(on) {
+    editing = !!on;
+    if (!editing) {
+      drag = null;
+      if (dragRaf) { try { cancelAnimationFrame(dragRaf); } catch (_) {} dragRaf = 0; }
+      toggleGapPop(false);
+      if (gapLayer) gapLayer.innerHTML = '';
+      if (resizeHandle) resizeHandle.classList.add('hidden');
+      const eb = document.getElementById('editorBody');
+      if (eb) eb.scrollTop = 0;
+    }
+    if (mm) {
+      try { mm.setMode(editing ? 'edit' : 'readonly'); } catch (_) {}
+    }
+    scheduleSyncOverlay();
+  }
+
   function onBarClick(e) {
+    if (!editing) return;
     const b = e.target && e.target.closest ? e.target.closest('[data-mm]') : null;
     if (!b || b.disabled) return;
     const act = b.dataset.mm;
@@ -301,7 +361,343 @@
       const v = readGap();
       if (gapRange) gapRange.value = String(v);
       if (gapVal) gapVal.textContent = String(v);
+      if (gapReset) gapReset.classList.toggle('hidden', !anyGapOverride());
     }
+  }
+
+  /* ---------------- 画布交互手柄：节点加宽 / 分支间距手动拖拽 ---------------- */
+  function mmScaleInfo() {
+    try {
+      const t = mm && mm.draw && mm.draw.transform();
+      return {
+        sx: (t && t.scaleX) || 1,
+        sy: (t && t.scaleY) || 1,
+        tx: (t && t.translateX) || 0,
+        ty: (t && t.translateY) || 0,
+      };
+    } catch (_) {
+      return { sx: 1, sy: 1, tx: 0, ty: 0 };
+    }
+  }
+  /* 画布坐标 → 相对 #mmPane 的像素坐标（overlay 以 pane 为定位基准） */
+  function overlayOrigin() {
+    const pr = pane.getBoundingClientRect();
+    const svgEl = mm && mm.svg && mm.svg.node ? mm.svg.node : stage;
+    const sr = svgEl.getBoundingClientRect();
+    const t = mmScaleInfo();
+    return { ox: sr.left - pr.left + t.tx, oy: sr.top - pr.top + t.ty, sx: t.sx, sy: t.sy };
+  }
+  function boxToScreen(b, o) {
+    return {
+      left: o.ox + b.left * o.sx,
+      top: o.oy + b.top * o.sy,
+      right: o.ox + b.right * o.sx,
+      bottom: o.oy + b.bottom * o.sy,
+    };
+  }
+  function nodeBox(node, o) {
+    return boxToScreen({
+      left: node.left, top: node.top,
+      right: node.left + node.width, bottom: node.top + node.height,
+    }, o);
+  }
+  function subtreeBounds(node) {
+    const b = {
+      left: node.left, top: node.top,
+      right: node.left + node.width, bottom: node.top + node.height,
+    };
+    const kids = node.children || [];
+    for (let i = 0; i < kids.length; i++) {
+      const k = subtreeBounds(kids[i]);
+      if (k.left < b.left) b.left = k.left;
+      if (k.top < b.top) b.top = k.top;
+      if (k.right > b.right) b.right = k.right;
+      if (k.bottom > b.bottom) b.bottom = k.bottom;
+    }
+    return b;
+  }
+  function activeOneNode() {
+    const list = (mm && mm.renderer && mm.renderer.activeNodeList) || [];
+    return list.length === 1 ? list[0] : null;
+  }
+  function isTextEditing() {
+    const te = mm && mm.renderer && mm.renderer.textEdit;
+    return !!(te && typeof te.isShowTextEdit === 'function' && te.isShowTextEdit());
+  }
+  function gapBaseOf(node) {
+    let tc = null;
+    try { tc = typeof mm.getThemeConfig === 'function' ? mm.getThemeConfig() : null; } catch (_) {}
+    const fallback = themeConfig();
+    const layer = node && node.layerIndex ? node.layerIndex : 1;
+    const margin = layer <= 1
+      ? ((tc && tc.second && tc.second.marginY != null) ? tc.second.marginY : fallback.second.marginY)
+      : ((tc && tc.node && tc.node.marginY != null) ? tc.node.marginY : fallback.node.marginY);
+    const p = Number(mm && mm.opt && mm.opt.hoverRectPadding);
+    return Number(margin) + (isFinite(p) ? p : 5) * 2;
+  }
+  /* 手动拖拽的间距是「这一组兄弟之间的绝对间距」，和统一间距（主题 marginY）互相独立：
+     统一滑杆只动没被手动固定的间距，手动固定的保持原值，直到双击圆点或在浮层里清除。 */
+  function clampGapAbs(v) {
+    const n = Math.round(Number(v));
+    if (!isFinite(n)) return GAP_TOTAL_MIN;
+    return Math.max(GAP_TOTAL_MIN, Math.min(GAP_TOTAL_MAX, n));
+  }
+  function anyGapOverride() {
+    let found = false;
+    const root = mm && mm.renderer && mm.renderer.root;
+    if (!root) return false;
+    (function walk(n) {
+      if (found || !n) return;
+      const v = Number(n.getData('gapBefore'));
+      if (isFinite(v) && Math.round(v) !== 0) { found = true; return; }
+      (n.children || []).forEach(walk);
+    })(root);
+    return found;
+  }
+  function scheduleSyncOverlay() {
+    if (syncRaf || !pane || !overlay) return;
+    syncRaf = requestAnimationFrame(() => {
+      syncRaf = 0;
+      syncOverlay();
+    });
+  }
+  function syncOverlay() {
+    if (!overlay || !pane) return;
+    if (!editing) {
+      if (resizeHandle) resizeHandle.classList.add('hidden');
+      if (gapLayer) gapLayer.innerHTML = '';
+      overlay.classList.add('hidden');
+      return;
+    }
+    if (!mm || !stage || stage.clientWidth === 0) {
+      overlay.classList.add('hidden');
+      return;
+    }
+    overlay.classList.remove('hidden');
+    const o = overlayOrigin();
+    /* 节点宽度手柄：只在单选一个节点、且不在改字时出现 */
+    const active = activeOneNode();
+    const showResize = !!(active && !active.isGeneralization && !isTextEditing()
+      && !(drag && drag.kind === 'gap'));
+    if (resizeHandle) {
+      resizeHandle.classList.toggle('hidden', !showResize);
+      if (showResize) {
+        const b = nodeBox(active, o);
+        resizeHandle.style.left = b.right + 'px';
+        resizeHandle.style.top = ((b.top + b.bottom) / 2) + 'px';
+        resizeHandle.style.height = Math.max(22, Math.min((b.bottom - b.top) - 4, 56)) + 'px';
+        const cw = Number(active.getData('customTextWidth'));
+        resizeHandle.classList.toggle('is-custom', isFinite(cw) && cw > 0);
+      }
+    }
+    if (gapReset) gapReset.classList.toggle('hidden', !anyGapOverride());
+    if (!gapLayer) return;
+    if (drag && drag.kind === 'gap') return;
+    gapLayer.innerHTML = '';
+    const root = mm.renderer && mm.renderer.root;
+    if (!root) return;
+    /* 每个有 ≥2 个子节点的父节点都单独出一组间距手柄：任意一层兄弟之间都能直接拖，
+       不需要先选中父节点——每个节点的位置都能独立调整。 */
+    const parents = [];
+    (function collect(n) {
+      if (!n) return;
+      const list = n.children || [];
+      if (list.length >= 2) parents.push(n);
+      list.forEach(collect);
+    })(root);
+    parents.forEach((parent) => {
+      const kids = parent.children || [];
+      if (kids.length < 2) return;
+      for (let i = 1; i < kids.length; i++) {
+        const prev = kids[i - 1];
+        const cur = kids[i];
+        const a = boxToScreen(subtreeBounds(prev), o);
+        const b = boxToScreen(subtreeBounds(cur), o);
+        const left = Math.min(a.left, b.left);
+        const right = Math.max(a.right, b.right);
+        const midY = (a.bottom + b.top) / 2;
+        const extra = Number(cur.getData('gapBefore'));
+        /* 根级分支之间空隙大，圆点居中放在两组分支中间；深层节点默认间距很窄，
+           圆点居中会盖住节点文字，贴着这组子树的右侧空白放，连线仍然横跨整组。 */
+        const isEdge = parent !== root;
+        const host = document.createElement('div');
+        host.className = 'mm-gap-h' + (isEdge ? ' is-edge' : '')
+          + (isFinite(extra) && Math.round(extra) !== 0 ? ' is-custom' : '');
+        host.style.left = left + 'px';
+        host.style.width = (isEdge ? Math.max(30, right - left) : Math.max(80, right - left)) + 'px';
+        host.style.top = midY + 'px';
+        host.title = '上下拖动单独固定这组节点间距（双击恢复跟随统一间距）';
+        host.innerHTML = '<span class="mm-gap-h-line"></span>'
+          + '<span class="mm-gap-h-pill" data-gap-grip="1">' + ICON.gapPill + '</span>';
+        host.__mmParent = parent;
+        host.__mmChild = cur;
+        gapLayer.appendChild(host);
+      }
+    });
+  }
+  function onResizeDown(e) {
+    if (!editing || !mm || !pane) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    const node = activeOneNode();
+    if (!node || node.isGeneralization || isTextEditing()) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const raw = Number(node.getData('customTextWidth'));
+    let curW = isFinite(raw) && raw > 0 ? raw : (node._textData ? node._textData.width : node.width - 24);
+    if (!isFinite(curW) || curW <= 0) curW = WIDTH_MIN;
+    const t = mmScaleInfo();
+    drag = {
+      kind: 'width', node,
+      startX: e.clientX, startY: e.clientY,
+      sx: t.sx || 1,
+      startVal: curW,
+      factor: 1,
+      value: Math.round(curW),
+    };
+    drag.initVal = drag.value;
+    drag.moved = false;
+    if (resizeHandle) resizeHandle.classList.add('is-drag');
+    try {
+      if (resizeHandle && resizeHandle.setPointerCapture) resizeHandle.setPointerCapture(e.pointerId);
+    } catch (_) {}
+  }
+  function onGapDown(e) {
+    if (!editing || !mm) return;
+    const pill = e.target && e.target.closest ? e.target.closest('.mm-gap-h-pill') : null;
+    const host = pill && pill.closest ? pill.closest('.mm-gap-h') : null;
+    if (!host || !host.__mmChild) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const child = host.__mmChild;
+    const raw = Number(child.getData('gapBefore'));
+    const hasCustom = isFinite(raw) && Math.round(raw) !== 0;
+    /* 从当前实际间距起拖：已手动固定过就从固定值起，否则从统一间距起 */
+    const start = hasCustom ? clampGapAbs(raw) : clampGapAbs(gapBaseOf(child));
+    const t = mmScaleInfo();
+    drag = {
+      kind: 'gap', node: child, parent: host.__mmParent, el: host,
+      startX: e.clientX, startY: e.clientY,
+      sy: t.sy || 1,
+      baseGap: gapBaseOf(child),
+      startVal: start,
+      value: Math.round(start),
+    };
+    drag.initVal = drag.value;
+    drag.moved = false;
+    host.classList.add('is-drag');
+    try { if (pill.setPointerCapture) pill.setPointerCapture(e.pointerId); } catch (_) {}
+  }
+  function scheduleDragApply() {
+    if (dragRaf || !drag || !mm) return;
+    dragRaf = requestAnimationFrame(() => {
+      dragRaf = 0;
+      if (!drag || !mm) return;
+      try {
+        if (drag.kind === 'width') {
+          drag.node.nodeData.data.customTextWidth = drag.value;
+          drag.node.reRender();
+          mm.render();
+        } else {
+          /* 拖到正好等于统一间距时不留覆盖，继续跟随统一滑杆 */
+          const baseNow = Math.round(drag.baseGap);
+          const pv = Math.abs(drag.value - baseNow) <= 1 ? undefined : drag.value;
+          drag.node.nodeData.data.gapBefore = pv;
+          mm.render();
+        }
+      } catch (_) {}
+    });
+  }
+  function onDragMove(e) {
+    if (!drag || !mm) return;
+    e.preventDefault();
+    if (drag.kind === 'width') {
+      const dx = (e.clientX - drag.startX) / drag.sx;
+      drag.value = Math.max(WIDTH_MIN, Math.min(WIDTH_MAX, Math.round(drag.startVal + dx * drag.factor)));
+    } else {
+      const dy = (e.clientY - drag.startY) / drag.sy;
+      drag.value = clampGapAbs(drag.startVal + dy);
+    }
+    if (drag.value !== drag.initVal) drag.moved = true;
+    scheduleDragApply();
+  }
+  function onDragEnd() {
+    if (!drag || !mm) return;
+    const d = drag;
+    drag = null;
+    if (dragRaf) { try { cancelAnimationFrame(dragRaf); } catch (_) {} dragRaf = 0; }
+    if (d.el) d.el.classList.remove('is-drag');
+    if (resizeHandle) resizeHandle.classList.remove('is-drag');
+    if (d.moved) {
+      try {
+        if (d.kind === 'width') {
+          d.node.nodeData.data.customTextWidth = d.value;
+          d.node.reRender();
+          d.node.setData({ customTextWidth: d.value });
+          mm.render();
+        } else {
+          const baseEnd = Math.round(d.baseGap);
+          const val = Math.abs(d.value - baseEnd) <= 1 ? undefined : d.value;
+          d.node.nodeData.data.gapBefore = val;
+          d.node.setData({ gapBefore: val });
+          mm.render();
+        }
+      } catch (_) {}
+      scheduleFlush();
+    }
+    scheduleSyncOverlay();
+  }
+  function onResizeReset(e) {
+    if (!editing || !mm) return;
+    const node = activeOneNode();
+    if (!node) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const cw = Number(node.getData('customTextWidth'));
+    if (!(isFinite(cw) && cw > 0)) return;
+    node.nodeData.data.customTextWidth = undefined;
+    node.reRender();
+    node.setData({ customTextWidth: undefined });
+    mm.render();
+    scheduleFlush();
+    scheduleSyncOverlay();
+    toast('已恢复节点自动宽度');
+  }
+  function onGapDblClick(e) {
+    if (!editing || !mm) return;
+    const host = e.target && e.target.closest ? e.target.closest('.mm-gap-h') : null;
+    if (!host || !host.__mmChild) return;
+    const child = host.__mmChild;
+    const raw = Number(child.getData('gapBefore'));
+    if (!isFinite(raw) || Math.round(raw) === 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    child.nodeData.data.gapBefore = undefined;
+    child.setData({ gapBefore: undefined });
+    mm.render();
+    scheduleFlush();
+    scheduleSyncOverlay();
+    toast('已恢复该处跟随统一间距');
+  }
+  function clearAllGapOverrides() {
+    if (!editing || !mm || !mm.renderer || !mm.renderer.root) return;
+    let count = 0;
+    (function walk(n) {
+      if (!n) return;
+      const v = Number(n.getData('gapBefore'));
+      if (isFinite(v) && Math.round(v) !== 0) {
+        n.nodeData.data.gapBefore = undefined;
+        n.setData({ gapBefore: undefined });
+        count++;
+      }
+      (n.children || []).forEach(walk);
+    })(mm.renderer.root);
+    if (!count) return;
+    mm.render();
+    scheduleFlush();
+    scheduleSyncOverlay();
+    toggleGapPop(false);
+    toast('已清除手动拖拽间距');
   }
 
   function updateUndoState(idx, len) {
@@ -369,6 +765,7 @@
       themeConfig: themeConfig(),
       rainbowLinesConfig: { open: true, colorsList: PALETTE },
       fit: true,
+      readonly: !editing,
       selectTextOnEnterEditText: true,
       textAutoWrapWidth: 360,
       defaultInsertSecondLevelNodeText: '分支主题',
@@ -380,8 +777,16 @@
       if (!mm) return;
       dirty = true;
       scheduleFlush();
+      scheduleSyncOverlay();
     });
     mm.on('back_forward', updateUndoState);
+    mm.on('node_tree_render_end', scheduleSyncOverlay);
+    mm.on('node_active', scheduleSyncOverlay);
+    mm.on('view_data_change', scheduleSyncOverlay);
+    mm.on('scale', scheduleSyncOverlay);
+    mm.on('translate', scheduleSyncOverlay);
+    mm.on('before_show_text_edit', scheduleSyncOverlay);
+    mm.on('node_dragend', scheduleSyncOverlay);
     updateUndoState(0, 1);
     if (window.ResizeObserver) {
       ro = new ResizeObserver(() => {
@@ -397,14 +802,24 @@
     }
   }
 
+  /* 打开脑图时顶栏标题要直接可见：普通笔记阅读态靠正文大标题滚过顶栏才淡入，
+     脑图没有大标题（.sj-read-hero 隐藏），把上一条笔记留在标题上的内联透明度清掉。 */
+  function clearTitleDim() {
+    const ti = document.getElementById('titleInput');
+    if (ti) ti.style.opacity = '';
+    document.body.classList.remove('sj-head-solid');
+  }
+
   /* ---------------- 打开 / 关闭 ---------------- */
   function open(note, opts) {
     if (!note) return Promise.resolve();
     hostOpts = opts || hostOpts || {};
     if (curNote === note && mm) {
       document.body.classList.add('sj-mm-note');
+      clearTitleDim();
       if (pane) pane.classList.remove('hidden');
       toggleGapPop(false);
+      scheduleSyncOverlay();
       return Promise.resolve();
     }
     close();
@@ -413,6 +828,7 @@
     dirty = false;
     const my = ++openToken;
     document.body.classList.add('sj-mm-note');
+    clearTitleDim();
     const el = buildPane();
     el.classList.remove('hidden');
     toggleGapPop(false);
@@ -436,12 +852,18 @@
     openToken++;
     if (flushTimer) { clearTimeout(flushTimer); flushTimer = 0; }
     if (resizeRaf) { try { cancelAnimationFrame(resizeRaf); } catch (_) {} resizeRaf = 0; }
+    drag = null;
+    if (dragRaf) { try { cancelAnimationFrame(dragRaf); } catch (_) {} dragRaf = 0; }
+    if (syncRaf) { try { cancelAnimationFrame(syncRaf); } catch (_) {} syncRaf = 0; }
     if (ro) { try { ro.disconnect(); } catch (_) {} ro = null; }
     if (mm) { try { mm.destroy(); } catch (_) {} mm = null; }
     curNote = null;
     dirty = false;
     document.body.classList.remove('sj-mm-note');
     toggleGapPop(false);
+    if (gapLayer) gapLayer.innerHTML = '';
+    if (resizeHandle) resizeHandle.classList.add('hidden');
+    if (overlay) overlay.classList.add('hidden');
     if (pane) {
       pane.classList.add('hidden');
       if (stage) stage.innerHTML = '';
@@ -564,6 +986,7 @@
     close,
     reload,
     flush,
+    setEditing,
     readFile,
     importIntoCurrent,
     exportXMind,

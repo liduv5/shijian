@@ -35,6 +35,7 @@ const ONLINE_FILES = [
   'index.html', 'app.js', 'style.css', 'local.js', 'cat-core.js', 'notes-core.js',
   'api-contract.js', 'app-media.js', 'sjplus.js', 'sjplus.css', 'pwa.js', 'sw.js',
   'mobilesync.js', 'manifest.webmanifest', 'dl.html', 'quick.html',
+  'mindmap-core.js', 'mindmap-ui.js', 'vendor/sj-mindmap.js', 'vendor/sj-mindmap.css',
 ];
 
 /* 分享口令（不是密钥，本身就在分享链接里） */

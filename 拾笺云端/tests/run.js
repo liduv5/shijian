@@ -15,7 +15,7 @@ const crypto = require('crypto');
 
 const CLOUD = path.join(__dirname, '..');
 const DESKTOP = path.join(CLOUD, '..', '拾笺');
-const BUILD = '2026-12-16-005';
+const BUILD = '2026-12-16-006';
 const SC = 'X4WPKTHLIN';
 const SHARED = ['export.js', 'sjplus.js', 'sjplus.css', 'backlinks.js', 'conflict.js', 'diffview.js', 'fts.js',
   /* 2026-11-26：富文本⇄Markdown 的内核也收成两端一份，
@@ -2629,11 +2629,51 @@ console.log('\n思维导图笔记（2026-12-16）');
     && /\.mm-gap-pop \{[\s\S]{0,160}position: absolute/.test(styleSrc)
     && /mm-gap-pop/.test(fs.readFileSync(path.join(CLOUD, 'mindmap-ui.js'), 'utf8'))
     && /data-mm="gap"/.test(fs.readFileSync(path.join(CLOUD, 'mindmap-ui.js'), 'utf8')));
+  ok('云端脑图支持拖拽改节点宽度 / 拖节点间圆点单独固定间距（全层级、绝对像素）',
+    (() => {
+      const ui = fs.readFileSync(path.join(CLOUD, 'mindmap-ui.js'), 'utf8');
+      const vd = fs.readFileSync(path.join(CLOUD, 'vendor', 'sj-mindmap.js'), 'utf8');
+      return /id="mmResizeH"/.test(ui) && /id="mmGapLayer"/.test(ui)
+        && /function onResizeDown\(/.test(ui) && /function onGapDown\(/.test(ui)
+        && /function clampGapAbs\(/.test(ui)
+        && /function collect\(n\) \{[\s\S]{0,200}list\.length >= 2[\s\S]{0,160}list\.forEach\(collect\)/.test(ui)
+        && /\.mm-overlay \{[\s\S]{0,120}pointer-events: none/.test(styleSrc)
+        && /\.mm-resize-h \{[\s\S]{0,200}cursor: ew-resize/.test(styleSrc)
+        && /\.mm-gap-h-pill \{[\s\S]{0,320}cursor: ns-resize/.test(styleSrc)
+        && /getChildGapBefore/.test(vd) && /gapBefore/.test(vd);
+    })());
+  ok('云端内核同样保留手动宽度 / 绝对间距字段（8~640）', (() => {
+    const t = C.normalizeTree({ data: { text: '根', customTextWidth: 200, gapBefore: 36 }, children: [
+      { data: { text: '紧', gapBefore: 2 }, children: [] },
+      { data: { text: '远', gapBefore: 9999 }, children: [] },
+    ] });
+    return t.data.customTextWidth === 200 && t.data.gapBefore === 36
+      && t.children[0].data.gapBefore === 8 && t.children[1].data.gapBefore === 640;
+  })());
   const sw = fs.readFileSync(path.join(CLOUD, 'sw.js'), 'utf8');
   ok('Service Worker 预缓存脑图内核与画布，离线库走按需缓存',
     /'\/mindmap-core\.js'/.test(sw) && /'\/mindmap-ui\.js'/.test(sw)
     && /RUNTIME_ASSETS = new Set\(\[[\s\S]{0,120}'\/vendor\/sj-mindmap\.js'/.test(sw)
     && /'\/vendor\/sj-mindmap\.css'/.test(sw));
+  /* 2026-12-16：手机端脑图同样先读后写——打开已有脑图是只读画布，点铅笔进编辑，
+     完成（nh-done）保存并回阅读态；编辑区始终 flex 铺满，不因退出编辑错位下滚。 */
+  ok('云端脑图先读后写：applyMindmapMode 分阅读 / 编辑，完成保存回阅读态',
+    /function applyMindmapMode\(note, edit\) \{/.test(appSrc)
+    && /document\.body\.classList\.toggle\('sj-note-edit', ed\)/.test(appSrc)
+    && /window\.SJMindMap\.setEditing\(ed\)/.test(appSrc)
+    && /applyMindmapMode\(note, edit \|\| !NARROW\(\)\)/.test(appSrc)
+    && /if \(!edit && NARROW\(\)\) \{ setKbManual\(false\); void saveNow\(\); \}/.test(appSrc)
+    && /const startEd = id === DRAFT_ID \|\| startEdit \|\| !NARROW\(\);/.test(appSrc)
+    && /openNote\(note\.id, \{ startEdit: true \}\)/.test(appSrc));
+  ok('云端冷启动 #n= 打开脑图：画布组件晚于 app.js 时等 DOMContentLoaded 再挂载',
+    /const openMm = \(\) => \{[\s\S]{0,300}window\.SJMindMap\.setEditing\(document\.body\.classList\.contains\('sj-note-edit'\)\);[\s\S]{0,120}window\.SJMindMap\.open\(note, mindmapHostOpts\(\)\);[\s\S]{0,120}\};/.test(appSrc)
+    && /else document\.addEventListener\('DOMContentLoaded', openMm, \{ once: true \}\);/.test(appSrc));
+  ok('云端脑图阅读态样式：收起工具条 / 提示 / 手柄与 Aa，编辑区不滚动，标题直接可见',
+    /body\.sj-mm-note:not\(\.sj-note-edit\) \.mm-bar,\s*body\.sj-mm-note:not\(\.sj-note-edit\) \.mm-tip \{ display: none; \}/.test(styleSrc)
+    && /body\.sj-mm-note:not\(\.sj-note-edit\) \.mm-overlay \{ display: none; \}/.test(styleSrc)
+    && /body\.sj-mm-note \.editor-body,\s*body\.sj-note-open\.sj-mm-note \.editor-body \{ display: flex; overflow: hidden; \}/.test(styleSrc)
+    && /body\.sj-note-open\.sj-mm-note:not\(\.sj-note-edit\) \.sj-nh-aa \{ display: none; \}/.test(styleSrc)
+    && /body\.sj-note-open\.sj-mm-note:not\(\.sj-note-edit\) \.sj-note-head \.title-input \{ opacity: 1; \}/.test(styleSrc));
 }
 
 /* 编辑器真实行为（DOM shim）：与桌面端共用同一套用例，各自喂自己的源码。 */

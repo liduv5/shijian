@@ -70,11 +70,13 @@
     return decodeURIComponent(s);
   }
 
-  /* ---------------- 树结构：只保留 text + children ----------------
+  /* ---------------- 树结构：只保留 text + children + 两个手动版式字段 ----------------
      界面库 getData() 会带 uid/style/expand 等一堆视图字段。存库时全部剥掉：
        · 内容体积小，同步 / 版本 / 加密备份都轻
        · 两台设备看到的是同一套主题渲染，不会被某台机器的临时样式污染
-       · 旧的脏数据（缺 data、text 为对象、children 不是数组）顺手理干净 */
+       · 旧的脏数据（缺 data、text 为对象、children 不是数组）顺手理干净
+     例外：customTextWidth（节点自定义宽度）和 gapBefore（相对上一兄弟的额外间距）
+     是用户手动拖出来的版式，必须跟着笔记走，见 normalizeTree 里的范围收敛。 */
   function cleanText(v) {
     if (v && typeof v === 'object') {
       /* 富文本节点：simple-mind-map 的 data.text 可能是 { content } 形态 */
@@ -99,6 +101,14 @@
       const d = (node.data && typeof node.data === 'object') ? node.data : {};
       const raw = (d.text != null) ? d.text : (typeof node.text === 'string' ? node.text : '');
       const out = { data: { text: cleanText(raw) }, children: [] };
+      /* 手动版式：宽度 40~800；间距为该节点与上一个兄弟之间的绝对像素（8~640），
+         没设置 / 0 表示跟随工具栏「间距」统一调整 */
+      const cw = Number(d.customTextWidth);
+      if (isFinite(cw) && cw > 0) out.data.customTextWidth = Math.min(Math.max(Math.round(cw), 40), 800);
+      const gb = Number(d.gapBefore);
+      if (isFinite(gb) && Math.round(gb) !== 0) {
+        out.data.gapBefore = Math.min(Math.max(Math.round(gb), 8), 640);
+      }
       count++;
       const kids = Array.isArray(node.children) ? node.children : [];
       if (depth < MAX_DEPTH) {

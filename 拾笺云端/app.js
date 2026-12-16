@@ -634,7 +634,7 @@
       renderTree();
       renderList();
       renderTags();
-      openNote(note.id);
+      openNote(note.id, { startEdit: true });
       closeDrawer();
     } catch (e) {
       toast('新建脑图失败：' + e.message);
@@ -667,7 +667,7 @@
       renderTree();
       renderList();
       renderTags();
-      openNote(note.id);
+      openNote(note.id, { startEdit: true });
       closeDrawer();
       toast(`已导入「${title || '未命名脑图'}」，可继续编辑`);
     } catch (err) {
@@ -1718,6 +1718,7 @@
     $('#titleInput').value = n.title || '';
     if (isMindmapNote(n)) {
       if (window.SJMindMap) window.SJMindMap.reload(n, mindmapHostOpts());
+      if (typeof window.SJApplyMindmapMode === 'function') window.SJApplyMindmapMode(n, true);
       renderNoteTags(); renderList(); wordCount();
       markDirty();
       toast('已恢复上次未保存的内容，离开时会保存');
@@ -1836,7 +1837,7 @@ window.addEventListener('hashchange', () => {
   if (id && id !== state.selNote) writeNoteHash(state.selNote || '');
 });
 
-  function openNote(id, { focusTitle = false } = {}) {
+  function openNote(id, { focusTitle = false, startEdit = false } = {}) {
     memoScrollNow();   // 先把当前这篇的滚动位置记下来，再换 DOM
     /* 离开当前笔记：先把脏数据落盘，再切换选中项。所有打开笔记的路径
        （列表、搜索、双链、外部调用）都会经过这里，不用逐个补钩子。 */
@@ -1904,10 +1905,19 @@ window.addEventListener('hashchange', () => {
       $('#titleInput').select();
     }
     if (mmNote) {
-      document.body.classList.add('sj-note-edit');
-      const tiM = $('#titleInput');
-      if (tiM) { tiM.readOnly = false; tiM.style.opacity = ''; }
-      if (window.SJMindMap) window.SJMindMap.open(note, mindmapHostOpts());
+      /* 已有脑图打开先进阅读态（只读画布），新建 / 导入（startEdit）才直接进编辑 */
+      const startEd = id === DRAFT_ID || startEdit || !NARROW();
+      if (typeof window.SJApplyMindmapMode === 'function') window.SJApplyMindmapMode(note, startEd);
+      else document.body.classList.add('sj-note-edit');
+      /* 冷启动走 #n= 深链时 boot 可能在 mindmap-ui.js 执行前就打开笔记：
+         画布组件还没挂上 window，等 DOMContentLoaded 再挂，别把脑图笔记留成空白页 */
+      const openMm = () => {
+        if (!window.SJMindMap || currentNote() !== note) return;
+        window.SJMindMap.setEditing(document.body.classList.contains('sj-note-edit'));
+        window.SJMindMap.open(note, mindmapHostOpts());
+      };
+      if (window.SJMindMap) openMm();
+      else document.addEventListener('DOMContentLoaded', openMm, { once: true });
     }
     try { localStorage.removeItem('sj_opening_note'); } catch (_) {}
     writeNoteHash(id);
@@ -4404,7 +4414,7 @@ function unwrapInlineCode(code) {
 
   /* 发布版本标记：与 index.html 的 SWV 等六处同步，供维护核对，
      不参与界面，也不影响运行。 */
-  const APP_BUILD = '2026-12-16-005';
+  const APP_BUILD = '2026-12-16-006';
   /* 暴露给 index.html 的内联版本守卫：HTML 每次都是新的、脚本可能还是缓存里的旧版，
      内联脚本拿这个值一比就知道要不要弹「发现新版本」，不用等用户去点某个功能。 */
   window.__SJ_APP_BUILD__ = APP_BUILD;
@@ -9187,27 +9197,36 @@ function unwrapInlineCode(code) {
       renderToolbar();
       decorateRichAttachments();
     }
-    /* 脑图笔记始终是「可编辑画布」形态：不受阅读/编辑切换影响，
-       标题可改、富文本容器留空，真正的编辑在 #mmPane 里。 */
-    function applyMindmapMode(note) {
+    /* 脑图笔记也按「先读后写」走：阅读态是只读画布（可平移缩放、不出工具条和
+       手柄），点顶栏铅笔进编辑态才出工具条；新建 / 导入（或桌面宽屏无两态头部）
+       直接进编辑态。标题在编辑态才可改，富文本容器留空，真正的编辑在 #mmPane。 */
+    function applyMindmapMode(note, edit) {
       setKbManual(false);
-      document.body.classList.add('sj-note-edit');
+      const ed = edit === undefined ? true : !!edit;
+      document.body.classList.toggle('sj-note-edit', ed);
       document.body.classList.remove('sj-note-fmt');
       closeStyleSheet();
       if (EDIT_BAR) EDIT_BAR.classList.add('hidden');
       const ti = $('#titleInput');
-      if (ti) { ti.readOnly = false; ti.style.opacity = ''; ti.style.transform = ''; }
+      if (ti) { ti.readOnly = !ed; ti.style.opacity = ''; ti.style.transform = ''; }
       const rp = $('#richPane');
       if (rp) rp.setAttribute('contenteditable', 'false');
+      if (window.SJMindMap && window.SJMindMap.setEditing) window.SJMindMap.setEditing(ed);
       mountTitle();
+      if (!ed) setAttachState(attachHasAny() ? 'open' : 'hidden');
       syncCollapse();
       noteModeId = String(note.id);
     }
+    window.SJApplyMindmapMode = applyMindmapMode;
     function setNoteMode(mode, point, opts) {
       const note = currentNote();
       if (!note) return;
-      if (isMindmapNote(note)) { applyMindmapMode(note); return; }
       const edit = mode === 'edit';
+      if (isMindmapNote(note)) {
+        applyMindmapMode(note, edit || !NARROW());
+        if (!edit && NARROW()) { setKbManual(false); void saveNow(); }
+        return;
+      }
       const doFocus = !opts || opts.focus !== false;
       /* 两种形态的滚动容器不是同一个：阅读态滚 .editor-body（大标题 + 正文一起），
          编辑态滚 .rich-pane。切之前先把位置量下来，切完换算过去，
@@ -9288,7 +9307,16 @@ function unwrapInlineCode(code) {
       mountMeta();
       const ebStar = EDIT_BAR && EDIT_BAR.querySelector('[data-act="star"]');
       if (ebStar) ebStar.classList.toggle('on', !!note.starred);
-      if (isMindmapNote(note)) { applyMindmapMode(note); return; }
+      if (isMindmapNote(note)) {
+        const mid = String(note.id);
+        if (mid !== noteModeId) {
+          /* 换了一条脑图：默认进阅读态（只读画布），草稿直接进编辑 */
+          applyMindmapMode(note, !NARROW() || note === draftNote || mid === String(DRAFT_ID));
+        } else {
+          applyMindmapMode(note, !NARROW() || document.body.classList.contains('sj-note-edit'));
+        }
+        return;
+      }
       /* 桌面端沿用原来的双栏编辑界面，不进这套形态 */
       if (!NARROW()) {
         setKbManual(false);

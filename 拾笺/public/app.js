@@ -660,7 +660,7 @@
       renderTree();
       renderList();
       renderTags();
-      openNote(note.id);
+      openNote(note.id, { startEdit: true });
       closeDrawer();
     } catch (e) {
       toast('新建脑图失败：' + e.message);
@@ -693,7 +693,7 @@
       renderTree();
       renderList();
       renderTags();
-      openNote(note.id);
+      openNote(note.id, { startEdit: true });
       closeDrawer();
       toast(`已导入「${title || '未命名脑图'}」，可继续编辑`);
     } catch (err) {
@@ -1757,6 +1757,7 @@
     $('#titleInput').value = n.title || '';
     if (isMindmapNote(n)) {
       if (window.SJMindMap) window.SJMindMap.reload(n, mindmapHostOpts());
+      setNoteMode(true, { focus: false });
       renderNoteTags(); renderList(); wordCount();
       markDirty();
       toast('已恢复上次未保存的内容，离开时会保存');
@@ -1908,6 +1909,8 @@
     const note = currentNote();
     if (!note) return;
     noteMode = edit ? 'edit' : 'read';
+    /* 脑图画布跟着切只读 / 可编辑（阅读态收起工具条和拖拽手柄） */
+    if (window.SJMindMap && window.SJMindMap.setEditing) window.SJMindMap.setEditing(!!edit);
     if (edit) {
       document.body.classList.remove(NOTE_READ);
       document.body.classList.add(NOTE_EDIT);
@@ -1925,6 +1928,8 @@
         setTimeout(() => {
           const t = $('#richPane');
           if (!t) return;
+          /* 脑图笔记的编辑面是画布不是富文本，别把焦点塞给隐藏的 richPane */
+          if (isMindmapNote(currentNote())) return;
           t.focus({ preventScroll: true });
           /* 光标落正文末尾：浏览器默认 focus() 会落在开头（顶格），
              与「接着写」相反。preventScroll + 折叠选区不额外滚视图。 */
@@ -2082,7 +2087,7 @@ window.addEventListener('hashchange', () => {
   if (id && id !== state.selNote) writeNoteHash(state.selNote || '');
 });
 
-  function openNote(id, { focusTitle = false } = {}) {
+  function openNote(id, { focusTitle = false, startEdit = false } = {}) {
     memoScrollNow();   // 先把当前这篇的滚动位置记下来，再换 DOM
     /* 离开当前笔记：先把脏数据落盘，再切换选中项。所有打开笔记的路径
        （列表、搜索、双链、外部调用）都会经过这里，不用逐个补钩子。 */
@@ -2136,9 +2141,11 @@ window.addEventListener('hashchange', () => {
     setAttachState(note.attachments && note.attachments.length ? 'open' : 'hidden');
 
     /* 形态同步：已有笔记进阅读态（先读后写），新建草稿直接进编辑态。
-       正文只有富文本一个编辑面，Markdown 笔记进来时已经是渲染好的 HTML。 */
+       正文只有富文本一个编辑面，Markdown 笔记进来时已经是渲染好的 HTML。
+       脑图笔记同样先读后写：打开是只读画布，点顶栏铅笔才进编辑态；
+       新建 / 导入脑图（startEdit）直接进编辑态。 */
     syncNoteMode(note);
-    if (id === DRAFT_ID || mmNote) {
+    if (id === DRAFT_ID || startEdit) {
       setNoteMode(true, { focus: false });
     } else {
       setNoteMode(false);

@@ -4400,3 +4400,110 @@ body.sj-mm-note .editor-body { background: var(--bg); }
     margin-right: auto;
   }
 }
+
+/* ---- 脑图：节点宽度手柄 + 分支间距拖拽手柄（2026-12-16 追加） ---- */
+.mm-overlay {
+  position: absolute; inset: 0; z-index: 6;
+  pointer-events: none;
+}
+.mm-overlay.hidden { display: none; }
+.mm-resize-h {
+  position: absolute; width: 22px; margin-left: -11px;
+  transform: translateY(-50%);
+  display: flex; align-items: center; justify-content: center;
+  cursor: ew-resize; touch-action: none; pointer-events: auto;
+}
+.mm-resize-h.hidden { display: none; }
+.mm-resize-grip {
+  display: block; width: 4px; height: 100%; min-height: 22px; max-height: 56px;
+  border-radius: 3px;
+  background: var(--border-strong, var(--border));
+  transition: background .15s var(--ease), width .15s var(--ease);
+}
+.mm-resize-h:hover .mm-resize-grip,
+.mm-resize-h.is-drag .mm-resize-grip,
+.mm-resize-h.is-custom .mm-resize-grip {
+  background: var(--accent, #3d7fc4);
+  width: 5px;
+}
+.mm-gap-layer { position: absolute; inset: 0; pointer-events: none; }
+.mm-gap-h {
+  position: absolute; height: 28px; transform: translateY(-50%);
+  display: flex; align-items: center; justify-content: center;
+  pointer-events: none;
+}
+.mm-gap-h-line {
+  position: absolute; left: 0; right: 0; top: 50%;
+  border-top: 1px dashed var(--border-strong, var(--border));
+  opacity: .65; pointer-events: none;
+}
+.mm-gap-h-pill {
+  position: relative; z-index: 1;
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 28px; height: 22px; border-radius: 11px;
+  border: 1px solid var(--border-strong, var(--border));
+  background: var(--surface); color: var(--text-3);
+  box-shadow: 0 1px 2px rgba(20, 30, 40, .08);
+  cursor: ns-resize; touch-action: none; pointer-events: auto;
+  -webkit-tap-highlight-color: transparent;
+  transition: color .15s var(--ease), border-color .15s var(--ease), background .15s var(--ease);
+}
+.mm-gap-h-pill .ico {
+  width: 14px; height: 14px; fill: none; stroke: currentColor;
+  stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round;
+}
+.mm-gap-h:hover .mm-gap-h-pill,
+.mm-gap-h.is-custom .mm-gap-h-pill {
+  color: var(--accent, #3d7fc4);
+  border-color: var(--accent, #3d7fc4);
+}
+.mm-gap-h.is-drag .mm-gap-h-pill {
+  color: #fff; background: var(--accent, #3d7fc4); border-color: transparent;
+}
+.mm-gap-reset {
+  display: block; width: 100%; height: 28px; margin-top: 8px; padding: 0;
+  border: 1px solid var(--border); border-radius: 8px;
+  background: var(--surface); color: var(--text-2);
+  font: 500 12px/1 var(--font-ui); cursor: pointer;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+.mm-gap-reset.hidden { display: none; }
+.mm-gap-reset:hover { color: var(--text); background: var(--surface-2); }
+.mm-gap-tip {
+  margin-top: 8px; font-size: 11.5px; line-height: 1.45; color: var(--text-3);
+}
+@media (max-width: 980px) {
+  .mm-resize-h { width: 30px; margin-left: -15px; }
+  .mm-resize-grip { width: 5px; }
+  .mm-gap-h { height: 36px; }
+  .mm-gap-h-pill { width: 34px; height: 28px; border-radius: 14px; }
+  .mm-gap-reset { height: 34px; }
+}
+
+/* ---- 脑图阅读态 / 编辑态（2026-12-16）：与普通笔记一样先读后写 ----
+   阅读态：画布只读（可平移缩放），收起工具条 / 提示 / 拖拽手柄；
+   编辑态：点顶栏铅笔进入，才出现工具条与手柄。
+   编辑区始终 flex 铺满不滚动 —— 退出编辑时不会因 .editor-body 切回
+   block 滚动容器把画布撑高，看起来像自动往下滚。 */
+body.sj-mm-note .editor-body,
+body.sj-note-open.sj-mm-note .editor-body { display: flex; overflow: hidden; }
+body.sj-mm-note:not(.sj-note-edit) .mm-bar,
+body.sj-mm-note:not(.sj-note-edit) .mm-tip { display: none; }
+body.sj-mm-note:not(.sj-note-edit) .mm-overlay { display: none; }
+body.sj-mm-note.sj-note-read .title-input { opacity: 1; pointer-events: auto; }
+body.sj-mm-note .read-aa-btn { display: none; }
+body.sj-note-open.sj-mm-note:not(.sj-note-edit) .sj-nh-aa { display: none; }
+body.sj-note-open.sj-mm-note:not(.sj-note-edit) .sj-note-head .title-input { opacity: 1; }
+
+/* 深层兄弟间距很窄：圆点贴到这一组子树右侧空白处（见 mindmap-ui.js is-edge），
+   不盖住节点文字；虚线从左侧一直连到圆点。 */
+.mm-gap-h.is-edge { justify-content: flex-start; }
+.mm-gap-h.is-edge .mm-gap-h-line { right: -18px; }
+.mm-gap-h.is-edge .mm-gap-h-pill {
+  position: absolute; left: 100%; margin-left: 18px;
+  transform: translateX(-50%);
+}
+@media (max-width: 980px) {
+  .mm-gap-h.is-edge .mm-gap-h-pill { margin-left: 20px; }
+  .mm-gap-h.is-edge .mm-gap-h-line { right: -20px; }
+}
