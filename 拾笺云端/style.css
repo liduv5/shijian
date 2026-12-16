@@ -64,7 +64,7 @@ html[data-theme="light"] {
   --shadow-sm: 0 1px 2px rgba(34, 48, 60, .06);
   --shadow-md: 0 8px 28px -10px rgba(34, 48, 60, .20);
   --shadow-lg: 0 24px 60px -18px rgba(34, 48, 60, .30);
-  --code-bg: #48525d;
+  --code-bg: #37494e;
   --inline-code-bg: #d5dee8;
   --sel: rgba(61, 127, 196, .16);
   /* 弹层遮罩：与桌面端同一档（.38 太重，会把磨砂卡片压成灰板） */
@@ -117,7 +117,7 @@ html[data-theme="dark"] {
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, .30);
   --shadow-md: 0 8px 28px -10px rgba(0, 0, 0, .50);
   --shadow-lg: 0 24px 60px -18px rgba(0, 0, 0, .60);
-  --code-bg: #242f3b;
+  --code-bg: #1d2b2e;
   --inline-code-bg: #313d49;
   --sel: rgba(106, 168, 230, .22);
   --scrim: rgba(0, 0, 0, .20);

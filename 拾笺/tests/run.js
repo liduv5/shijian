@@ -613,8 +613,8 @@ ok('编辑代码块时防抖重算高亮并恢复光标，输入法合成中不�
   /scheduleCodeHighlight\(\);/.test(js)
   && /function rehighlightAtCaret\(\) \{[\s\S]{0,1600}restoreCodeRange\(code, start, end\)/.test(mediaJs)
   && /compositionstart[\s\S]{0,300}compositionend[\s\S]{0,200}scheduleCodeHighlight/.test(mediaJs));
-ok('代码块底色柔和一些（浅色主题不再近黑，带低对比内描边）',
-  /--code-bg: #48525d;/.test(css) && /--code-bg: #242f3b;/.test(css)
+ok('代码块底色用青墨色呼应拾笺冷色系（浅色主题不再近黑，带低对比内描边）',
+  /--code-bg: #37494e;/.test(css) && /--code-bg: #1d2b2e;/.test(css)
   && /--inline-code-bg: #d5dee8;/.test(css) && /--inline-code-bg: #313d49;/.test(css)
   && /\.markdown-body pre \{[\s\S]{0,460}box-shadow: inset 0 0 0 1px rgba\(255, 255, 255, \.055\)/.test(css));
 ok('行内代码用独立浅底变量（比 surface-2 深一档），不跟代码块变深',
