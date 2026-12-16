@@ -609,6 +609,12 @@ ok('手机详情页有阅读/编辑两态的结构：返回头部、分类胶囊
 ok('云端点正文：块已是段落就什么都不做，只把旧嵌套拆平',
   /if \(cmd === 'formatBlock' && \/\^<p>\$\/i\.test\(String\(value\)\)\) \{[\s\S]{0,320}block0\.nodeName === 'P'[\s\S]{0,160}flattenNestedParagraphs\(pane\)/.test(appSrc)
   && /flattenNestedParagraphs\(pane\)[\s\S]{0,120}revealSelection\(\); refreshCaret\(\);/.test(appSrc));
+ok('云端正文 / 连排统一：有选区只处理选区、没选区处理全文，拆行不丢光标',
+  /btn\('<span class="tb-text">¶<\/span>', '正文', \(\) => applyNormalMode\(\)\)/.test(appSrc)
+  && /\{ label: '设为正文', onClick: \(\) => applyNormalMode\(\) \}/.test(appSrc)
+  && /function applyNormalMode\(\) \{[\s\S]{0,420}const scope = mergeRangeOf\(pane\);[\s\S]{0,160}normalizeParagraphs\(pane, scope\.from, scope\.to\)[\s\S]{0,100}normalizeParagraphs\(pane\)/.test(appSrc)
+  && /restoreTextOffsets\(pane, cap\);[\s\S]{0,80}onRichInput\(\);/.test(appSrc)
+  && /function splitParagraphLines\(el\) \{[\s\S]{0,300}isMergedParagraph\(el\)/.test(appSrc));
 ok('云端换块／落盘都拆平嵌套 p，函数体与桌面逐字一致',
   /function flattenNestedParagraphs\(root\) \{[\s\S]{0,200}root\.querySelector\('p p'\)/.test(appSrc)
   && /if \(cmd === 'formatBlock'\) flattenNestedParagraphs\(pane\);/.test(appSrc)

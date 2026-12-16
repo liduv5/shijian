@@ -78,6 +78,48 @@ function run(srcPath, ok) {
       /<p>A<\/p><p>B<br>C<\/p><p>D<\/p>/.test(out), out);
   }
 
+  /* 2b. 正文模式：连排拆回独立段落 / 标题降段落 / 选区范围 */
+  {
+    const env = makeEnv('');
+    const fn = load(['flattenNestedParagraphs', 'isMergedParagraph', 'splitParagraphLines', 'normalizeParagraphs'], env);
+    const mk = (h) => env.parseHTML(h).children[0];
+    ok('连排识别：段内 <br> 算、<p><br></p> 占位不算',
+      fn.isMergedParagraph(mk('<p>A<br>B</p>')) === true
+      && fn.isMergedParagraph(mk('<p><br></p>')) === false
+      && fn.isMergedParagraph(mk('<p>正文</p>')) === false);
+    const box = env.parseHTML('<p>A<br>B</p><h2>H</h2><ul><li>L</li></ul><p><br></p><p><strong>X<br>Y</strong></p>');
+    const res = fn.normalizeParagraphs(box);
+    const out = serialize(box);
+    ok('正文模式把连排拆回独立段落', /<p>A<\/p><p>B<\/p>/.test(out), out);
+    ok('正文模式拆行保留行内格式', /<p><strong>X<\/strong><\/p><p><strong>Y<\/strong><\/p>/.test(out), out);
+    ok('正文模式标题降回段落、列表与空占位不动',
+      /<p>H<\/p><ul><li>L<\/li><\/ul><p><br><\/p>/.test(out), out);
+    ok('正文模式计数 split / converted', res.split === 2 && res.converted === 1, JSON.stringify(res));
+  }
+  {
+    const env = makeEnv('');
+    const fn = load(['flattenNestedParagraphs', 'isMergedParagraph', 'splitParagraphLines', 'normalizeParagraphs'], env);
+    const box = env.parseHTML('<p>A<br>B</p><p>C<br>D</p><h2>H</h2>');
+    const res = fn.normalizeParagraphs(box, 1, 1);
+    const out = serialize(box);
+    ok('正文模式按范围只处理选区内块', out === '<div><p>A<br>B</p><p>C</p><p>D</p><h2>H</h2></div>', out);
+    ok('正文模式范围计数只算选区块', res.split === 1 && res.converted === 0, JSON.stringify(res));
+  }
+  {
+    const env = makeEnv('');
+    const pan = env.parseHTML('<p>A<br>B</p>');
+    const fn = load(['flattenNestedParagraphs', 'isMergedParagraph', 'splitParagraphLines', 'normalizeParagraphs'], env);
+    const text = pan.children[0].childNodes[0];
+    const r = env.doc.createRange();
+    r.setStart(text, 1); r.collapse(true);
+    env.win.getSelection().removeAllRanges();
+    env.win.getSelection().addRange(r);
+    fn.splitParagraphLines(pan.children[0]);
+    ok('正文拆行后光标仍在原文本节点里', env.win.getSelection().getRangeAt(0).startContainer === text
+      && env.win.getSelection().getRangeAt(0).startContainer.parentNode.parentNode === pan,
+      serialize(pan));
+  }
+
   /* 3. 双键位回车 */
   {
     const env = makeEnv('<p>甲</p>');
@@ -150,6 +192,22 @@ function run(srcPath, ok) {
     ok('引用报 blockquote', setPane('<blockquote><p>引</p></blockquote>') === 'blockquote');
     ok('代码块报 pre', setPane('<pre>码</pre>') === 'pre');
     ok('普通段落仍报 p', setPane('<p>正文</p>') === 'p');
+    if (/function\s+caretIsMerged\s*\(/.test(src)) {
+      const loadCM = () => {
+        const sandbox2 = {
+          document: env.doc, window: env.win, $: (s) => sandbox.$(s), savedRange: null,
+          console, Math, Array, Object, String, Number, Boolean, RegExp,
+        };
+        return vm.runInNewContext(grab('isMergedParagraph') + '\n' + grab('caretIsMerged') + '\n;caretIsMerged', sandbox2);
+      };
+      const cm = loadCM();
+      setPane('<p>甲<br>乙</p>');
+      ok('光标在连排段落上报连排', cm() === true);
+      setPane('<p>甲</p>');
+      ok('光标在普通段落上不报连排', cm() === false);
+      setPane('<p><br></p>');
+      ok('空占位段不报连排', cm() === false);
+    }
   }
 
   /* 6. execCommand 降级：两档高亮都失败时用 Range 包 span（桌面端专有） */

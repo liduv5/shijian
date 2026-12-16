@@ -582,14 +582,15 @@ ok('换块后光标落到新块末尾（旧节点换掉后 caretToBlockEnd 会�
      ~970，窗口放宽到 1200；断言本身（换块后落到新块末尾）没变。 */
   /function applyBlockTag\([\s\S]{0,1200}const now = window\.getSelection\(\);[\s\S]{0,260}caretToBlockEnd\(closestBlock\(r\.startContainer\)\)/.test(js));
 
-/* 2026-12-11：「正文」= formatBlock('<p>')。块本来就是 <p> 时浏览器不替换，
-   而是把光标后面的内容再包一层 <p>（<p>A<br><p>B</p></p>），每点一次就多
-   一段 16px 空隙，重开笔记又被解析成多个 <p>。两条守卫：
-   ① 已是正文 → 直接返回，不调 formatBlock；顺手拆平旧数据的嵌套；
-   ② 落盘前拆平，库里的结构永远是裸 <p> + <br>。 */
-ok('点正文：块已是段落就什么都不做，只把旧嵌套拆平',
-  /if \(tag === 'p' && block && block\.nodeName === 'P' && sameBlock\) \{[\s\S]{0,120}flattenNestedParagraphs\(pane\)[\s\S]{0,120}return;/.test(js)
-  && /const sameBlock = collapsed \|\| closestBlock\(range\.endContainer\) === block;/.test(js));
+/* 2026-12-16：正文 / 连排统一成段落模式。下拉里「正文」「连排」互斥显示，
+   光标在连排行上回显连排；正文有选区只处理选区、没选区处理全文；
+   连排仍是没选区全文、有选区只处理选区。 */
+ok('正文模式：有选区扫选区块、没选区扫全文；拆连排并降标题',
+  /function applyNormalMode\(\) \{[\s\S]{0,420}const scope = mergeRangeOf\(pane\);[\s\S]{0,160}normalizeParagraphs\(pane, scope\.from, scope\.to\)[\s\S]{0,100}normalizeParagraphs\(pane\)/.test(js)
+  && /if \(tag === 'p'\) \{ applyNormalMode\(\); return; \}/.test(js)
+  && /const merged = cur === 'p' && caretIsMerged\(\);/.test(js)
+  && /if \(tag === 'p' && caretIsMerged\(\)\) text = '连排';/.test(js)
+  && /data-block-action="merge">[\s\S]{0,120}连排<\/span>/.test(js));
 ok('换块／落盘都会拆平嵌套 p，且该函数两端逐字一致',
   /function flattenNestedParagraphs\(root\) \{[\s\S]{0,200}root\.querySelector\('p p'\)/.test(js)
   && /document\.execCommand\('formatBlock'[\s\S]{0,200}flattenNestedParagraphs\(pane\)/.test(js)

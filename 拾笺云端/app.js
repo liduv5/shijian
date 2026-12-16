@@ -2443,7 +2443,7 @@ window.addEventListener('hashchange', () => {
     btn('<span class="tb-text">H1</span>', '一级标题', () => exec('formatBlock', '<h1>'));
     btn('<span class="tb-text">H2</span>', '二级标题', () => exec('formatBlock', '<h2>'));
     btn('<span class="tb-text">H3</span>', '三级标题', () => exec('formatBlock', '<h3>'));
-    btn('<span class="tb-text">¶</span>', '正文', () => exec('formatBlock', '<p>'));
+    btn('<span class="tb-text">¶</span>', '正文', () => applyNormalMode());
     btn('<span class="tb-text">连排</span>', '连排：把相邻段落并成一段', () => mergeSelectionParagraphs());
     sep();
     btn(I.list, '无序列表', () => exec('insertUnorderedList'));
@@ -2822,13 +2822,175 @@ window.addEventListener('hashchange', () => {
   function mergeSelectionParagraphs() {
     const pane = $('#richPane');
     if (!pane) return;
+    const sel = window.getSelection();
+    const cap = sel && sel.rangeCount ? rangeTextOffsets(pane, sel.getRangeAt(0)) : null;
     const scope = mergeRangeOf(pane);
     const n = scope
       ? mergeParagraphsToBreaks(pane, scope.from, scope.to)
       : mergeParagraphsToBreaks(pane);
     if (!n) { toast(scope ? '选中的内容里没有相邻段落' : '没有相邻段落可以合并'); return; }
+    restoreTextOffsets(pane, cap);
     onRichInput();
     toast('已把 ' + n + ' 处段落压成换行');
+  }
+
+  /* 记下选区在正文纯文本里的偏移：连排/拆段只动块边界，字序不变，
+     改完按同一偏移放回光标或选区。 */
+  function rangeTextOffsets(root, range) {
+    if (!root || !range) return null;
+    const offsetOf = (container, off) => {
+      let total = 0;
+      let found = false;
+      const walk = (n) => {
+        if (found) return;
+        if (n === container) {
+          if (n.nodeType === 3) { total += Math.min(off, n.nodeValue.length); found = true; return; }
+          const kids = Array.from(n.childNodes);
+          for (let i = 0; i < off && i < kids.length; i++) total += kids[i].textContent.length;
+          found = true;
+          return;
+        }
+        if (n.nodeType === 3) { total += n.nodeValue.length; return; }
+        for (const c of Array.from(n.childNodes)) { walk(c); if (found) return; }
+      };
+      walk(root);
+      return found ? total : -1;
+    };
+    const start = offsetOf(range.startContainer, range.startOffset);
+    const end = offsetOf(range.endContainer, range.endOffset);
+    if (start < 0 || end < 0) return null;
+    return { start: start, end: Math.max(start, end) };
+  }
+
+  function restoreTextOffsets(root, cap) {
+    const sel = window.getSelection();
+    if (!root || !cap || !sel) return false;
+    const nodes = [];
+    let total = 0;
+    const walk = (n) => {
+      if (n.nodeType === 3) {
+        if (n.nodeValue.length) { nodes.push({ node: n, start: total, len: n.nodeValue.length }); total += n.nodeValue.length; }
+        return;
+      }
+      Array.from(n.childNodes).forEach(walk);
+    };
+    walk(root);
+    if (!nodes.length) return false;
+    const locate = (off) => {
+      for (let i = 0; i < nodes.length; i++) {
+        const it = nodes[i];
+        if (off <= it.start + it.len) return { node: it.node, offset: Math.max(0, off - it.start) };
+      }
+      const last = nodes[nodes.length - 1];
+      return { node: last.node, offset: last.len };
+    };
+    const a = locate(cap.start);
+    const b = locate(cap.end);
+    const r = document.createRange();
+    r.setStart(a.node, a.offset);
+    r.setEnd(b.node, b.offset);
+    sel.removeAllRanges();
+    sel.addRange(r);
+    return true;
+  }
+
+  /* 一段顶层 <p> 是否处于「连排」：段内有 <br> 软换行，且不是空的
+     <p><br></p> 占位段。 */
+  function isMergedParagraph(el) {
+    if (!el || el.nodeName !== 'P') return false;
+    const brs = el.querySelectorAll('br');
+    if (!brs.length) return false;
+    if (el.childNodes.length === 1 && brs.length === 1 && !el.textContent.trim()) return false;
+    return true;
+  }
+
+  /* 把单个顶层 <p> 里的 <br> 拆回独立段落（连排 → 正文）。
+     行内格式按行克隆外壳保留，文本节点原地搬运，光标在文本节点里时不丢。
+     返回拆出来的额外段落数。 */
+  function splitParagraphLines(el) {
+    if (!el || el.nodeName !== 'P' || !isMergedParagraph(el)) return 0;
+    const parent = el.parentNode;
+    if (!parent) return 0;
+    flattenNestedParagraphs(el);
+    const splitChildren = (node) => {
+      const out = [[]];
+      Array.from(node.childNodes).forEach((ch) => {
+        if (ch.nodeName === 'BR') { out.push([]); return; }
+        if (ch.nodeType === 1 && ch.querySelector && ch.querySelector('br')) {
+          const sub = splitChildren(ch);
+          sub.forEach((frag, i) => {
+            if (i > 0) out.push([]);
+            if (!frag.length) return;
+            const shell = ch.cloneNode(false);
+            frag.forEach((n) => shell.appendChild(n));
+            out[out.length - 1].push(shell);
+          });
+          return;
+        }
+        out[out.length - 1].push(ch);
+      });
+      return out;
+    };
+    const rows = splitChildren(el);
+    if (rows.length < 2) return 0;
+    rows.forEach((nodes) => {
+      const p = el.cloneNode(false);
+      if (!nodes.length) p.appendChild(document.createElement('br'));
+      else nodes.forEach((n) => p.appendChild(n));
+      parent.insertBefore(p, el);
+    });
+    el.remove();
+    return rows.length - 1;
+  }
+
+  /* 正文模式：把指定顶层块范围内的连排 <p> 拆回普通段落；
+     标题 H1~H5 降回正文段落，其余结构（列表/引用/代码/表格）不动。 */
+  function normalizeParagraphs(pane, fromIdx, toIdx) {
+    if (!pane) return { split: 0, converted: 0, flattened: 0 };
+    const kids = Array.from(pane.children);
+    const from = typeof fromIdx === 'number' && fromIdx > 0 ? fromIdx : 0;
+    const to = typeof toIdx === 'number' && toIdx >= 0 ? Math.min(toIdx, kids.length - 1) : kids.length - 1;
+    let split = 0;
+    let converted = 0;
+    let flattened = 0;
+    for (let i = from; i <= to && i < kids.length; i++) {
+      const el = kids[i];
+      if (!el) continue;
+      if (el.nodeName === 'P') {
+        flattened += flattenNestedParagraphs(el);
+        split += splitParagraphLines(el);
+      } else if (/^H[1-5]$/.test(el.nodeName)) {
+        const p = document.createElement('p');
+        const st = el.getAttribute && el.getAttribute('style');
+        if (st) p.setAttribute('style', st);
+        while (el.firstChild) p.appendChild(el.firstChild);
+        if (el.parentNode) el.parentNode.insertBefore(p, el);
+        el.remove();
+        converted++;
+      }
+    }
+    return { split: split, converted: converted, flattened: flattened };
+  }
+
+  /* 「正文」模式：有选区只处理选区覆盖的顶层块，没选区处理全文。 */
+  function applyNormalMode() {
+    const pane = $('#richPane');
+    if (!pane) return;
+    const sel = window.getSelection();
+    const cap = sel && sel.rangeCount ? rangeTextOffsets(pane, sel.getRangeAt(0)) : null;
+    const scope = mergeRangeOf(pane);
+    const res = scope
+      ? normalizeParagraphs(pane, scope.from, scope.to)
+      : normalizeParagraphs(pane);
+    if (!res.split && !res.converted && !res.flattened) {
+      toast(scope ? '选中的内容已是正文' : '当前已是正文');
+      refreshCaret();
+      return;
+    }
+    restoreTextOffsets(pane, cap);
+    onRichInput();
+    refreshCaret();
+    toast((scope ? '已将选中内容' : '已将全文') + '转为正文');
   }
 
 
@@ -6122,7 +6284,7 @@ function unwrapInlineCode(code) {
       { sep: true },
       { label: '设为标题 1', onClick: () => exec('formatBlock', '<h1>') },
       { label: '设为标题 2', onClick: () => exec('formatBlock', '<h2>') },
-      { label: '设为正文', onClick: () => exec('formatBlock', '<p>') },
+      { label: '设为正文', onClick: () => applyNormalMode() },
       { label: '连排（相邻段落并成一段）', onClick: () => mergeSelectionParagraphs() },
       { sep: true },
       { label: '插入链接', icon: I.link, onClick: () => {
