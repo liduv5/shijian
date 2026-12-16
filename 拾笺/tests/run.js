@@ -613,8 +613,12 @@ ok('编辑代码块时防抖重算高亮并恢复光标，输入法合成中不�
   /scheduleCodeHighlight\(\);/.test(js)
   && /function rehighlightAtCaret\(\) \{[\s\S]{0,1600}restoreCodeRange\(code, start, end\)/.test(mediaJs)
   && /compositionstart[\s\S]{0,300}compositionend[\s\S]{0,200}scheduleCodeHighlight/.test(mediaJs));
-ok('代码块底色柔和一些（浅色主题不再近黑）',
-  /--code-bg: #2f3c49;/.test(css) && /--code-bg: #161e26;/.test(css));
+ok('代码块底色柔和一些（浅色主题不再近黑，带低对比内描边）',
+  /--code-bg: #3b434c;/.test(css) && /--code-bg: #1c2630;/.test(css)
+  && /\.markdown-body pre \{[\s\S]{0,460}box-shadow: inset 0 0 0 1px rgba\(255, 255, 255, \.055\)/.test(css));
+ok('行内代码保持原来的浅色底，不跟代码块变深',
+  /\.markdown-body code \{[\s\S]{0,160}background: var\(--surface-2\);/.test(css)
+  && !/\.markdown-body code \{[\s\S]{0,160}background: var\(--code-bg\);/.test(css));
 ok('换块／落盘都会拆平嵌套 p，且该函数两端逐字一致',
   /function flattenNestedParagraphs\(root\) \{[\s\S]{0,200}root\.querySelector\('p p'\)/.test(js)
   && /document\.execCommand\('formatBlock'[\s\S]{0,200}flattenNestedParagraphs\(pane\)/.test(js)
