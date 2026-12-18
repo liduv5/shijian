@@ -1068,11 +1068,10 @@
     note.content = full;
     note.format = 'rich';
     note.updatedAt = Date.now();
-    /* 新建脑图没另起标题时，第一个一级分支自动当标题；手动改过标题就不再覆盖 */
+    /* 新建脑图没另起标题时，中心主题自动当标题；手动改过标题就不再覆盖 */
     if (note.id === DRAFT_ID && note._mmInit && note._mmAutoTitle && tree) {
-      const first = tree.children && tree.children[0];
-      const branch = first && first.data ? String(first.data.text || '').trim() : '';
-      const nextTitle = branch || '未命名脑图';
+      const root = tree.data ? String(tree.data.text || '').trim() : '';
+      const nextTitle = root && root !== '中心主题' ? root : '未命名脑图';
       if (String(note.title || '') !== nextTitle) {
         note.title = nextTitle;
         const ti = $('#titleInput');

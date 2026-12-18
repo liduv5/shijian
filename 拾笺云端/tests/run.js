@@ -2615,9 +2615,9 @@ console.log('\n思维导图笔记（2026-12-16）');
     /function createMindmapNote[\s\S]{0,2000}id: DRAFT_ID,[\s\S]{0,400}_mmInit: \{ title: '未命名脑图', content: fresh \}/.test(appSrc)
     && !/function createMindmapNote[\s\S]{0,1200}await api\(\x27\/api\/notes\x27/.test(appSrc)
     && /n\._mmInit[\s\S]{0,300}n\._mmInit\.content/.test(appSrc));
-  ok('新建脑图未命名时用第一个一级分支自动当标题，手动改标题后不再覆盖',
+  ok('新建脑图未命名时用中心主题自动当标题（默认中心主题不算），手动改标题后不再覆盖',
     /function createMindmapNote[\s\S]{0,2000}_mmAutoTitle: true/.test(appSrc)
-    && /function onMindmapChange[\s\S]{0,1600}note\._mmAutoTitle && tree[\s\S]{0,600}tree\.children\[0\][\s\S]{0,600}note\.title = nextTitle/.test(appSrc)
+    && /function onMindmapChange[\s\S]{0,1600}note\._mmAutoTitle && tree[\s\S]{0,600}tree\.data[\s\S]{0,600}root !== '中心主题'[\s\S]{0,400}note\.title = nextTitle/.test(appSrc)
     && /\$\('#titleInput'\)\.addEventListener\('input'[\s\S]{0,300}note\._mmAutoTitle = false/.test(appSrc)
     && /delete d\._mmAutoTitle/.test(appSrc));
   ok('云端新建入口：FAB 三项含新建脑图 + 侧栏脑图入口 + 导入接受 .xmind',
