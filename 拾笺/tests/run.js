@@ -2120,6 +2120,14 @@ console.log('\n思维导图笔记（2026-12-16）');
     && /function close\(\) \{\n    restoreOrientation\(\);/.test(mmUi)
     && /\.mm-rotate-btn \{[\s\S]{0,200}position: absolute/.test(css)
     && /\.mm-rotate-btn \{ display: none; \}/.test(css));
+  ok('导图旋转按钮改用图标、进入默认横屏点一下回竖屏',
+    /rotate: '<svg viewBox="0 0 24 24" class="ico"/.test(mmUi)
+    && /id="mmRotateBtn" aria-label="切回竖屏" title="切回竖屏" aria-pressed="true">' \+ ICON\.rotate/.test(mmUi)
+    && /function enterLandscape\(\)/.test(mmUi)
+    && /enterLandscape\(\);/.test(mmUi)
+    && /landscape \? '切回竖屏' : '切到横屏'/.test(mmUi)
+    && !/rb\.textContent/.test(mmUi)
+    && /\.mm-rotate-btn \.ico \{ width: 17px; height: 17px; \}/.test(css));
   ok('鸿蒙壳已注册 setOrientation 旋转桥接',
     /setOrientation\(mode: string\): void/.test(fs.readFileSync(path.join(ROOT, '..', '..', 'shijian-harmony-shell', 'entry', 'src', 'main', 'ets', 'pages', 'Index.ets'), 'utf8'))
     && /'saveBlob', 'setOrientation'/.test(fs.readFileSync(path.join(ROOT, '..', '..', 'shijian-harmony-shell', 'entry', 'src', 'main', 'ets', 'pages', 'Index.ets'), 'utf8')));

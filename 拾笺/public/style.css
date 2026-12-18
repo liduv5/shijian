@@ -4533,16 +4533,19 @@ body.sj-note-open.sj-mm-note .editor-body { display: flex; overflow: hidden; }
   top: 8px;
   right: 10px;
   z-index: 8;
+  width: 30px;
   height: 30px;
-  padding: 0 11px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
   border: 1px solid var(--border);
-  border-radius: 15px;
+  border-radius: 50%;
   background: var(--surface-2);
   color: var(--text);
-  font-size: 12px;
-  font-weight: 500;
   box-shadow: var(--shadow-sm);
 }
+.mm-rotate-btn .ico { width: 17px; height: 17px; }
 @media (min-width: 981px) {
   .mm-rotate-btn { display: none; }
 }

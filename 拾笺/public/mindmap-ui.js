@@ -80,6 +80,7 @@
     imp: '<svg viewBox="0 0 24 24" class="ico"><path d="M12 3v10M8.5 9.5 12 13l3.5-3.5M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>',
     xmind: '<svg viewBox="0 0 24 24" class="ico"><path d="M12 13V3M8.5 6.5 12 3l3.5 3.5M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>',
     md: '<svg viewBox="0 0 24 24" class="ico"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12v5M9 12l2 2.2L13 12v5"/></svg>',
+    rotate: '<svg viewBox="0 0 24 24" class="ico"><path d="M4 9a8 8 0 0 1 13.7-4.6"/><path d="M18 3v3h-3"/><path d="M20 15a8 8 0 0 1-13.7 4.6"/><path d="M6 21v-3h3"/></svg>',
   };
 
   function scSuffix() {
@@ -143,9 +144,19 @@
   function syncRotateButton() {
     const rb = pane && pane.querySelector('#mmRotateBtn');
     if (!rb) return;
-    rb.textContent = landscape ? '竖屏' : '横屏';
-    rb.setAttribute('aria-label', landscape ? '恢复竖屏' : '横屏显示');
+    const next = landscape ? '切回竖屏' : '切到横屏';
+    rb.setAttribute('aria-label', next);
+    rb.setAttribute('title', next);
     rb.setAttribute('aria-pressed', landscape ? 'true' : 'false');
+  }
+  /* 进入导图默认横屏：桌面宽窗不触发，手机壳 / 窄屏才调用。
+     已打开同一篇时（切阅读/编辑态）不重设，保留用户上一次的方向。 */
+  function enterLandscape() {
+    const narrow = !!(window.matchMedia && window.matchMedia('(max-width: 980px)').matches);
+    if (!window.SJShell && !narrow) return;
+    landscape = true;
+    setOrientation('landscape');
+    syncRotateButton();
   }
   function toggleRotate() {
     const want = landscape ? 'portrait' : 'landscape';
@@ -196,7 +207,7 @@
       + '<button type="button" class="mm-gap-reset hidden" id="mmGapReset">清除手动拖拽间距</button>'
       + '<div class="mm-gap-tip">这里统一调整所有间距；拖画布上节点之间的圆点可单独固定某一组，不受滑杆影响（双击圆点恢复跟随）</div>'
       + '</div>'
-      + '<button type="button" class="mm-rotate-btn" id="mmRotateBtn" aria-label="横屏显示" aria-pressed="false">横屏</button>'
+      + '<button type="button" class="mm-rotate-btn" id="mmRotateBtn" aria-label="切回竖屏" title="切回竖屏" aria-pressed="true">' + ICON.rotate + '</button>'
       + '<div class="mm-stage" id="mmStage"><div class="mm-loading">正在加载脑图…</div></div>'
       + '<div class="mm-overlay hidden" id="mmOverlay" aria-hidden="true">'
       + '<div class="mm-resize-h hidden" id="mmResizeH" title="左右拖动调整节点宽度（双击恢复自适应）"><span class="mm-resize-grip"></span></div>'
@@ -870,6 +881,7 @@
     const el = buildPane();
     el.classList.remove('hidden');
     toggleGapPop(false);
+    enterLandscape();
     if (stage) stage.innerHTML = '<div class="mm-loading">正在加载脑图…</div>';
     const parsed = Core.parseContent(lastContent);
     const tree = parsed ? parsed.tree : Core.blankTree('中心主题');

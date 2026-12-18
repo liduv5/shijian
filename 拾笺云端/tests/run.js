@@ -2647,6 +2647,15 @@ console.log('\n思维导图笔记（2026-12-16）');
     && /function close\(\) \{\n    restoreOrientation\(\);/.test(fs.readFileSync(path.join(CLOUD, 'mindmap-ui.js'), 'utf8'))
     && /\.mm-rotate-btn \{[\s\S]{0,200}position: absolute/.test(styleSrc)
     && /\.mm-rotate-btn \{ display: none; \}/.test(styleSrc));
+  const mmUiCloud = fs.readFileSync(path.join(CLOUD, 'mindmap-ui.js'), 'utf8');
+  ok('云端导图旋转按钮改用图标、进入默认横屏点一下回竖屏',
+    /rotate: '<svg viewBox="0 0 24 24" class="ico"/.test(mmUiCloud)
+    && /id="mmRotateBtn" aria-label="切回竖屏" title="切回竖屏" aria-pressed="true">' \+ ICON\.rotate/.test(mmUiCloud)
+    && /function enterLandscape\(\)/.test(mmUiCloud)
+    && /enterLandscape\(\);/.test(mmUiCloud)
+    && /landscape \? '切回竖屏' : '切到横屏'/.test(mmUiCloud)
+    && !/rb\.textContent/.test(mmUiCloud)
+    && /\.mm-rotate-btn \.ico \{ width: 17px; height: 17px; \}/.test(styleSrc));
   ok('云端脑图支持拖拽改节点宽度 / 拖节点间圆点单独固定间距（全层级、绝对像素）',
     (() => {
       const ui = fs.readFileSync(path.join(CLOUD, 'mindmap-ui.js'), 'utf8');
