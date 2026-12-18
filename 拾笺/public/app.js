@@ -870,6 +870,7 @@
     markDirty();
     await saveNow();
     toast(mode === 'import' ? '已导入导图版，文字版保持原样' : '已由文字版生成导图版');
+    if (mode === 'import' && srcNote) offerTrashImportSource('mm', srcNote);
   }
 
   async function addTextForm(mode, srcNote) {
@@ -901,7 +902,34 @@
     renderList();
     wordCount();
     toast(mode === 'import' ? '已导入文字版，导图版保持原样' : '已由导图版生成文字版');
+    if (mode === 'import' && srcNote) offerTrashImportSource('text', srcNote);
   }
+
+  /* 从另一篇导入形态成功后：只有原笔记「仅含这一种形态」时才询问是否
+     把原笔记移到回收站（软删除，30 天可恢复）；双版本或含另一种形态的原笔记不动。 */
+  function offerTrashImportSource(kind, srcNote) {
+    if (!srcNote || srcNote.id === DRAFT_ID) return;
+    const ff = formOf(srcNote);
+    const onlyOne = kind === 'mm' ? (ff.mm && !ff.text) : (ff.text && !ff.mm);
+    if (!onlyOne) return;
+    const title = escapeHtml(srcNote.title || '无标题笔记');
+    const what = kind === 'mm' ? '导图版' : '文字版';
+    openConfirm({
+      title: '导入完成',
+      message: `${what}已合并到当前笔记。原笔记「${title}」只有${what}，是否移到回收站？30 天内可恢复。`,
+      confirmText: '移到回收站',
+      cancelText: '保留原笔记',
+      danger: true,
+      onConfirm: async () => {
+        await api(`/api/notes/${srcNote.id}`, { method: 'DELETE' });
+        setState({ notes: state.notes.filter((n) => n.id !== srcNote.id) });
+        renderTree();
+        renderList();
+        toast('原笔记已移到回收站，30 天内可恢复');
+      },
+    });
+  }
+
 
   function confirmRebuild(kind) {
     if (kind === 'mm') {
@@ -6132,12 +6160,12 @@ window.addEventListener('hashchange', () => {
     $('#modalRoot').innerHTML = '';
   }
 
-  function openConfirm({ title, message, confirmText = '确定', danger = false, onConfirm }) {
+  function openConfirm({ title, message, confirmText = '确定', cancelText = '取消', danger = false, onConfirm }) {
     const m = openModal(`
       <h3>${escapeHtml(title)}</h3>
       <p>${message}</p>
       <div class="modal-actions">
-        <button class="btn ghost" data-act="cancel">取消</button>
+        <button class="btn ghost" data-act="cancel">${escapeHtml(cancelText)}</button>
         <button class="btn ${danger ? 'danger' : 'primary'}" data-act="ok">${escapeHtml(confirmText)}</button>
       </div>`);
     m.querySelector('[data-act="cancel"]').onclick = closeModal;

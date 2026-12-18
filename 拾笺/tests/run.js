@@ -2220,6 +2220,12 @@ console.log('\n双形态笔记（2026-12-18）');
     /\$\('#newNoteBtn'\)\.addEventListener\('click', \(\) => createNote\(\)\)/.test(js)
     && /NEW_MIND_BTN\.addEventListener\('click', \(\) => createMindmapNote\(\)\)/.test(js)
     && /id="newMindBtn"/.test(html) && !/新建双版本/.test(js));
+  ok('从另一篇导入形态后：仅纯单形态原笔记询问是否移到回收站（可保留）',
+    /function offerTrashImportSource\(kind, srcNote\)/.test(js)
+    && /onlyOne = kind === 'mm' \? \(ff\.mm && !ff\.text\) : \(ff\.text && !ff\.mm\)/.test(js)
+    && /offerTrashImportSource\('mm', srcNote\)/.test(js)
+    && /cancelText = '取消'/.test(js)
+    && /cancelText: '保留原笔记'/.test(js));
   ok('双版本操作：文内加形态、两向手动重建、移除与确认框',
     /function addMindmapForm/.test(js) && /function addTextForm/.test(js)
     && /function rebuildMapFromText/.test(js) && /function rebuildTextFromMap/.test(js)

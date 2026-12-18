@@ -2746,6 +2746,13 @@ console.log('\n双形态笔记（2026-12-18）');
     /\$\('#newNoteBtn'\)\.addEventListener\('click', \(\) => createNote\(\)\)/.test(appSrc)
     && /NEW_MIND_BTN\.addEventListener\('click', \(\) => createMindmapNote\(\)\)/.test(appSrc)
     && !/新建双版本/.test(appSrc));
+  ok('从另一篇导入形态后：仅纯单形态原笔记询问是否移到回收站（可保留）',
+    /function offerTrashImportSource\(kind, srcNote\)/.test(appSrc)
+    && /onlyOne = kind === 'mm' \? \(ff\.mm && !ff\.text\) : \(ff\.text && !ff\.mm\)/.test(appSrc)
+    && /offerTrashImportSource\('mm', srcNote\)/.test(appSrc)
+    && /cancelText = '取消'/.test(appSrc)
+    && /cancelText: '保留原笔记'/.test(appSrc));
+
   ok('云端双版本操作与桌面同一套函数（加/移除形态、两向重建、导入来源）',
     /function addMindmapForm/.test(appSrc) && /function addTextForm/.test(appSrc)
     && /function rebuildMapFromText/.test(appSrc) && /function rebuildTextFromMap/.test(appSrc)
