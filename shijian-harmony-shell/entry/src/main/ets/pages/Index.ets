@@ -1,4 +1,5 @@
 import { webview } from '@kit.ArkWeb';
+import { window } from '@kit.ArkUI';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { fileIo } from '@kit.CoreFileKit';
@@ -119,6 +120,28 @@ const INJECT_SCRIPTS: Array<ScriptItem> = [{
 
 /* 原生侧 JSProxy：页面把 blob 的 base64 交回来，解码写入 Download 目录。 */
 class ShellBridge {
+  /* 导图页按钮切横屏、退出导图恢复竖屏。固定方向不受旋转锁影响，符合
+     「点按钮才转」的预期；页面切走时 web 侧会显式传 portrait 复位。 */
+  setOrientation(mode: string): void {
+    try {
+      const stage = AppStorage.get<window.WindowStage>('sjWindowStage');
+      if (!stage) {
+        hilog.error(DOMAIN, TAG, 'setOrientation no window stage');
+        return;
+      }
+      const win: window.Window = stage.getMainWindowSync();
+      const want: window.Orientation = String(mode) === 'landscape'
+        ? window.Orientation.LANDSCAPE : window.Orientation.PORTRAIT;
+      win.setPreferredOrientation(want, (err: BusinessError) => {
+        if (err.code) hilog.error(DOMAIN, TAG, 'setOrientation failed: %{public}s', err.message);
+        else hilog.info(DOMAIN, TAG, 'setOrientation ok: %{public}s', String(mode));
+      });
+    } catch (error) {
+      hilog.error(DOMAIN, TAG, 'setOrientation error: %{public}s',
+        (error as BusinessError).message);
+    }
+  }
+
   saveBlob(name: string, b64: string, dir: string): void {
     if (!b64) {
       hilog.error(DOMAIN, TAG, 'saveBlob empty: %{public}s', name);
@@ -255,7 +278,7 @@ struct Index {
             } catch (_) {}
             try {
               this.controller.registerJavaScriptProxy(
-                this.bridge, 'SJShell', ['saveBlob'], []
+                this.bridge, 'SJShell', ['saveBlob', 'setOrientation'], []
               );
               this.proxyReady = true;
               hilog.info(DOMAIN, TAG, 'jsproxy ready dir=%{public}s', DOWNLOAD_DIR);

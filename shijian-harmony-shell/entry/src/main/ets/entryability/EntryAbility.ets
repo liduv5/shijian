@@ -27,6 +27,8 @@ export default class EntryAbility extends UIAbility {
   }
 
   onWindowStageCreate(windowStage: window.WindowStage): void {
+    /* 导图页旋转按钮经 JSProxy 调 setPreferredOrientation，桥接侧从这里取窗口。 */
+    AppStorage.setOrCreate('sjWindowStage', windowStage);
     windowStage.loadContent('pages/Index', (err) => {
       if (err.code) {
         hilog.error(DOMAIN, TAG, 'loadContent failed: %{public}s', JSON.stringify(err));

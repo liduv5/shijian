@@ -2112,6 +2112,17 @@ console.log('\n思维导图笔记（2026-12-16）');
     /\.mm-bar \{[\s\S]{0,160}max-width: var\(--doc-col, 880px\)/.test(css)
     && /body\.sj-note-edit\.nav-sb-collapse \.mm-bar \{[\s\S]{0,160}max-width: min\(calc\(100% - 2 \* clamp\(180px, 12\.5vw, 300px\)\), 1180px\)/.test(css));
   const mmUi = fs.readFileSync(path.join(ROOT, 'mindmap-ui.js'), 'utf8');
+  ok('手机导图横屏按钮：桥接优先、退出导图复位、桌面隐藏',
+    /id="mmRotateBtn"/.test(mmUi)
+    && /function setOrientation\(mode, onFail\)/.test(mmUi)
+    && /window\.SJShell\.setOrientation\(mode\)/.test(mmUi)
+    && /function restoreOrientation\(\)/.test(mmUi)
+    && /function close\(\) \{\n    restoreOrientation\(\);/.test(mmUi)
+    && /\.mm-rotate-btn \{[\s\S]{0,200}position: absolute/.test(css)
+    && /\.mm-rotate-btn \{ display: none; \}/.test(css));
+  ok('鸿蒙壳已注册 setOrientation 旋转桥接',
+    /setOrientation\(mode: string\): void/.test(fs.readFileSync(path.join(ROOT, '..', '..', 'shijian-harmony-shell', 'entry', 'src', 'main', 'ets', 'pages', 'Index.ets'), 'utf8'))
+    && /'saveBlob', 'setOrientation'/.test(fs.readFileSync(path.join(ROOT, '..', '..', 'shijian-harmony-shell', 'entry', 'src', 'main', 'ets', 'pages', 'Index.ets'), 'utf8')));
   ok('脑图分支间距可调：滑杆 + 预设 + 本机记忆 + 动态 setThemeConfig',
     /data-mm="gap"/.test(mmUi)
     && /\.mm-gap-pop \{[\s\S]{0,160}position: absolute/.test(css)

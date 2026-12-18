@@ -62,6 +62,7 @@
   let drag = null;
   let dragRaf = 0;
   let syncRaf = 0;
+  let landscape = false;
   /* 阅读态 / 编辑态：脑图和普通笔记一样「先读后写」——打开先只读画布
      （可平移缩放、不出工具条和手柄），点顶栏铅笔才进编辑态。 */
   let editing = false;
@@ -126,6 +127,39 @@
     return loading;
   }
 
+  /* 手机导图临时横屏：鸿蒙壳走 SJShell 桥接，普通浏览器尝试 screen.orientation。
+      只作用于导图，退出导图时 restoreOrientation() 复位竖屏。 */
+  function setOrientation(mode, onFail) {
+    if (window.SJShell && typeof window.SJShell.setOrientation === 'function') {
+      window.SJShell.setOrientation(mode);
+      return;
+    }
+    const so = window.screen && window.screen.orientation;
+    if (so && typeof so.lock === 'function') {
+      try { Promise.resolve(so.lock(mode)).catch(() => { if (onFail) onFail(); }); return; } catch (_) {}
+    }
+    if (onFail) onFail();
+  }
+  function syncRotateButton() {
+    const rb = pane && pane.querySelector('#mmRotateBtn');
+    if (!rb) return;
+    rb.textContent = landscape ? '竖屏' : '横屏';
+    rb.setAttribute('aria-label', landscape ? '恢复竖屏' : '横屏显示');
+    rb.setAttribute('aria-pressed', landscape ? 'true' : 'false');
+  }
+  function toggleRotate() {
+    const want = landscape ? 'portrait' : 'landscape';
+    setOrientation(want, () => { toast('当前环境不支持自动旋转，请手动旋转设备'); });
+    landscape = want === 'landscape';
+    syncRotateButton();
+  }
+  function restoreOrientation() {
+    if (!landscape) return;
+    setOrientation('portrait');
+    landscape = false;
+    syncRotateButton();
+  }
+
   /* ---------------- 画布 DOM（首次打开时建一次） ---------------- */
   function buildPane() {
     if (pane) return pane;
@@ -162,6 +196,7 @@
       + '<button type="button" class="mm-gap-reset hidden" id="mmGapReset">清除手动拖拽间距</button>'
       + '<div class="mm-gap-tip">这里统一调整所有间距；拖画布上节点之间的圆点可单独固定某一组，不受滑杆影响（双击圆点恢复跟随）</div>'
       + '</div>'
+      + '<button type="button" class="mm-rotate-btn" id="mmRotateBtn" aria-label="横屏显示" aria-pressed="false">横屏</button>'
       + '<div class="mm-stage" id="mmStage"><div class="mm-loading">正在加载脑图…</div></div>'
       + '<div class="mm-overlay hidden" id="mmOverlay" aria-hidden="true">'
       + '<div class="mm-resize-h hidden" id="mmResizeH" title="左右拖动调整节点宽度（双击恢复自适应）"><span class="mm-resize-grip"></span></div>'
@@ -172,6 +207,8 @@
     hostEl.appendChild(pane);
     stage = pane.querySelector('#mmStage');
     fileInput = pane.querySelector('.mm-file');
+    const rb = pane.querySelector('#mmRotateBtn');
+    if (rb) rb.addEventListener('click', toggleRotate);
     btnUndo = pane.querySelector('[data-mm="undo"]');
     btnRedo = pane.querySelector('[data-mm="redo"]');
     gapPop = pane.querySelector('#mmGapPop');
@@ -849,6 +886,7 @@
   }
 
   function close() {
+    restoreOrientation();
     flush();
     openToken++;
     if (flushTimer) { clearTimeout(flushTimer); flushTimer = 0; }

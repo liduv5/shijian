@@ -5092,6 +5092,26 @@ body.sj-mm-note .editor-body { background: var(--bg); }
    block 滚动容器把画布撑高，看起来像自动往下滚。 */
 body.sj-mm-note .editor-body,
 body.sj-note-open.sj-mm-note .editor-body { display: flex; overflow: hidden; }
+/* 手机导图横屏按钮：阅读态与编辑态都在，桌面隐藏 */
+.mm-rotate-btn {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  z-index: 8;
+  height: 30px;
+  padding: 0 11px;
+  border: 1px solid var(--border);
+  border-radius: 15px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 500;
+  box-shadow: var(--shadow-sm);
+}
+@media (min-width: 981px) {
+  .mm-rotate-btn { display: none; }
+}
+
 body.sj-mm-note:not(.sj-note-edit) .mm-bar,
 body.sj-mm-note:not(.sj-note-edit) .mm-tip { display: none; }
 body.sj-mm-note:not(.sj-note-edit) .mm-overlay { display: none; }

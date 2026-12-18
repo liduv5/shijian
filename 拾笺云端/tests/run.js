@@ -2639,6 +2639,14 @@ console.log('\n思维导图笔记（2026-12-16）');
     && /\.mm-gap-pop \{[\s\S]{0,160}position: absolute/.test(styleSrc)
     && /mm-gap-pop/.test(fs.readFileSync(path.join(CLOUD, 'mindmap-ui.js'), 'utf8'))
     && /data-mm="gap"/.test(fs.readFileSync(path.join(CLOUD, 'mindmap-ui.js'), 'utf8')));
+  ok('云端手机导图横屏按钮：桥接优先、退出导图复位、桌面隐藏',
+    /id="mmRotateBtn"/.test(fs.readFileSync(path.join(CLOUD, 'mindmap-ui.js'), 'utf8'))
+    && /function setOrientation\(mode, onFail\)/.test(fs.readFileSync(path.join(CLOUD, 'mindmap-ui.js'), 'utf8'))
+    && /window\.SJShell\.setOrientation\(mode\)/.test(fs.readFileSync(path.join(CLOUD, 'mindmap-ui.js'), 'utf8'))
+    && /function restoreOrientation\(\)/.test(fs.readFileSync(path.join(CLOUD, 'mindmap-ui.js'), 'utf8'))
+    && /function close\(\) \{\n    restoreOrientation\(\);/.test(fs.readFileSync(path.join(CLOUD, 'mindmap-ui.js'), 'utf8'))
+    && /\.mm-rotate-btn \{[\s\S]{0,200}position: absolute/.test(styleSrc)
+    && /\.mm-rotate-btn \{ display: none; \}/.test(styleSrc));
   ok('云端脑图支持拖拽改节点宽度 / 拖节点间圆点单独固定间距（全层级、绝对像素）',
     (() => {
       const ui = fs.readFileSync(path.join(CLOUD, 'mindmap-ui.js'), 'utf8');
