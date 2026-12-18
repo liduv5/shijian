@@ -596,7 +596,8 @@
      画布本身在 mindmap-ui.js（两端共用），这里只做几处接线。 */
   /* ---------------- 双形态笔记（2026-12-18） ----------------
      一篇笔记可以只有文字版、只有导图版，或两种都有（content 外层包 sj-dual-note）。
-     activeForm 是当前视图状态（双版本打开默认文字版），不写进笔记内容。 */
+     activeForm 是本机视图状态（记在 localStorage，首次打开默认文字版），不写进笔记内容。 */
+  const FORM_PREF_KEY = 'sj_note_form_pref_v1';
   let activeForm = 'text';
   function formOf(note) {
     const C = window.SJMindMapCore;
@@ -615,12 +616,22 @@
     if (C && C.mmContentOf) return C.mmContentOf(raw);
     return (C && C.isMindmapContent && C.isMindmapContent(raw)) ? raw : '';
   }
+  function formPrefRead() {
+    try { return JSON.parse(localStorage.getItem(FORM_PREF_KEY) || '{}') || {}; } catch (_) { return {}; }
+  }
+  function setFormPref(id, form) {
+    try {
+      const m = formPrefRead();
+      m[String(id)] = form === 'mm' ? 'mm' : 'text';
+      localStorage.setItem(FORM_PREF_KEY, JSON.stringify(m));
+    } catch (_) {}
+  }
   function resolveActiveForm(note) {
     const f = formOf(note);
     if (!f.mm) return 'text';
     if (!f.text) return 'mm';
-    /* 双版本打开默认显示文字版（不记上次选择） */
-    return 'text';
+    /* 双版本：首次打开默认文字版，之后记住上次看的版本 */
+    return formPrefRead()[String(note.id)] === 'mm' ? 'mm' : 'text';
   }
   /* 当前正文是否正以导图形态展示：纯导图，或双形态里选中了导图版 */
   function isMindmapNote(n) {
@@ -761,14 +772,14 @@
         const rp = $('#richPane');
         if (rp) rp.setAttribute('contenteditable', 'true');
         if (EDIT_BAR) EDIT_BAR.classList.add('hidden');
-        mountTitle();
-      } else {
-        setNoteMode(edit ? 'edit' : 'read', null, { focus: false });
+        if (window.SJRemount) window.SJRemount();
+      } else if (window.SJSetNoteMode) {
+        window.SJSetNoteMode(edit ? 'edit' : 'read', null, { focus: false });
       }
       noteModeId = String(note.id);
     }
     renderFormBar(note);
-    mountTitle();
+    if (window.SJRemount) window.SJRemount();
     syncCollapse();
     renderList();
     wordCount();
@@ -785,6 +796,7 @@
     const cur = currentNote();
     if (!cur) return;
     activeForm = form === 'mm' ? 'mm' : 'text';
+    if (cur.id !== DRAFT_ID) setFormPref(cur.id, activeForm);
     applyActiveFormView(cur);
   }
 
@@ -831,6 +843,7 @@
     cur.format = 'rich';
     cur.updatedAt = Date.now();
     activeForm = 'mm';
+    if (cur.id !== DRAFT_ID) setFormPref(cur.id, 'mm');
     const edit = document.body.classList.contains('sj-note-edit');
     const widen = !NARROW();
     if (window.SJMindMap) {
@@ -868,6 +881,7 @@
     cur.content = C.wrapDual(html, mm);
     cur.format = 'rich';
     cur.updatedAt = Date.now();
+    if (cur.id !== DRAFT_ID) setFormPref(cur.id, activeForm);
     markDirty();
     await saveNow();
     renderFormBar(cur);
@@ -966,10 +980,11 @@
     if (kind === 'text') {
       cur.content = C.mmContentOf(cur.content);
       activeForm = 'mm';
-      } else {
+    } else {
       cur.content = C.textHtmlOf(cur.content) || '<p><br></p>';
       activeForm = 'text';
-      }
+    }
+    if (cur.id !== DRAFT_ID) setFormPref(cur.id, activeForm);
     cur.format = 'rich';
     cur.updatedAt = Date.now();
     markDirty();

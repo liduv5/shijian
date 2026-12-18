@@ -2225,9 +2225,10 @@ console.log('\n双形态笔记（2026-12-18）');
     && /function rebuildMapFromText/.test(js) && /function rebuildTextFromMap/.test(js)
     && /function removeForm/.test(js) && /function pickFormSource/.test(js)
     && /用文字版重建导图版/.test(js) && /用导图版重建文字版/.test(js));
-  ok('双版本打开默认显示文字版（形态不写入笔记正文）',
-    /function resolveActiveForm\(note\) \{[\s\S]{0,260}return 'text';/.test(js)
-    && !/FORM_PREF_KEY|setFormPref/.test(js)
+  ok('双版本首次打开默认文字版、之后记住上次看的版本（形态不写入笔记正文）',
+    /function resolveActiveForm\(note\) \{[\s\S]{0,300}formPrefRead\(\)\[String\(note\.id\)\] === 'mm' \? 'mm' : 'text'/.test(js)
+    && /function switchActiveForm[\s\S]{0,600}setFormPref\(cur\.id, activeForm\)/.test(js)
+    && /function addMindmapForm[\s\S]{0,1800}setFormPref\(cur\.id, 'mm'\)/.test(js)
     && !/localStorage/.test(C.wrapDual.toString()));
   ok('阅读模式形态条：单形态不显示，双版本只留文字版/导图版切换',
     /function renderFormBar\(note\) \{[\s\S]{0,700}if \(!editing && !f\.dual\)/.test(js)
