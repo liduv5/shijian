@@ -790,27 +790,41 @@ mark { background: rgba(255, 193, 7, .42); color: inherit; border-radius: 2px; p
   white-space: nowrap;
 }
 
-/* 列表 / 卡片形态徽标：纯图文默认形态不标识；纯导图=实底，双版本=描边 */
+/* 列表 / 卡片形态图标：纯图文默认形态不显示；纯导图=蓝色分支，双版本=琥珀文字页 + 蓝色导图块叠加 */
 .note-kind {
   flex: none;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  width: 17px;
   height: 17px;
-  padding: 0 5px;
-  border-radius: 4px;
-  font-size: 11px;
-  font-weight: 500;
-  line-height: 1;
-  letter-spacing: .02em;
-  white-space: nowrap;
-  color: var(--accent);
-  background: var(--accent-soft, rgba(0, 0, 0, .06));
+  line-height: 0;
 }
-.note-kind.dual {
-  background: transparent;
-  box-shadow: inset 0 0 0 1px var(--accent-line, rgba(0, 0, 0, .25));
+.note-kind svg { width: 15px; height: 15px; display: block; overflow: visible; }
+.note-kind.mm { color: #2f6ee0; }
+.note-kind .k-blue { fill: #2f6ee0; stroke: none; }
+.note-kind .k-amber { stroke: #d9901f; }
+.note-kind .k-white { stroke: #fff; }
+/* 列表 / 卡片原有 svg 规则会把图标染成星标金、改小到 12px：这里按更高特异性还原图标自身配色与尺寸 */
+.note-card-title .note-kind svg,
+.home-card-title .note-kind svg,
+.tree-note-title .note-kind svg,
+.recent-item .note-kind svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  color: inherit;
+  fill: none;
+  stroke: none;
 }
-/* .note-card-title span / .home-card-title span 是给标题用的 flex:1，徽标不能被拉伸 */
+.note-card-title .note-kind.mm svg,
+.home-card-title .note-kind.mm svg,
+.tree-note-title .note-kind.mm svg,
+.recent-item .note-kind.mm svg { stroke: currentColor; }
+html[data-theme="dark"] .note-kind.mm { color: #5b99f7; }
+html[data-theme="dark"] .note-kind .k-blue { fill: #4b8df5; }
+html[data-theme="dark"] .note-kind .k-amber { stroke: #e8ad4e; }
+/* .note-card-title span / .home-card-title span 是给标题用的 flex:1，图标容器不能被拉伸 */
 .note-card-title .note-kind,
 .home-card-title .note-kind,
 .tree-note-title .note-kind,

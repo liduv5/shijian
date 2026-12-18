@@ -2741,15 +2741,18 @@ console.log('\n双形态笔记（2026-12-18）');
   ok('顶栏删除按钮区分双版本当前形态：文字版删文字版、导图版删导图版，单形态才删整篇',
     /if \(formOf\(note\)\.dual\) \{ confirmRemoveForm\(activeForm === 'mm' \? 'mm' : 'text'\); return; \}/.test(appSrc)
     && /dtip = f\.dual \? \(activeForm === 'mm' \? '删除导图版' : '删除文字版'\) : '删除笔记'/.test(appSrc));
-  ok('列表与卡片形态标识：纯图文不标，纯导图标「导图版」、双版本标「双版本」（树行/最近/卡片/首页）',
-    /function noteKindBadge\(n\) \{[\s\S]{0,400}if \(!f\.mm\) return ''/.test(appSrc)
-    && /双版本：文字版 \+ 导图版">双版本</.test(appSrc)
-    && /纯导图笔记">导图版</.test(appSrc)
+  ok('列表与卡片形态标识：纯图文不标，纯导图、双版本用彩色图标（树行/最近/卡片/首页）',
+    /function noteKindBadge\(n\) \{[\s\S]{0,300}if \(!f\.mm\) return ''/.test(appSrc)
+    && /aria-label="双版本：文字版 \+ 导图版"/.test(appSrc)
+    && /aria-label="纯导图笔记"/.test(appSrc)
+    && /class="note-kind dual"[\s\S]{0,160}KIND_DUAL_SVG/.test(appSrc)
+    && /class="note-kind mm"[\s\S]{0,160}KIND_MM_SVG/.test(appSrc)
     && /\$\{noteKindBadge\(n\)\}<\/span>`;/.test(appSrc)
     && /<span class="recent-title">[\s\S]{0,180}\$\{noteKindBadge\(n\)\}/.test(appSrc)
     && /<span>\$\{escapeHtml\(n\.title \|\| '无标题笔记'\)\}<\/span>\s*\$\{noteKindBadge\(n\)\}\s*<\/div>/.test(appSrc)
     && /<span>\$\{escapeHtml\(n\.title \|\| '无标题笔记'\)\}<\/span>\$\{noteKindBadge\(n\)\}<\/div>/.test(appSrc)
-    && /\.note-kind \{/.test(styleSrc) && /\.note-kind\.dual \{/.test(styleSrc));
+    && /\.note-kind \{/.test(styleSrc) && /\.note-kind\.mm \{ color: #2f6ee0; \}/.test(styleSrc)
+    && /\.note-kind \.k-blue \{ fill: #2f6ee0;/.test(styleSrc));
   ok('云端 applyActiveFormView 经 window 桥接调用 syncCollapse（不直接引用内层函数）',
     /function applyActiveFormView[\s\S]{0,1600}typeof window\.SJSyncCollapse === 'function'/.test(appSrc)
     && !/function applyActiveFormView[\s\S]{0,1600}\n    syncCollapse\(\);/.test(appSrc));

@@ -678,12 +678,14 @@
   }
   /* 列表 / 卡片上的形态标识：纯图文是默认形态，不标识；纯导图、双版本各给一枚小徽标。
      分类树、最近笔记、卡片列表、首页网格四处共用，文案和样式保持一致。 */
+  const KIND_MM_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.6" y="9" width="8.2" height="6.4" rx="1.9"/><path d="M10.8 12.2h3M13.8 12.2l3.4-5.2M13.8 12.2l3.4 5.2"/><circle cx="18.8" cy="5.6" r="2" fill="currentColor" stroke="none"/><circle cx="18.8" cy="18.8" r="2" fill="currentColor" stroke="none"/></svg>';
+  const KIND_DUAL_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect class="k-amber" x="2.4" y="2.6" width="12.4" height="15.4" rx="2.4" fill="none" stroke-width="2"/><path class="k-amber" d="M5.4 7h5.8M5.4 10.4h5.8M5.4 13.8h3.2" fill="none" stroke-width="1.8" stroke-linecap="round"/><rect class="k-blue" x="9.6" y="9" width="12" height="12.4" rx="3.1"/><path class="k-white" d="M12.5 15.2h3.1M15.6 15.2l2.2-2.4M15.6 15.2l2.2 2.4" fill="none" stroke-width="1.7" stroke-linecap="round"/><circle cx="18.6" cy="12.1" r="1.1" fill="#fff"/><circle cx="18.6" cy="18.3" r="1.1" fill="#fff"/></svg>';
   function noteKindBadge(n) {
     const f = formOf(n);
     if (!f.mm) return '';
     return f.text
-      ? '<span class="note-kind dual" data-tip="双版本：文字版 + 导图版">双版本</span>'
-      : '<span class="note-kind mm" data-tip="纯导图笔记">导图版</span>';
+      ? '<i class="note-kind dual" role="img" aria-label="双版本：文字版 + 导图版" data-tip="双版本：文字版 + 导图版">' + KIND_DUAL_SVG + '</i>'
+      : '<i class="note-kind mm" role="img" aria-label="纯导图笔记" data-tip="纯导图笔记">' + KIND_MM_SVG + '</i>';
   }
   function textTreeFromHtml(html, title) {
     const C = window.SJMindMapCore;
