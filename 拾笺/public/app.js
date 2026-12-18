@@ -984,33 +984,6 @@
     toast(kind === 'text' ? '已移除文字版' : '已移除导图版');
   }
 
-  async function createDualNote(categoryId) {
-    if (!window.SJMindMap || !window.SJMindMapCore) { toast('脑图组件未加载'); return; }
-    await saveNow();
-    if (draftSaving) await draftSaving;
-    let target = categoryId;
-    if (target === undefined) {
-      target = state.categories.some((c) => c.id === state.selCat) ? state.selCat : null;
-    }
-    try {
-      const content = window.SJMindMapCore.wrapDual('<p><br></p>', mindmapFreshContent());
-      const note = await api('/api/notes', {
-        method: 'POST',
-        body: { title: '未命名笔记', content, format: 'rich', categoryId: target, tags: [], starred: false },
-      });
-      const s2 = await api('/api/state');
-      syncNotesAfterCreate(s2.notes);
-      setFormPref(note.id, 'text');
-      activeForm = 'text';
-      renderTree();
-      renderList();
-      renderTags();
-      openNote(note.id, { startEdit: true });
-      closeDrawer();
-    } catch (e) {
-      toast('新建双版本笔记失败：' + e.message);
-    }
-  }
   function mindmapFreshContent() {
     return window.SJMindMapCore
       ? window.SJMindMapCore.buildContent(window.SJMindMapCore.blankTree('中心主题'))
@@ -7536,15 +7509,9 @@ window.addEventListener('hashchange', () => {
     }
   });
 
-  /* 新建入口：默认文字版，另提供仅导图 / 双版本（文字 + 导图） */
-  $('#newNoteBtn').addEventListener('click', (e) => {
-    const r = e.currentTarget.getBoundingClientRect();
-    showCtx(r.right + 8, r.top, [
-      { label: '新建文字笔记（默认）', icon: I.doc, onClick: () => createNote() },
-      { label: '新建思维导图（仅导图）', icon: I.doc, onClick: () => createMindmapNote() },
-      { label: '新建双版本（文字 + 导图）', icon: I.doc, onClick: () => createDualNote() },
-    ]);
-  });
+  /* 新建入口：+ 直接新建文字笔记（进页后用「＋ 导图版」切换/添加形态）；
+     仅导图仍走侧栏/底部的脑图按钮。 */
+  $('#newNoteBtn').addEventListener('click', () => createNote());
   const NEW_MIND_BTN = $('#newMindBtn');
   if (NEW_MIND_BTN) NEW_MIND_BTN.addEventListener('click', () => createMindmapNote());
   bindFormBar();

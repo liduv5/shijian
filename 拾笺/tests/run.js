@@ -2216,9 +2216,10 @@ console.log('\n双形态笔记（2026-12-18）');
     /id="noteFormBar"/.test(html)
     && /\.note-form-bar \{/.test(css) && /\.nf-tab\.on \{/.test(css)
     && /\.nf-more \{/.test(css) && /\.nf-pick-item \{/.test(css));
-  ok('桌面新建入口三选一：文字笔记默认 / 仅导图 / 双版本',
-    /新建文字笔记（默认）/.test(js) && /新建思维导图（仅导图）/.test(js)
-    && /新建双版本（文字 \+ 导图）/.test(js) && /function createDualNote/.test(js));
+  ok('桌面新建入口：+ 直接新建文字版，脑图按钮仍新建仅导图（不在入口摆形态菜单）',
+    /\$\('#newNoteBtn'\)\.addEventListener\('click', \(\) => createNote\(\)\)/.test(js)
+    && /NEW_MIND_BTN\.addEventListener\('click', \(\) => createMindmapNote\(\)\)/.test(js)
+    && /id="newMindBtn"/.test(html) && !/新建双版本/.test(js));
   ok('双版本操作：文内加形态、两向手动重建、移除与确认框',
     /function addMindmapForm/.test(js) && /function addTextForm/.test(js)
     && /function rebuildMapFromText/.test(js) && /function rebuildTextFromMap/.test(js)

@@ -328,7 +328,10 @@
       /* 普通段落：挂在当前标题下面当一条子节点，不丢内容 */
       items.push({ depth: headingDepth >= 0 ? headingDepth + 1 : 0, text });
     }
-    if (!items.length) return blankTree('思维导图');
+    if (!items.length) {
+      const rt0 = rootTitle != null && String(rootTitle).trim() ? (cleanText(rootTitle) || '思维导图') : '思维导图';
+      return blankTree(rt0);
+    }
 
     const virtual = { data: { text: '' }, children: [] };
     const stack = [{ depth: -1, node: virtual }];

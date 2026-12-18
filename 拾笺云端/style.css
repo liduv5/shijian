@@ -3695,11 +3695,9 @@ html[data-theme="light"] .pwd-tip { background: var(--accent-solid, var(--accent
     opacity: 1; pointer-events: auto;
     transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(1);
   }
-  /* 四项沿加号左上方圆弧分布：新建笔记偏上、双版本次之、仅导图、随手记偏左。
-     圆 50 + 下方文字标签占高 78，相邻项水平或垂直至少错开一个标签高度，才不会互相压住。 */
+  /* 三项沿加号左上方圆弧分布：新建笔记偏上、仅导图居中、随手记偏左。 */
   .sj-fab-item[data-act="new"] { --dx: -8px; --dy: -152px; transition-delay: .02s; }
-  .sj-fab-item[data-act="dual"] { --dx: -84px; --dy: -130px; transition-delay: .04s; }
-  .sj-fab-item[data-act="mindmap"] { --dx: -146px; --dy: -82px; transition-delay: .06s; }
+  .sj-fab-item[data-act="mindmap"] { --dx: -146px; --dy: -82px; transition-delay: .04s; }
   .sj-fab-item[data-act="quick"] { --dx: -142px; --dy: -4px; transition-delay: .08s; }
   .sj-fab-item-ico {
     width: 50px; height: 50px; border-radius: 50%;

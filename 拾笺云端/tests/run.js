@@ -1196,7 +1196,7 @@ ok('右下加号径向散开「新建笔记 / 随手记」菜单，替代底部 
   /FAB\.addEventListener\('click', toggleFabMenu\)/.test(appSrc) &&
   /if \(!fabOpen \|\| fabJustOpened\) return;/.test(appSrc) &&
   /if \(FABMENU && FABMENU\.contains\(e\.target\)\) return;/.test(appSrc) &&
-  /const act = el\.dataset\.act;[\s\S]{0,200}if \(act === 'new'\) createNote\(\);[\s\S]{0,200}act === 'dual'[\s\S]{0,160}act === 'quick'/.test(appSrc) &&
+  /const act = el\.dataset\.act;[\s\S]{0,200}if \(act === 'new'\) createNote\(\);[\s\S]{0,200}act === 'mindmap'[\s\S]{0,160}act === 'quick'/.test(appSrc) &&
   /* guard 用加号而非已删的 tabbar，否则整块首页逻辑不执行 */
   /const FAB = \$\('#sjFab'\), DETAIL = \$\('#sjDetailBar'\);[\s\S]{0,80}if \(!FAB\) return;/.test(appSrc));
 
@@ -2722,14 +2722,15 @@ console.log('\n双形态笔记（2026-12-18）');
     && /\.note-form-bar \{/.test(styleSrc) && /\.nf-tab\.on \{/.test(styleSrc)
     && /\.nf-more \{/.test(styleSrc) && /\.nf-pick-item \{/.test(styleSrc)
     && /\.nf-hint \{ display: none; \}/.test(styleSrc));
-  ok('云端 FAB 四项：新建笔记 / 新建脑图 / 双版本 / 随手记，坐标齐全',
+  ok('云端 FAB 三项：新建笔记 / 新建脑图 / 随手记，坐标齐全（不在入口摆形态菜单）',
     /data-act="new"/.test(indexSrc) && /data-act="mindmap"/.test(indexSrc)
-    && /data-act="dual"/.test(indexSrc) && /data-act="quick"/.test(indexSrc)
-    && /\.sj-fab-item\[data-act="dual"\] \{ --dx:/.test(styleSrc)
-    && /act === 'dual'/.test(appSrc));
-  ok('云端新建双版本在手机窄屏直接进编辑态（与新建脑图一致）',
-    /window\.SJSetNoteMode = setNoteMode;/.test(appSrc)
-    && /if \(NARROW\(\) && typeof window\.SJSetNoteMode === 'function'\) window\.SJSetNoteMode\('edit', null, \{ focus: false \}\);/.test(appSrc));
+    && /data-act="quick"/.test(indexSrc) && !/data-act="dual"/.test(indexSrc)
+    && /\.sj-fab-item\[data-act="mindmap"\] \{ --dx:/.test(styleSrc)
+    && /act === 'mindmap'/.test(appSrc));
+  ok('云端新建入口：+ 直接新建文字版，脑图按钮仍新建仅导图',
+    /\$\('#newNoteBtn'\)\.addEventListener\('click', \(\) => createNote\(\)\)/.test(appSrc)
+    && /NEW_MIND_BTN\.addEventListener\('click', \(\) => createMindmapNote\(\)\)/.test(appSrc)
+    && !/新建双版本/.test(appSrc));
   ok('云端双版本操作与桌面同一套函数（加/移除形态、两向重建、导入来源）',
     /function addMindmapForm/.test(appSrc) && /function addTextForm/.test(appSrc)
     && /function rebuildMapFromText/.test(appSrc) && /function rebuildTextFromMap/.test(appSrc)
