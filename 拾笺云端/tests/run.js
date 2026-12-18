@@ -15,7 +15,7 @@ const crypto = require('crypto');
 
 const CLOUD = path.join(__dirname, '..');
 const DESKTOP = path.join(CLOUD, '..', '拾笺');
-const BUILD = '2026-12-16-006';
+const BUILD = '2026-12-18-001';
 const SC = 'X4WPKTHLIN';
 const SHARED = ['export.js', 'sjplus.js', 'sjplus.css', 'backlinks.js', 'conflict.js', 'diffview.js', 'fts.js',
   /* 2026-11-26：富文本⇄Markdown 的内核也收成两端一份，
@@ -1196,7 +1196,7 @@ ok('右下加号径向散开「新建笔记 / 随手记」菜单，替代底部 
   /FAB\.addEventListener\('click', toggleFabMenu\)/.test(appSrc) &&
   /if \(!fabOpen \|\| fabJustOpened\) return;/.test(appSrc) &&
   /if \(FABMENU && FABMENU\.contains\(e\.target\)\) return;/.test(appSrc) &&
-  /const act = el\.dataset\.act;[\s\S]{0,120}if \(act === 'new'\) createNote\(\);[\s\S]{0,80}act === 'quick'/.test(appSrc) &&
+  /const act = el\.dataset\.act;[\s\S]{0,200}if \(act === 'new'\) createNote\(\);[\s\S]{0,200}act === 'dual'[\s\S]{0,160}act === 'quick'/.test(appSrc) &&
   /* guard 用加号而非已删的 tabbar，否则整块首页逻辑不执行 */
   /const FAB = \$\('#sjFab'\), DETAIL = \$\('#sjDetailBar'\);[\s\S]{0,80}if \(!FAB\) return;/.test(appSrc));
 
@@ -1313,7 +1313,8 @@ ok('编辑面只有 richPane 一个', !/id="mdPane"/.test(indexSrc) && !/id="pre
   && /id="richPane"/.test(indexSrc) && !/\$\('#mdPane'\)/.test(appSrc));
 ok('存储层单一化：正文恒为富文本，无 md 渲染分支',
   /function noteHtml\(/.test(appSrc)
-  && /normalizeRich\(DOMPurify\.sanitize\(c\)\)/.test(appSrc)
+  && /textHtmlOf/.test(appSrc)
+  && /normalizeRich\(DOMPurify\.sanitize\(/.test(appSrc)
   && !/note\.format === 'rich'/.test(appSrc));
 /* 手机端上色时 Chrome 会把 caret-color 一起写进 span；桌面端没有自绘光标，
    这条样式同步过去就是「光标隐形」。载入即抹掉，别再往外带。 */
@@ -1379,7 +1380,7 @@ ok('行距下拉回显当前值（不在预设档就临时补一档）',
   /function syncLhPicker\(\)[\s\S]{0,700}data-temp/.test(appSrc)
   && /tbLhSel\.value = v;/.test(appSrc)
   && /\.tb-select\.is-lh \{ min-width: 42px; \}/.test(styleSrc));
-ok('Markdown 笔记一被编辑即升级为富文本', /note\.content = html;[\s\S]{0,80}note\.format = 'rich';/.test(appSrc));
+ok('Markdown 笔记一被编辑即升级为富文本', /const html = serializeRich\(\);[\s\S]{0,180}note\.format = 'rich';/.test(appSrc));
 ok('新建笔记默认富文本', /categoryId: target, title: '', content: '',[\s\S]{0,120}format: 'rich'/.test(appSrc));
 ok('旧的 textarea 事件已摘掉', !/addEventListener\('input', onMdInput\)/.test(appSrc)
   && !/function onMdInput\(/.test(appSrc));
@@ -2676,6 +2677,66 @@ console.log('\n思维导图笔记（2026-12-16）');
     && /body\.sj-note-open\.sj-mm-note:not\(\.sj-note-edit\) \.sj-note-head \.title-input \{ opacity: 1; \}/.test(styleSrc));
 }
 
+
+/* 双形态笔记（2026-12-18）：与桌面同一份内容协议、同一套形态操作。 */
+console.log('\n双形态笔记（2026-12-18）');
+{
+  const C = require(path.join(CLOUD, 'mindmap-core.js'));
+  const textHtml = '<h1>Git基础命令</h1><p>初始化仓库</p><ul><li>git init</li></ul>';
+  const tree = { data: { text: 'Git基础命令' }, children: [{ data: { text: '常用命令' }, children: [{ data: { text: 'git status' }, children: [] }] }] };
+  const mm = C.buildContent(tree);
+  const dual = C.wrapDual(textHtml, mm);
+  const fText = C.noteForm(textHtml);
+  const fMm = C.noteForm(mm);
+  const fDual = C.noteForm(dual);
+  ok('noteForm 区分纯文字 / 纯导图 / 双版本',
+    fText.text && !fText.mm && !fText.dual
+    && !fMm.text && fMm.mm && !fMm.dual
+    && fDual.text && fDual.mm && fDual.dual);
+  ok('双版本正文以 sj-dual-note 容器开头，含 data-sj-dual="1" 标记',
+    dual.indexOf('<div class="sj-dual-note" data-sj-dual="1">') === 0);
+  const sp = C.splitDual(dual);
+  ok('splitDual / textHtmlOf / mmContentOf 拆分双版本与原文一致',
+    !!sp && sp.textHtml === textHtml && sp.mmContent === mm
+    && C.textHtmlOf(dual) === textHtml && C.mmContentOf(dual) === mm);
+  ok('纯文字笔记 wrapDual 不升级：没拿到导图块就原样返回',
+    C.wrapDual(textHtml, '') === textHtml && C.wrapDual(textHtml, '<p>不是导图</p>') === textHtml);
+  ok('isMindmapContent 排除双版本容器，内核 isMindmapNote 只认纯导图',
+    C.isMindmapContent(mm) && !C.isMindmapContent(dual)
+    && C.isMindmapNote({ content: mm, format: 'rich' })
+    && !C.isMindmapNote({ content: dual, format: 'rich' })
+    && !C.isMindmapNote({ content: textHtml, format: 'rich' }));
+  const text2 = '<p>改过的文字</p>';
+  const mm2 = C.buildContent({ data: { text: '新根' }, children: [] });
+  const r1 = C.replaceTextHtml(dual, text2);
+  const r2 = C.replaceMmContent(dual, mm2);
+  ok('replaceTextHtml / replaceMmContent 只替换各自那一块',
+    C.textHtmlOf(r1) === text2 && C.mmContentOf(r1) === mm
+    && C.textHtmlOf(r2) === textHtml && C.mmContentOf(r2) === mm2);
+  const titled = C.mdToTree('# Git基础命令\n\n## 常用命令\n\n- git status\n', 'Git基础命令');
+  ok('mdToTree 传根标题：单根同名直接提为根，不再套「思维导图」虚拟根',
+    titled.data.text === 'Git基础命令' && titled.children[0].data.text === '常用命令'
+    && C.mdToTree('# 另一标题\n\n- 子项\n', 'Git基础命令').data.text === 'Git基础命令');
+  ok('云端编辑区有形态切换条 DOM 与样式（移动端收紧断点）',
+    /id="noteFormBar"/.test(indexSrc)
+    && /\.note-form-bar \{/.test(styleSrc) && /\.nf-tab\.on \{/.test(styleSrc)
+    && /\.nf-more \{/.test(styleSrc) && /\.nf-pick-item \{/.test(styleSrc)
+    && /\.nf-hint \{ display: none; \}/.test(styleSrc));
+  ok('云端 FAB 四项：新建笔记 / 新建脑图 / 双版本 / 随手记，坐标齐全',
+    /data-act="new"/.test(indexSrc) && /data-act="mindmap"/.test(indexSrc)
+    && /data-act="dual"/.test(indexSrc) && /data-act="quick"/.test(indexSrc)
+    && /\.sj-fab-item\[data-act="dual"\] \{ --dx:/.test(styleSrc)
+    && /act === 'dual'/.test(appSrc));
+  ok('云端新建双版本在手机窄屏直接进编辑态（与新建脑图一致）',
+    /window\.SJSetNoteMode = setNoteMode;/.test(appSrc)
+    && /if \(NARROW\(\) && typeof window\.SJSetNoteMode === 'function'\) window\.SJSetNoteMode\('edit', null, \{ focus: false \}\);/.test(appSrc));
+  ok('云端双版本操作与桌面同一套函数（加/移除形态、两向重建、导入来源）',
+    /function addMindmapForm/.test(appSrc) && /function addTextForm/.test(appSrc)
+    && /function rebuildMapFromText/.test(appSrc) && /function rebuildTextFromMap/.test(appSrc)
+    && /function removeForm/.test(appSrc) && /function pickFormSource/.test(appSrc));
+  ok('云端导出菜单只列当前所看形态',
+    /f\.text && \(!f\.dual \|\| !isMindmapNote\(note\)\)/.test(appSrc));
+}
 /* 编辑器真实行为（DOM shim）：与桌面端共用同一套用例，各自喂自己的源码。 */
 console.log('\n编辑器真实行为（DOM shim）');
 require('../../scripts/editor-test').run(path.join(__dirname, '..', 'app.js'), ok);

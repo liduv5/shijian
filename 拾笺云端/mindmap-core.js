@@ -16,6 +16,11 @@
          直接走 plainText 就能读到节点文字，不需要任何额外索引
      解析失败 / 标记缺失时一律退回普通笔记渲染，旧数据零影响。
 
+   双形态笔记（2026-12-18）：同一篇笔记可以同时带文字版和导图版：
+     <div class="sj-dual-note" data-sj-dual="1"><div class="sj-dual-text">富文本</div>导图标记块</div>
+   只有文字版 = 普通富文本；只有导图版 = 上面原来的单块；两种都有 = 外层容器。
+   容器仍只是一个 content 字符串，索引/同步/加密/历史版本都不用改。
+
    本文件不碰 DOM、不碰网络，Node 与浏览器共用（UMD）。
    ============================================================ */
 (function (root, factory) {
@@ -171,10 +176,95 @@
       + escapeHtml(outlineText(t)) + '</div>';
   }
 
+  /* ---------------- 双形态笔记 ---------------- */
+  const DUAL_CLASS = 'sj-dual-note';
+  const DUAL_TEXT_CLASS = 'sj-dual-text';
+
+  function isDualContent(content) {
+    return typeof content === 'string'
+      && content.indexOf(DUAL_CLASS) >= 0
+      && content.indexOf('data-sj-dual="1"') >= 0
+      && /^<div class="sj-dual-note"/.test(content);
+  }
+
+  /* 只有导图版（不含双形态容器）：原来脑图笔记的判定保持这个口径 */
   function isMindmapContent(content) {
     return typeof content === 'string'
+      && !isDualContent(content)
       && content.indexOf(MARK_CLASS) >= 0
       && /data-mm-b64="/.test(content);
+  }
+
+  /* 拆分双形态容器：文字块直接位于容器开头，导图块是最后一个标记块 */
+  function splitDual(content) {
+    if (!isDualContent(content)) return null;
+    const m = /^<div class="sj-dual-note"[^>]*><div class="sj-dual-text">/.exec(content);
+    if (!m) return null;
+    const mmStart = content.lastIndexOf('<div class="sj-mm-note"');
+    if (mmStart < m[0].length) return null;
+    const mmClose = content.indexOf('</div>', mmStart);
+    if (mmClose < 0) return null;
+    if (content.slice(mmClose + 6) !== '</div>') return null;
+    const mmContent = content.slice(mmStart, mmClose + 6);
+    if (!/data-mm-b64="/.test(mmContent)) return null;
+    const between = content.slice(m[0].length, mmStart);
+    if (!between.endsWith('</div>')) return null;
+    return { textHtml: between.slice(0, -6), mmContent };
+  }
+
+  function wrapDual(textHtml, mmContent) {
+    const mm = String(mmContent || '');
+    if (!isMindmapContent(mm)) return String(textHtml || '');
+    return '<div class="' + DUAL_CLASS + '" data-sj-dual="1"><div class="' + DUAL_TEXT_CLASS + '">'
+      + String(textHtml || '') + '</div>' + mm + '</div>';
+  }
+
+  /* 一篇笔记有哪几种形态：{ text, mm, dual } */
+  function noteForm(content) {
+    if (isDualContent(content)) {
+      return splitDual(content)
+        ? { text: true, mm: true, dual: true }
+        : { text: true, mm: false, dual: false };
+    }
+    const mm = isMindmapContent(content);
+    return { text: !mm, mm, dual: false };
+  }
+
+  function textHtmlOf(content) {
+    if (isDualContent(content)) {
+      const p = splitDual(content);
+      return p ? p.textHtml : '';
+    }
+    if (isMindmapContent(content)) return '';
+    return typeof content === 'string' ? content : '';
+  }
+
+  function mmContentOf(content) {
+    if (isDualContent(content)) {
+      const p = splitDual(content);
+      return p ? p.mmContent : '';
+    }
+    return isMindmapContent(content) ? content : '';
+  }
+
+  /* 把新的文字 HTML 放回笔记：双形态保留导图块；纯文字直接替换 */
+  function replaceTextHtml(content, textHtml) {
+    if (isDualContent(content)) {
+      const p = splitDual(content);
+      if (p) return wrapDual(textHtml, p.mmContent);
+    }
+    if (isMindmapContent(content)) return content;
+    return String(textHtml || '');
+  }
+
+  /* 把新的导图块放回笔记：双形态保留文字块；纯导图直接替换；纯文字则升级为双形态 */
+  function replaceMmContent(content, mmContent) {
+    if (isDualContent(content)) {
+      const p = splitDual(content);
+      if (p) return wrapDual(p.textHtml, mmContent);
+    }
+    if (isMindmapContent(content)) return String(mmContent || content);
+    return wrapDual(String(content || ''), mmContent);
   }
 
   function isMindmapNote(note) {
@@ -201,7 +291,7 @@
        ② 纯列表大纲：只有 - / * / + / 1. 缩进，没有标题
      代码围栏 ``` 内的行不当节点；frontmatter 跳过；空行忽略。
      顶层只有一个节点时它当根；有多个顶层节点时自动套一个「思维导图」根。 */
-  function mdToTree(md) {
+  function mdToTree(md, rootTitle) {
     let body = String(md || '').replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
     if (/^---\n[\s\S]*?\n---\n?/.test(body)) {
       body = body.replace(/^---\n[\s\S]*?\n---\n?/, '');
@@ -250,6 +340,15 @@
       stack[stack.length - 1].node.children.push(node);
       stack.push({ depth, node });
     }
+    /* 可选 rootTitle：文字转导图时用笔记标题当根，避免出现多个顶层节点时
+       硬造一个「思维导图」根。不传该参数时保持原行为（导入 Markdown 用）。 */
+    if (rootTitle != null && String(rootTitle).trim()) {
+      const rt = cleanText(rootTitle) || '思维导图';
+      if (virtual.children.length === 1 && virtual.children[0].data.text === rt) {
+        return normalizeTree(virtual.children[0]);
+      }
+      return normalizeTree({ data: { text: rt }, children: virtual.children });
+    }
     if (virtual.children.length === 1) return normalizeTree(virtual.children[0]);
     return normalizeTree({ data: { text: '思维导图' }, children: virtual.children });
   }
@@ -274,6 +373,16 @@
 
   return {
     MARK_CLASS,
+    DUAL_CLASS,
+    DUAL_TEXT_CLASS,
+    isDualContent,
+    splitDual,
+    wrapDual,
+    noteForm,
+    textHtmlOf,
+    mmContentOf,
+    replaceTextHtml,
+    replaceMmContent,
     MAX_NODES,
     MAX_DEPTH,
     MAX_TEXT,

@@ -824,7 +824,8 @@
     }
     close();
     curNote = note;
-    lastContent = String(note.content || '');
+    /* 双形态笔记：画布只读写导图块，文字块留在原位由 app.js 拼回去 */
+    lastContent = Core.mmContentOf ? Core.mmContentOf(String(note.content || '')) : String(note.content || '');
     dirty = false;
     const my = ++openToken;
     document.body.classList.add('sj-mm-note');
@@ -833,7 +834,7 @@
     el.classList.remove('hidden');
     toggleGapPop(false);
     if (stage) stage.innerHTML = '<div class="mm-loading">正在加载脑图…</div>';
-    const parsed = Core.parseContent(note.content);
+    const parsed = Core.parseContent(lastContent);
     const tree = parsed ? parsed.tree : Core.blankTree('中心主题');
     return ensureAssets()
       .then((kit) => waitLayout().then(() => {

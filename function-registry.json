@@ -1,5 +1,5 @@
 {
-  "count": 77,
+  "count": 81,
   "note": "同名不同实现函数登记表。cause: screen=屏幕自适应, platform=运行时能力/存储, state=状态管理封装, ui=交互/渲染细节",
   "functions": [
     {
@@ -15,12 +15,20 @@
       "cause": "ui"
     },
     {
+      "name": "addMindmapForm",
+      "cause": "ui"
+    },
+    {
       "name": "afterPickCategory",
       "cause": "ui"
     },
     {
       "name": "api",
       "cause": "platform"
+    },
+    {
+      "name": "applyActiveFormView",
+      "cause": "ui"
     },
     {
       "name": "applyDeleteCat",
@@ -92,6 +100,10 @@
     },
     {
       "name": "createCategory",
+      "cause": "ui"
+    },
+    {
+      "name": "createDualNote",
       "cause": "ui"
     },
     {
@@ -224,6 +236,10 @@
     },
     {
       "name": "refreshMetaFor",
+      "cause": "ui"
+    },
+    {
+      "name": "removeForm",
       "cause": "ui"
     },
     {
