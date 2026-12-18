@@ -1032,6 +1032,32 @@ mark { background: rgba(255, 193, 7, .42); color: inherit; border-radius: 2px; p
   white-space: nowrap;
 }
 
+/* 列表 / 卡片形态徽标：纯图文默认形态不标识；纯导图=实底，双版本=描边 */
+.note-kind {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  height: 17px;
+  padding: 0 5px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: .02em;
+  white-space: nowrap;
+  color: var(--accent);
+  background: var(--accent-soft, rgba(0, 0, 0, .06));
+}
+.note-kind.dual {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--accent-line, rgba(0, 0, 0, .25));
+}
+/* .note-card-title span / .home-card-title span 是给标题用的 flex:1，徽标不能被拉伸 */
+.note-card-title .note-kind,
+.home-card-title .note-kind,
+.tree-note-title .note-kind,
+.recent-item .note-kind { flex: none; }
+
 .list-empty {
   text-align: center;
   padding: 46px 22px;

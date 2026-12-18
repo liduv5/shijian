@@ -2250,6 +2250,15 @@ console.log('\n双形态笔记（2026-12-18）');
   ok('顶栏删除按钮区分双版本当前形态：文字版删文字版、导图版删导图版，单形态才删整篇',
     /if \(formOf\(note\)\.dual\) \{ confirmRemoveForm\(activeForm === 'mm' \? 'mm' : 'text'\); return; \}/.test(js)
     && /dtip = f\.dual \? \(activeForm === 'mm' \? '删除导图版' : '删除文字版'\) : '删除笔记'/.test(js));
+  ok('列表与卡片形态标识：纯图文不标，纯导图标「导图版」、双版本标「双版本」（树行/最近/卡片/首页）',
+    /function noteKindBadge\(n\) \{[\s\S]{0,400}if \(!f\.mm\) return ''/.test(js)
+    && /双版本：文字版 \+ 导图版">双版本</.test(js)
+    && /纯导图笔记">导图版</.test(js)
+    && /\$\{noteKindBadge\(n\)\}<\/span>`;/.test(js)
+    && /<span class="recent-title">[\s\S]{0,180}\$\{noteKindBadge\(n\)\}/.test(js)
+    && /<span>\$\{escapeHtml\(n\.title \|\| '无标题笔记'\)\}<\/span>\s*\$\{noteKindBadge\(n\)\}\s*<\/div>/.test(js)
+    && /<span>\$\{escapeHtml\(n\.title \|\| '无标题笔记'\)\}<\/span>\$\{noteKindBadge\(n\)\}<\/div>/.test(js)
+    && /\.note-kind \{/.test(css) && /\.note-kind\.dual \{/.test(css));
   ok('导出菜单只列当前所看形态：双版本不同时摆两套导出项',
     /f\.text && \(!f\.dual \|\| !isMindmapNote\(note\)\)/.test(js));
   ok('按钮点开的右键菜单不被同一次 click 的「点外面收起」立刻关掉（ctxJustOpened 守卫）',

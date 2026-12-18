@@ -392,7 +392,7 @@
     row.innerHTML = `
       <input type="checkbox" class="tree-note-check"${batchSel.has(n.id) ? ' checked' : ''} aria-label="选择这篇笔记">
       <span class="tree-note-dot"></span>
-      <span class="tree-note-title">${n.starred ? I.starFill.replace('<svg', '<svg fill="currentColor"') : ''}<span class="tree-note-name">${escapeHtml(n.title || '无标题笔记')}</span></span>`;
+      <span class="tree-note-title">${n.starred ? I.starFill.replace('<svg', '<svg fill="currentColor"') : ''}<span class="tree-note-name">${escapeHtml(n.title || '无标题笔记')}</span>${noteKindBadge(n)}</span>`;
     return row;
   }
 
@@ -675,6 +675,15 @@
   function isDualNote(n) {
     const f = formOf(n);
     return f.text && f.mm;
+  }
+  /* 列表 / 卡片上的形态标识：纯图文是默认形态，不标识；纯导图、双版本各给一枚小徽标。
+     分类树、最近笔记、卡片列表、首页网格四处共用，文案和样式保持一致。 */
+  function noteKindBadge(n) {
+    const f = formOf(n);
+    if (!f.mm) return '';
+    return f.text
+      ? '<span class="note-kind dual" data-tip="双版本：文字版 + 导图版">双版本</span>'
+      : '<span class="note-kind mm" data-tip="纯导图笔记">导图版</span>';
   }
   function textTreeFromHtml(html, title) {
     const C = window.SJMindMapCore;
@@ -1478,6 +1487,7 @@
         <div class="note-card-title">
           ${n.starred ? I.starFill.replace('<svg', '<svg fill="currentColor"') : ''}
           <span>${escapeHtml(n.title || '无标题笔记')}</span>
+          ${noteKindBadge(n)}
         </div>
         ${n.tags && n.tags.length ? `<div class="note-card-tags">${n.tags.slice(0, 3).map((t) => `<span class="tag-chip">${escapeHtml(t)}</span>`).join('')}</div>` : ''}
         <div class="note-card-snippet">${escapeHtml(snippet) || '空笔记'}</div>
@@ -1511,6 +1521,7 @@
       <div class="recent-item${state.selNote === n.id ? ' active' : ''}" data-nid="${n.id}" aria-label="${escapeHtml(n.title || '无标题笔记')}" data-tip="${escapeHtml(n.title || '无标题笔记')}"${tintStyle}>
         ${I.doc.replace('class="ico"', 'class="ico recent-ico"')}
         <span class="recent-title">${escapeHtml(n.title || '无标题笔记')}</span>
+        ${noteKindBadge(n)}
         <span class="recent-date">${fmtDate(n.updatedAt)}</span>
       </div>`;
     }).join('');
@@ -1649,7 +1660,7 @@
       const tintStyle = tint === null ? '' : ` style="--card-tint: var(--ct${tint})"`;
       return `<article class="home-card${batchSel.has(n.id) ? ' selected' : ''}" data-nid="${n.id}"${tintStyle}>
         <span class="home-card-sel" aria-hidden="true"></span>
-        <div class="home-card-title">${n.starred ? I.starFill.replace('<svg', '<svg class="ico star"') : I.doc}<span>${escapeHtml(n.title || '无标题笔记')}</span></div>
+        <div class="home-card-title">${n.starred ? I.starFill.replace('<svg', '<svg class="ico star"') : I.doc}<span>${escapeHtml(n.title || '无标题笔记')}</span>${noteKindBadge(n)}</div>
         <p class="home-card-snippet">${escapeHtml(snippet) || '空笔记'}</p>
         <div class="home-card-foot">
           <span class="home-card-path">${escapeHtml(catPath(n.categoryId)) || '未分类'}</span>
