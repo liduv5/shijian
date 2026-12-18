@@ -929,7 +929,7 @@
       },
     });
   }
-
+
 
   function confirmRebuild(kind) {
     if (kind === 'mm') {
