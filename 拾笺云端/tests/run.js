@@ -2722,6 +2722,16 @@ console.log('\n双形态笔记（2026-12-18）');
     && /\.note-form-bar \{/.test(styleSrc) && /\.nf-tab\.on \{/.test(styleSrc)
     && /\.nf-more \{/.test(styleSrc) && /\.nf-pick-item \{/.test(styleSrc)
     && /\.nf-hint \{ display: none; \}/.test(styleSrc));
+  ok('双版本打开默认显示文字版（形态不写入笔记正文）',
+    /function resolveActiveForm\(note\) \{[\s\S]{0,260}return 'text';/.test(appSrc)
+    && !/FORM_PREF_KEY|setFormPref/.test(appSrc)
+    && !/localStorage/.test(C.wrapDual.toString()));
+  ok('阅读模式形态条：单形态不显示，双版本只留文字版/导图版切换',
+    /function renderFormBar\(note\) \{[\s\S]{0,700}if \(!editing && !f\.dual\)/.test(appSrc)
+    && /if \(editing && f\.dual\)/.test(appSrc));
+  ok('阅读态双版本：切换条挪到大标题下方（正文上方），导图/编辑态放回顶栏下',
+    /function placeFormBar\(note\) \{[\s\S]{0,600}hero\.insertAdjacentElement\('afterend', bar\)/.test(appSrc)
+    && /body\.sj-note-open:not\(\.sj-note-edit\) #editorBody > \.note-form-bar \{/.test(styleSrc));
   ok('云端 FAB 三项：新建笔记 / 新建脑图 / 随手记，坐标齐全（不在入口摆形态菜单）',
     /data-act="new"/.test(indexSrc) && /data-act="mindmap"/.test(indexSrc)
     && /data-act="quick"/.test(indexSrc) && !/data-act="dual"/.test(indexSrc)

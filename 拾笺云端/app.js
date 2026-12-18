@@ -596,8 +596,7 @@
      画布本身在 mindmap-ui.js（两端共用），这里只做几处接线。 */
   /* ---------------- 双形态笔记（2026-12-18） ----------------
      一篇笔记可以只有文字版、只有导图版，或两种都有（content 外层包 sj-dual-note）。
-     activeForm 是本机视图状态（记在 localStorage），不写进笔记内容。 */
-  const FORM_PREF_KEY = 'sj_note_form_pref_v1';
+     activeForm 是当前视图状态（双版本打开默认文字版），不写进笔记内容。 */
   let activeForm = 'text';
   function formOf(note) {
     const C = window.SJMindMapCore;
@@ -616,21 +615,12 @@
     if (C && C.mmContentOf) return C.mmContentOf(raw);
     return (C && C.isMindmapContent && C.isMindmapContent(raw)) ? raw : '';
   }
-  function formPrefRead() {
-    try { return JSON.parse(localStorage.getItem(FORM_PREF_KEY) || '{}') || {}; } catch (_) { return {}; }
-  }
-  function setFormPref(id, form) {
-    try {
-      const m = formPrefRead();
-      m[String(id)] = form === 'mm' ? 'mm' : 'text';
-      localStorage.setItem(FORM_PREF_KEY, JSON.stringify(m));
-    } catch (_) {}
-  }
   function resolveActiveForm(note) {
     const f = formOf(note);
     if (!f.mm) return 'text';
     if (!f.text) return 'mm';
-    return formPrefRead()[String(note.id)] === 'mm' ? 'mm' : 'text';
+    /* 双版本打开默认显示文字版（不记上次选择） */
+    return 'text';
   }
   /* 当前正文是否正以导图形态展示：纯导图，或双形态里选中了导图版 */
   function isMindmapNote(n) {
@@ -673,21 +663,45 @@
   }
 
   /* 形态切换条：文字版 / 导图版 页签 + 添加另一形态 / 形态操作菜单 */
+  /* 阅读态双版本看文字版时，切换条跟着大标题排在标题下方、正文上方；
+     导图视图/编辑态放回顶栏下方（导图是 flex 画布，不能塞进正文容器）。 */
+  function placeFormBar(note) {
+    const bar = $('#noteFormBar');
+    const hero = $('#sjReadHero');
+    const body = $('#editorBody');
+    if (!bar || !hero || !body) return;
+    const reading = !document.body.classList.contains('sj-note-edit');
+    const inBody = reading && formOf(note).dual && !isMindmapNote(note)
+      && getComputedStyle(hero).display !== 'none';
+    if (inBody) {
+      if (bar.parentNode !== body || bar.previousElementSibling !== hero) hero.insertAdjacentElement('afterend', bar);
+    } else if (bar.parentNode === body) {
+      const anchor = document.querySelector('.meta-row');
+      if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(bar, anchor);
+    }
+  }
+
   function renderFormBar(note) {
     const bar = $('#noteFormBar');
     if (!bar) return;
     if (!note) { bar.classList.add('hidden'); bar.innerHTML = ''; return; }
     const f = formOf(note);
     if (!f.text && !f.mm) { bar.classList.add('hidden'); bar.innerHTML = ''; return; }
+    placeFormBar(note);
+    const editing = document.body.classList.contains('sj-note-edit');
+    /* 阅读模式：单形态只展示该形态，不显示形态条；双版本默认文字版，只留两个 tab 切换 */
+    if (!editing && !f.dual) { bar.classList.add('hidden'); bar.innerHTML = ''; return; }
     const onText = activeForm !== 'mm';
     let html = '<div class="nf-tabs" role="tablist" aria-label="笔记形态">';
     if (f.text) html += '<button type="button" class="nf-tab' + (onText ? ' on' : '') + '" data-nf-form="text" role="tab" aria-selected="' + onText + '">文字版</button>';
     if (f.mm) html += '<button type="button" class="nf-tab' + (!onText ? ' on' : '') + '" data-nf-form="mm" role="tab" aria-selected="' + !onText + '">导图版</button>';
-    if (!f.text) html += '<button type="button" class="nf-add" data-nf-add="text">＋ 文字版</button>';
-    if (!f.mm) html += '<button type="button" class="nf-add" data-nf-add="mm">＋ 导图版</button>';
+    if (editing) {
+      if (!f.text) html += '<button type="button" class="nf-add" data-nf-add="text">＋ 文字版</button>';
+      if (!f.mm) html += '<button type="button" class="nf-add" data-nf-add="mm">＋ 导图版</button>';
+    }
     html += '</div>';
-    if (f.dual) html += '<button type="button" class="nf-more" data-nf-more="1" aria-label="形态操作" data-tip="形态操作">⋯</button>';
-    html += '<span class="nf-hint">' + (f.dual ? '两种形式各自独立，可分别编辑' : '') + '</span>';
+    if (editing && f.dual) html += '<button type="button" class="nf-more" data-nf-more="1" aria-label="形态操作" data-tip="形态操作">⋯</button>';
+    if (editing) html += '<span class="nf-hint">' + (f.dual ? '两种形式各自独立，可分别编辑' : '') + '</span>';
     bar.innerHTML = html;
     bar.classList.remove('hidden');
   }
@@ -771,7 +785,6 @@
     const cur = currentNote();
     if (!cur) return;
     activeForm = form === 'mm' ? 'mm' : 'text';
-    if (cur.id !== DRAFT_ID) setFormPref(cur.id, activeForm);
     applyActiveFormView(cur);
   }
 
@@ -818,7 +831,6 @@
     cur.format = 'rich';
     cur.updatedAt = Date.now();
     activeForm = 'mm';
-    if (cur.id !== DRAFT_ID) setFormPref(cur.id, 'mm');
     const edit = document.body.classList.contains('sj-note-edit');
     const widen = !NARROW();
     if (window.SJMindMap) {
@@ -954,12 +966,10 @@
     if (kind === 'text') {
       cur.content = C.mmContentOf(cur.content);
       activeForm = 'mm';
-      if (cur.id !== DRAFT_ID) setFormPref(cur.id, 'mm');
-    } else {
+      } else {
       cur.content = C.textHtmlOf(cur.content) || '<p><br></p>';
       activeForm = 'text';
-      if (cur.id !== DRAFT_ID) setFormPref(cur.id, 'text');
-    }
+      }
     cur.format = 'rich';
     cur.updatedAt = Date.now();
     markDirty();
@@ -9615,6 +9625,7 @@ function unwrapInlineCode(code) {
       mountTitle();
       if (!ed) setAttachState(attachHasAny() ? 'open' : 'hidden');
       syncCollapse();
+      renderFormBar(note);
       noteModeId = String(note.id);
     }
     window.SJApplyMindmapMode = applyMindmapMode;
@@ -9638,6 +9649,7 @@ function unwrapInlineCode(code) {
       const bodyY = BODY_BOX ? BODY_BOX.scrollTop : 0;
       const rpY = rpEl ? rpEl.scrollTop : 0;
       document.body.classList.toggle('sj-note-edit', edit);
+      renderFormBar(note);
       if (edit && !wasEdit && rpEl) rpEl.scrollTop = Math.max(0, bodyY - heroH);
       if (!edit && wasEdit) {
         document.body.classList.remove('sj-head-solid');

@@ -2225,9 +2225,16 @@ console.log('\n双形态笔记（2026-12-18）');
     && /function rebuildMapFromText/.test(js) && /function rebuildTextFromMap/.test(js)
     && /function removeForm/.test(js) && /function pickFormSource/.test(js)
     && /用文字版重建导图版/.test(js) && /用导图版重建文字版/.test(js));
-  ok('当前形态偏好只存本机 localStorage，不写进笔记正文',
-    /function formPrefRead/.test(js) && /function setFormPref/.test(js)
+  ok('双版本打开默认显示文字版（形态不写入笔记正文）',
+    /function resolveActiveForm\(note\) \{[\s\S]{0,260}return 'text';/.test(js)
+    && !/FORM_PREF_KEY|setFormPref/.test(js)
     && !/localStorage/.test(C.wrapDual.toString()));
+  ok('阅读模式形态条：单形态不显示，双版本只留文字版/导图版切换',
+    /function renderFormBar\(note\) \{[\s\S]{0,700}if \(!editing && !f\.dual\)/.test(js)
+    && /if \(editing && f\.dual\)/.test(js));
+  ok('阅读态双版本：切换条挪到大标题下方（正文上方），导图/编辑态放回顶栏下',
+    /function placeFormBar\(note\) \{[\s\S]{0,600}hero\.insertAdjacentElement\('afterend', bar\)/.test(js)
+    && /body\.sj-note-read #editorBody > \.note-form-bar \{/.test(css));
   ok('导出菜单只列当前所看形态：双版本不同时摆两套导出项',
     /f\.text && \(!f\.dual \|\| !isMindmapNote\(note\)\)/.test(js));
   ok('按钮点开的右键菜单不被同一次 click 的「点外面收起」立刻关掉（ctxJustOpened 守卫）',

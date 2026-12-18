@@ -4536,6 +4536,13 @@ body.sj-note-open.sj-mm-note:not(.sj-note-edit) .sj-note-head .title-input { opa
   cursor: pointer; -webkit-tap-highlight-color: transparent;
 }
 .nf-more:hover { background: var(--surface-2, rgba(0,0,0,.05)); color: var(--text); }
+/* 阅读态双版本：切换条跟在大标题（标题 + 分类日期）下方、正文上方 */
+body.sj-note-read #editorBody > .note-form-bar {
+  max-width: 760px; margin: 0 auto; padding: 0 4px 10px;
+}
+@media (min-width: 981px) {
+  body.nav-sb-collapse.sj-note-read #editorBody > .note-form-bar { max-width: 860px; }
+}
 .nf-hint { font-size: 12px; color: var(--text-3, var(--text-2)); opacity: .8; }
 .nf-pick-tip { color: var(--text-2); font-size: 13px; margin: 0 0 10px; }
 .nf-pick-list { max-height: 340px; overflow: auto; display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
