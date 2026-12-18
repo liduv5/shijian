@@ -2611,6 +2611,10 @@ console.log('\n思维导图笔记（2026-12-16）');
     indexSrc.indexOf('/mindmap-core.js') > 0
     && indexSrc.indexOf('/mindmap-core.js') < indexSrc.indexOf('/app.js')
     && indexSrc.indexOf('/mindmap-ui.js') > indexSrc.indexOf('/app.js'));
+  ok('新建脑图先走内存草稿：未改标题/导图离开即丢弃，改动后才落库',
+    /function createMindmapNote[\s\S]{0,2000}id: DRAFT_ID,[\s\S]{0,400}_mmInit: \{ title: '未命名脑图', content: fresh \}/.test(appSrc)
+    && !/function createMindmapNote[\s\S]{0,1200}await api\(\x27\/api\/notes\x27/.test(appSrc)
+    && /n\._mmInit[\s\S]{0,300}n\._mmInit\.content/.test(appSrc));
   ok('云端新建入口：FAB 三项含新建脑图 + 侧栏脑图入口 + 导入接受 .xmind',
     /data-act="mindmap"/.test(indexSrc) && /id="newMindBtn"/.test(indexSrc)
     && /id="importInput"[^>]*accept="[^"]*\.xmind/.test(indexSrc)

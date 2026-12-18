@@ -142,6 +142,11 @@
   }
 
   function isBlankNote(n) {
+    /* 新建脑图草稿：标题与导图都还是初始值（没改名、没加节点）也算空白，离开即丢弃 */
+    if (n && n.id === DRAFT_ID && n._mmInit
+      && String(n.title || '') === n._mmInit.title
+      && String(n.content || '') === n._mmInit.content
+      && !(n.tags && n.tags.length) && !(n.attachments && n.attachments.length) && !n.starred) return true;
     return SJNotesCore.isBlankNote(n);
   }
 
@@ -170,6 +175,7 @@
            保持对象身份，uploadFiles 等持有旧引用的代码不会写到已丢弃的草稿上。 */
         const cur = draftFields(d);
         Object.assign(d, real);
+        delete d._mmInit;
         state.notes.push(d);
         const wasDraft = draftNote === d;
         draftNote = null;
@@ -1067,25 +1073,23 @@
     if (target === undefined) {
       target = state.categories.some((c) => c.id === state.selCat) ? state.selCat : null;
     }
-    try {
-      const note = await api('/api/notes', {
-        method: 'POST',
-        body: {
-          title: '未命名脑图',
-          content: mindmapFreshContent(),
-          format: 'rich', categoryId: target, tags: [], starred: false,
-        },
-      });
-      const s2 = await api('/api/state');
-      syncNotesAfterCreate(s2.notes);
-      renderTree();
-      renderList();
-      renderTags();
-      openNote(note.id, { startEdit: true });
-      closeDrawer();
-    } catch (e) {
-      toast('新建脑图失败：' + e.message);
+    /* 和新建文字笔记一样先只放内存草稿：没改标题也没动导图就离开时直接丢弃，不落库 */
+    const t = Date.now();
+    const fresh = mindmapFreshContent();
+    draftNote = {
+      id: DRAFT_ID,
+      categoryId: target, title: '未命名脑图', content: fresh, format: 'rich',
+      starred: false, tags: [], attachments: [],
+      createdAt: t, updatedAt: t,
+      _mmInit: { title: '未命名脑图', content: fresh },
+    };
+    if (!(state.selCat !== 'all' && state.selCat !== 'starred' && state.selCat !== 'uncat')) {
+      state.selCat = 'all';
     }
+    renderTree();
+    openNote(DRAFT_ID, { startEdit: true });
+    renderList();
+    closeDrawer();
   }
   async function importMindmapFile(file) {
     if (!window.SJMindMap || !window.SJMindMapCore) { toast('脑图组件未加载'); return; }
