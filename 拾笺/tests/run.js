@@ -2239,6 +2239,7 @@ console.log('\n双形态笔记（2026-12-18）');
     /function resolveActiveForm\(note\) \{[\s\S]{0,300}formPrefRead\(\)\[String\(note\.id\)\] === 'mm' \? 'mm' : 'text'/.test(js)
     && /function switchActiveForm[\s\S]{0,600}setFormPref\(cur\.id, activeForm\)/.test(js)
     && /function addMindmapForm[\s\S]{0,1800}setFormPref\(cur\.id, 'mm'\)/.test(js)
+    && /function addTextForm[\s\S]{0,1800}setFormPref\(cur\.id, 'text'\)/.test(js)
     && !/localStorage/.test(C.wrapDual.toString()));
   ok('阅读模式形态条：单形态不显示，双版本只留文字版/导图版切换',
     /function renderFormBar\(note\) \{[\s\S]{0,700}if \(!editing && !f\.dual\)/.test(js)

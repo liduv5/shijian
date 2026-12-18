@@ -908,7 +908,8 @@
     cur.content = C.wrapDual(html, mm);
     cur.format = 'rich';
     cur.updatedAt = Date.now();
-    if (cur.id !== DRAFT_ID) setFormPref(cur.id, activeForm);
+    /* 由导图版生成/导入文字版后，阅读偏好统一记成文字版（和 addMindmapForm 记 'mm' 对称） */
+    if (cur.id !== DRAFT_ID) setFormPref(cur.id, 'text');
     markDirty();
     await saveNow();
     renderFormBar(cur);
