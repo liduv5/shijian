@@ -2127,7 +2127,10 @@ console.log('\n思维导图笔记（2026-12-16）');
     && /enterLandscape\(\);/.test(mmUi)
     && /landscape \? '切回竖屏' : '切到横屏'/.test(mmUi)
     && !/rb\.textContent/.test(mmUi)
-    && /\.mm-rotate-btn \.ico \{ width: 17px; height: 17px; \}/.test(css));
+    && /\.mm-rotate-btn \.ico \{ width: 17px; height: 17px; \}/.test(css)
+    && /const barH = bar && !bar\.classList\.contains\('hidden'\) \? bar\.offsetHeight : 0;/.test(mmUi)
+    && /rb\.style\.top = \(barH \+ 8\) \+ 'px';/.test(mmUi)
+    && /body\.sj-note-edit \.mm-rotate-btn \{ top: 59px; \}/.test(css));
   ok('鸿蒙壳已注册 setOrientation 旋转桥接',
     /setOrientation\(mode: string\): void/.test(fs.readFileSync(path.join(ROOT, '..', '..', 'shijian-harmony-shell', 'entry', 'src', 'main', 'ets', 'pages', 'Index.ets'), 'utf8'))
     && /'saveBlob', 'setOrientation'/.test(fs.readFileSync(path.join(ROOT, '..', '..', 'shijian-harmony-shell', 'entry', 'src', 'main', 'ets', 'pages', 'Index.ets'), 'utf8')));

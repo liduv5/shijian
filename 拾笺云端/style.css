@@ -5111,6 +5111,8 @@ body.sj-note-open.sj-mm-note .editor-body { display: flex; overflow: hidden; }
   box-shadow: var(--shadow-sm);
 }
 .mm-rotate-btn .ico { width: 17px; height: 17px; }
+/* 编辑态工具栏出现后，按钮下移到画布右上角，避免压住横滚工具条右侧的撤销/间距等按钮 */
+body.sj-note-edit .mm-rotate-btn { top: 59px; }
 @media (min-width: 981px) {
   .mm-rotate-btn { display: none; }
 }

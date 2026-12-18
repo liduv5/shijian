@@ -144,6 +144,11 @@
   function syncRotateButton() {
     const rb = pane && pane.querySelector('#mmRotateBtn');
     if (!rb) return;
+    /* 编辑态工具栏出现后按钮下移到画布顶部，避免压住横滚工具条右侧的按钮；
+       直接量工具栏实际高度，字体/主题变化也不会错位。 */
+    const bar = pane.querySelector('.mm-bar');
+    const barH = bar && !bar.classList.contains('hidden') ? bar.offsetHeight : 0;
+    rb.style.top = (barH + 8) + 'px';
     const next = landscape ? '切回竖屏' : '切到横屏';
     rb.setAttribute('aria-label', next);
     rb.setAttribute('title', next);
@@ -289,6 +294,7 @@
       try { mm.setMode(editing ? 'edit' : 'readonly'); } catch (_) {}
     }
     scheduleSyncOverlay();
+    syncRotateButton();
   }
 
   function onBarClick(e) {

@@ -2655,7 +2655,10 @@ console.log('\n思维导图笔记（2026-12-16）');
     && /enterLandscape\(\);/.test(mmUiCloud)
     && /landscape \? '切回竖屏' : '切到横屏'/.test(mmUiCloud)
     && !/rb\.textContent/.test(mmUiCloud)
-    && /\.mm-rotate-btn \.ico \{ width: 17px; height: 17px; \}/.test(styleSrc));
+    && /\.mm-rotate-btn \.ico \{ width: 17px; height: 17px; \}/.test(styleSrc)
+    && /const barH = bar && !bar\.classList\.contains\('hidden'\) \? bar\.offsetHeight : 0;/.test(mmUiCloud)
+    && /rb\.style\.top = \(barH \+ 8\) \+ 'px';/.test(mmUiCloud)
+    && /body\.sj-note-edit \.mm-rotate-btn \{ top: 59px; \}/.test(styleSrc));
   ok('云端脑图支持拖拽改节点宽度 / 拖节点间圆点单独固定间距（全层级、绝对像素）',
     (() => {
       const ui = fs.readFileSync(path.join(CLOUD, 'mindmap-ui.js'), 'utf8');
