@@ -2242,6 +2242,9 @@ console.log('\n双形态笔记（2026-12-18）');
   ok('阅读态双版本：切换条挪到大标题下方（正文上方），导图/编辑态放回顶栏下',
     /function placeFormBar\(note\) \{[\s\S]{0,600}hero\.insertAdjacentElement\('afterend', bar\)/.test(js)
     && /body\.sj-note-read #editorBody > \.note-form-bar \{/.test(css));
+  ok('顶栏删除按钮区分双版本当前形态：文字版删文字版、导图版删导图版，单形态才删整篇',
+    /if \(formOf\(note\)\.dual\) \{ confirmRemoveForm\(activeForm === 'mm' \? 'mm' : 'text'\); return; \}/.test(js)
+    && /dtip = f\.dual \? \(activeForm === 'mm' \? '删除导图版' : '删除文字版'\) : '删除笔记'/.test(js));
   ok('导出菜单只列当前所看形态：双版本不同时摆两套导出项',
     /f\.text && \(!f\.dual \|\| !isMindmapNote\(note\)\)/.test(js));
   ok('按钮点开的右键菜单不被同一次 click 的「点外面收起」立刻关掉（ctxJustOpened 守卫）',

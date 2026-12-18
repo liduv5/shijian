@@ -697,6 +697,13 @@
     if (!bar) return;
     if (!note) { bar.classList.add('hidden'); bar.innerHTML = ''; return; }
     const f = formOf(note);
+    /* 顶栏删除按钮随当前形态变化：双版本时只删除当前显示的形态 */
+    const delBtn = $('#deleteNoteBtn');
+    if (delBtn) {
+      const dtip = f.dual ? (activeForm === 'mm' ? '删除导图版' : '删除文字版') : '删除笔记';
+      delBtn.setAttribute('data-tip', dtip);
+      delBtn.setAttribute('aria-label', dtip);
+    }
     if (!f.text && !f.mm) { bar.classList.add('hidden'); bar.innerHTML = ''; return; }
     placeFormBar(note);
     const editing = document.body.classList.contains('sj-note-edit');
@@ -780,7 +787,7 @@
     }
     renderFormBar(note);
     if (window.SJRemount) window.SJRemount();
-    syncCollapse();
+    if (typeof window.SJSyncCollapse === 'function') window.SJSyncCollapse();
     renderList();
     wordCount();
   }
@@ -7518,7 +7525,10 @@ function unwrapInlineCode(code) {
 
   $('#deleteNoteBtn').addEventListener('click', () => {
     const note = currentNote();
-    if (note) deleteNote(note);
+    if (!note) return;
+    /* 双版本：顶栏删除只移除当前显示的形态，另一形态保留；单形态才删整篇 */
+    if (formOf(note).dual) { confirmRemoveForm(activeForm === 'mm' ? 'mm' : 'text'); return; }
+    deleteNote(note);
   });
 
   $('#historyBtn').addEventListener('click', openHistory);

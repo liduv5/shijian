@@ -2733,6 +2733,13 @@ console.log('\n双形态笔记（2026-12-18）');
   ok('阅读态双版本：切换条挪到大标题下方（正文上方），导图/编辑态放回顶栏下',
     /function placeFormBar\(note\) \{[\s\S]{0,600}hero\.insertAdjacentElement\('afterend', bar\)/.test(appSrc)
     && /body\.sj-note-open:not\(\.sj-note-edit\) #editorBody > \.note-form-bar \{/.test(styleSrc));
+  ok('顶栏删除按钮区分双版本当前形态：文字版删文字版、导图版删导图版，单形态才删整篇',
+    /if \(formOf\(note\)\.dual\) \{ confirmRemoveForm\(activeForm === 'mm' \? 'mm' : 'text'\); return; \}/.test(appSrc)
+    && /dtip = f\.dual \? \(activeForm === 'mm' \? '删除导图版' : '删除文字版'\) : '删除笔记'/.test(appSrc));
+  ok('云端 applyActiveFormView 经 window 桥接调用 syncCollapse（不直接引用内层函数）',
+    /function applyActiveFormView[\s\S]{0,1600}typeof window\.SJSyncCollapse === 'function'/.test(appSrc)
+    && !/function applyActiveFormView[\s\S]{0,1600}\n    syncCollapse\(\);/.test(appSrc));
+
   ok('云端双形态切回文字版走 window 桥接（applyActiveFormView 不直接调内部 setNoteMode/mountTitle）',
     /function applyActiveFormView[\s\S]{0,1400}window\.SJSetNoteMode/.test(appSrc)
     && !/function applyActiveFormView[\s\S]{0,1400}\bmountTitle\(\)/.test(appSrc));
