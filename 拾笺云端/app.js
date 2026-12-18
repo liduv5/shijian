@@ -176,6 +176,7 @@
         const cur = draftFields(d);
         Object.assign(d, real);
         delete d._mmInit;
+        delete d._mmAutoTitle;
         state.notes.push(d);
         const wasDraft = draftNote === d;
         draftNote = null;
@@ -1067,6 +1068,18 @@
     note.content = full;
     note.format = 'rich';
     note.updatedAt = Date.now();
+    /* 新建脑图没另起标题时，第一个一级分支自动当标题；手动改过标题就不再覆盖 */
+    if (note.id === DRAFT_ID && note._mmInit && note._mmAutoTitle && tree) {
+      const first = tree.children && tree.children[0];
+      const branch = first && first.data ? String(first.data.text || '').trim() : '';
+      const nextTitle = branch || '未命名脑图';
+      if (String(note.title || '') !== nextTitle) {
+        note.title = nextTitle;
+        const ti = $('#titleInput');
+        if (ti && document.activeElement !== ti) ti.value = nextTitle;
+        renderList();
+      }
+    }
     wordCount();
     markDirty();
   }
@@ -1094,6 +1107,7 @@
       starred: false, tags: [], attachments: [],
       createdAt: t, updatedAt: t,
       _mmInit: { title: '未命名脑图', content: fresh },
+      _mmAutoTitle: true,
     };
     if (!(state.selCat !== 'all' && state.selCat !== 'starred' && state.selCat !== 'uncat')) {
       state.selCat = 'all';
@@ -7515,6 +7529,7 @@ function unwrapInlineCode(code) {
   $('#titleInput').addEventListener('input', (e) => {
     const note = currentNote();
     if (!note) return;
+    if (note.id === DRAFT_ID && note._mmInit && note._mmAutoTitle && e.target.value !== note.title) note._mmAutoTitle = false;
     note.title = e.target.value;
     note.updatedAt = Date.now();
     markDirty();

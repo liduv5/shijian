@@ -2091,6 +2091,11 @@ console.log('\n思维导图笔记（2026-12-16）');
     /function createMindmapNote[\s\S]{0,2000}id: DRAFT_ID,[\s\S]{0,400}_mmInit: \{ title: '未命名脑图', content: fresh \}/.test(js)
     && !/function createMindmapNote[\s\S]{0,1200}await api\(\x27\/api\/notes\x27/.test(js)
     && /n\._mmInit[\s\S]{0,300}n\._mmInit\.content/.test(js));
+  ok('新建脑图未命名时用第一个一级分支自动当标题，手动改标题后不再覆盖',
+    /function createMindmapNote[\s\S]{0,2000}_mmAutoTitle: true/.test(js)
+    && /function onMindmapChange[\s\S]{0,1600}note\._mmAutoTitle && tree[\s\S]{0,600}tree\.children\[0\][\s\S]{0,600}note\.title = nextTitle/.test(js)
+    && /\$\('#titleInput'\)\.addEventListener\('input'[\s\S]{0,300}note\._mmAutoTitle = false/.test(js)
+    && /delete d\._mmAutoTitle/.test(js));
   ok('桌面侧栏有新建脑图入口，导入接受 .xmind',
     /id="newMindBtn"/.test(html)
     && /id="importInput"[^>]*accept="[^"]*\.xmind/.test(html));
