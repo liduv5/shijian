@@ -2229,6 +2229,10 @@ console.log('\n双形态笔记（2026-12-18）');
     && !/localStorage/.test(C.wrapDual.toString()));
   ok('导出菜单只列当前所看形态：双版本不同时摆两套导出项',
     /f\.text && \(!f\.dual \|\| !isMindmapNote\(note\)\)/.test(js));
+  ok('按钮点开的右键菜单不被同一次 click 的「点外面收起」立刻关掉（ctxJustOpened 守卫）',
+    /let ctxJustOpened = false;/.test(js)
+    && /ctxJustOpened = true;\s*setTimeout\(\(\) => \{ ctxJustOpened = false; \}, 0\);/.test(js)
+    && /document\.addEventListener\('click', \(e\) => \{\s*if \(ctxJustOpened\) return;/.test(js));
 }
 /* 编辑器真实行为（DOM shim）：从 app.js 抽函数真跑，补静态断言测不到的
    拆平 / 连排 / 双键位 / 撤销光标。两端共用 scripts/editor-test.js。 */

@@ -6779,6 +6779,9 @@ window.addEventListener('hashchange', () => {
 
   /* ---------------------------------------------------------- 右键菜单 */
   const ctx = $('#ctxMenu');
+  /* 刚由按钮点开的菜单：同一次 click 会继续冒泡到 document 的「点外面就收起」，
+     不守卫的话菜单显示完立刻被自己关掉（云端早有同一守卫，桌面漏了）。 */
+  let ctxJustOpened = false;
   function showCtx(x, y, items) {
     ctx.innerHTML = '';
     items.forEach((it) => {
@@ -6828,8 +6831,10 @@ window.addEventListener('hashchange', () => {
     const py = Math.max(8, Math.min(y, window.innerHeight - rect.height - 8));
     ctx.style.left = px + 'px';
     ctx.style.top = py + 'px';
+    ctxJustOpened = true;
+    setTimeout(() => { ctxJustOpened = false; }, 0);
   }
-  function hideCtx() { ctx.classList.add('hidden'); }
+  function hideCtx() { ctx.classList.add('hidden'); ctxJustOpened = false; }
 
   /* ---------------------------------------------------------- 笔记卡片操作菜单
      手机上没有 hover 也没有右键，编辑器那排按钮又会被横向裁掉，
@@ -6887,6 +6892,7 @@ window.addEventListener('hashchange', () => {
   }
 
   document.addEventListener('click', (e) => {
+    if (ctxJustOpened) return;
     if (!ctx.contains(e.target)) hideCtx();
   });
   /* 右键目标判定集中在这里。之前是散在 contextmenu 里逐个 closest()，
