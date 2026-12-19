@@ -1724,8 +1724,19 @@ ok('手机端续期失败也留现场，打开面板自动补一次重连',
   /const DIAG_KEY = 'sj_refresh_log'/.test(mobileSrc)
   && /verdict: store \? 'unconfirmed' : 'rejected'/.test(mobileSrc)
   && /if \(!hasStoredSession\(\)\) break;/.test(mobileSrc)
-  && /const before = hasStoredSession\(\);\s*if \(!before\) return null;/.test(mobileSrc)
-  && /if \(!session && hasStoredSession\(\) && Date\.now\(\) - autoResumeAt > 30000\)/.test(mobileSrc));
+  && /const before = hasStoredSession\(\);\s*if \(!before\) \{\s*const a = await autoRelogin\(\);\s*return a;\s*\}/.test(mobileSrc)
+  && /if \(!session && \(hasStoredSession\(\) \|\| hasAutoCreds\(\)\) && Date\.now\(\) - autoResumeAt > 30000\)/.test(mobileSrc));
+ok('手机端自动重登：本机记住口令，隔夜令牌被拒后用口令静默重登',
+  /const LS_AUTO = 'sj_cloud_autologin_v1';/.test(mobileSrc)
+  && /function getAutoCreds\(\)/.test(mobileSrc)
+  && /function setAutoCreds\(email, pwd\)/.test(mobileSrc)
+  && /function clearAutoCreds\(\)/.test(mobileSrc)
+  && /async function autoRelogin\(\)/.test(mobileSrc)
+  && /cloud\.auth\.signInWithPassword\(\{ email: cred\.email, password: cred\.pwd \}\)/.test(mobileSrc)
+  && /if \(!hasStoredSession\(\) && hasAutoCreds\(\)\) \{\s*const a = await autoRelogin\(\);/.test(mobileSrc)
+  && /id="syncRemember"/.test(mobileSrc)
+  && /id="syncForget"/.test(mobileSrc)
+  && /clearAutoCreds\(\)/.test(mobileSrc));
 /* 手机端不做保活：PWA 切后台会被系统冻结定时器，靠切回前台那次 ensure 续期即可。 */
 ok('手机端不挂保活定时器（PWA 后台冻结，挂了也没用）',
   !/setInterval\(\(\) => \{ if \(session && session\.user\) cloud\.auth\.getSession/.test(mobileSrc));

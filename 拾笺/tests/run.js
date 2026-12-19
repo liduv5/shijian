@@ -1395,10 +1395,21 @@ ok('续期失败留现场：环形日志记结论（rejected / unconfirmed），
   && /while \(arr\.length > 10\) arr\.shift\(\);/.test(syncJs)
   && /verdict: store \? 'unconfirmed' : 'rejected'/.test(syncJs)
   && /if \(!hasStoredSession\(\)\) break;/.test(syncJs)
-  && /const before = hasStoredSession\(\);\s*if \(!before\) return null;/.test(syncJs));
+  && /const before = hasStoredSession\(\);\s*if \(!before\) \{\s*const a = await autoRelogin\(\);\s*return a;\s*\}/.test(syncJs));
 ok('打开同步面板会自动补一次重连（30 秒节流，避免密集重放旧令牌）',
-  /if \(!session && hasStoredSession\(\) && Date\.now\(\) - autoResumeAt > 30000\)/.test(syncJs)
+  /if \(!session && \(hasStoredSession\(\) \|\| hasAutoCreds\(\)\) && Date\.now\(\) - autoResumeAt > 30000\)/.test(syncJs)
   && /autoResumeAt = Date\.now\(\);\s*retryResume\(true\);/.test(syncJs));
+ok('自动重登：本机记住口令，隔夜令牌被拒后用口令静默重登',
+  /const LS_AUTO = 'sj_cloud_autologin_v1';/.test(syncJs)
+  && /function getAutoCreds\(\)/.test(syncJs)
+  && /function setAutoCreds\(email, pwd\)/.test(syncJs)
+  && /function clearAutoCreds\(\)/.test(syncJs)
+  && /async function autoRelogin\(\)/.test(syncJs)
+  && /cloud\.auth\.signInWithPassword\(\{ email: cred\.email, password: cred\.pwd \}\)/.test(syncJs)
+  && /if \(!hasStoredSession\(\) && hasAutoCreds\(\)\) \{\s*const a = await autoRelogin\(\);/.test(syncJs)
+  && /id="syncRemember"/.test(syncJs)
+  && /id="syncForget"/.test(syncJs)
+  && /clearAutoCreds\(\)/.test(syncJs));
 ok('常开机保活：每 30 分钟碰一次会话，快到期由 SDK 自己续',
   /setInterval\(\(\) => \{ if \(session && session\.user\) cloud\.auth\.getSession\(\); \}, 30 \* 60 \* 1000\)/.test(syncJs));
 

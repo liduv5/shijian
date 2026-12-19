@@ -177,9 +177,32 @@
 
   const $ = (s, r) => (r || document).querySelector(s);
   const LS_KEY = 'sj_cloud_session_email';
+  /* 自动重登：本机记住邮箱 + 同步口令。平台刷新令牌被拒（隔夜过期）后，
+     直接用口令重新登录，不再弹登录表单。口令按本机用 UTF-8 base64 存
+     localStorage（WebView 没有统一的系统钥匙串接口，属于本机混淆存储）；
+     「退出登录」或点「关闭自动重登」会立即清除。 */
+  const LS_AUTO = 'sj_cloud_autologin_v1';
   let session = null;
   let pendingOtp = null;
   let cooldownTimer = null;
+  let loggingOut = false;
+  let autoLoginBusy = false;
+  let autoLoginAt = 0;
+  function getAutoCreds() {
+    try {
+      const o = JSON.parse(localStorage.getItem(LS_AUTO) || 'null');
+      if (!o || !o.email || !o.pwd) return null;
+      return { email: String(o.email), pwd: b64decUtf8(String(o.pwd)) };
+    } catch (_) { return null; }
+  }
+  function hasAutoCreds() { return !!getAutoCreds(); }
+  function setAutoCreds(email, pwd) {
+    if (!email || !pwd) return;
+    try { localStorage.setItem(LS_AUTO, JSON.stringify({ email: String(email), pwd: b64encUtf8(String(pwd)), at: Date.now() })); } catch (_) {}
+  }
+  function clearAutoCreds() {
+    try { localStorage.removeItem(LS_AUTO); } catch (_) {}
+  }
 
   /* SDK 的 getSession() 返回 { data: { user, email } }，这里统一成 { user, email }，
      未登录（或无 user）时返回 null。之前忘了拆 .data，导致 session.user 为 undefined，
@@ -231,6 +254,11 @@
     if (!Array.isArray(arr) || !arr.length) return '';
     const r = arr[arr.length - 1];
     if (r.stage === 'ok') return '最近一次续期成功：' + fmtTime(r.at);
+    if (r.stage === 'auto') {
+      return '最近一次自动重登失败：' + fmtTime(r.at) + (r.kind === 'network'
+        ? ' · 网络没通，口令仍保留，联网后会再试'
+        : ' · 保存的邮箱或口令未被接受，请重新登录并更新同步口令');
+    }
     const why = r.verdict === 'rejected'
       ? '服务端已不认这台设备的登录凭据（隔夜令牌过期），重新登录一次即可'
       : '本地凭据还在，只是这次没续上，点「重新连接」通常就能恢复';
@@ -239,9 +267,13 @@
   }
   async function resumeSession(force) {
     resumeErr = null;
-    /* 本来就没有凭据（从没登录 / 主动退出）：不用等三次，直接走登录表单 */
+    /* 本地没会话凭据时先看有没有保存的口令：有就直接自动重登（隔夜被拒后
+       SDK 会清掉会话键，这一步把人从登录表单里捞回来）。 */
     const before = hasStoredSession();
-    if (!before) return null;
+    if (!before) {
+      const a = await autoRelogin();
+      return a;
+    }
     for (let i = 0; i < RESUME_GAPS.length; i++) {
       if (RESUME_GAPS[i]) await new Promise((r) => setTimeout(r, RESUME_GAPS[i]));
       try {
@@ -260,6 +292,12 @@
       if (!hasStoredSession()) break;
       logRefresh('try', Object.assign({ try: i, force: !!force }, diagError(resumeErr)));
     }
+    /* 被服务端拒绝（隔夜令牌过期）→ 用本机保存的口令自动重登一次 */
+    if (!hasStoredSession() && hasAutoCreds()) {
+      const a = await autoRelogin();
+      if (a) return a;
+      return null;
+    }
     const store = hasStoredSession();
     logRefresh('fail', Object.assign({
       force: !!force,
@@ -267,6 +305,35 @@
       verdict: store ? 'unconfirmed' : 'rejected',
     }, diagError(resumeErr)));
     return null;
+  }
+  /* 用本机保存的邮箱 + 口令自动登录。网络失败/限流保留口令下次再试；
+     口令本身不对才清除，免得每次冷启动都拿错密码反复试。 */
+  async function autoRelogin() {
+    const cred = getAutoCreds();
+    if (!cred || autoLoginBusy) return null;
+    if (Date.now() - autoLoginAt < 15000) return null;
+    autoLoginBusy = true;
+    autoLoginAt = Date.now();
+    try {
+      const r = await cloud.auth.signInWithPassword({ email: cred.email, password: cred.pwd });
+      if (r && r.error) {
+        const kind = r.error.kind || r.error.code || r.error.error || '';
+        logRefresh('auto', Object.assign({ verdict: 'auto' }, diagError(r.error)));
+        if (kind !== 'network' && kind !== 'too_many_requests') clearAutoCreds();
+        return null;
+      }
+      const s = normSession(await cloud.auth.getSession());
+      if (s && s.user) {
+        try { localStorage.setItem(LS_KEY, cred.email); } catch (_) {}
+        logRefresh('ok', { try: 0, auto: true });
+        return s;
+      }
+      return null;
+    } catch (e) {
+      resumeErr = e;
+      logRefresh('auto', Object.assign({ verdict: 'auto' }, diagError(e)));
+      return null;
+    } finally { autoLoginBusy = false; }
   }
   /* 本地还留着上次登录的邮箱 = 不是主动退出 */
   function savedEmail() {
@@ -470,7 +537,7 @@
     await renderPanel();
     /* 凭据还在、只是启动那几秒没恢复出来（开机时网络常常比壳慢）：
        打开面板就补一次，别让人对着「重新连接」自己点。成功会重渲染。 */
-    if (!session && hasStoredSession() && Date.now() - autoResumeAt > 30000) {
+    if (!session && (hasStoredSession() || hasAutoCreds()) && Date.now() - autoResumeAt > 30000) {
       autoResumeAt = Date.now();
       retryResume(true);
     }
@@ -497,6 +564,9 @@
       '<div class="sync-sub">本地优先：自动接收云端更新，上传仍由你决定</div>' +
       (loggedIn
         ? '<div class="sync-info">已登录：<b>' + escapeHtml(email) + '</b><br>上次同步：' + last + '</div>' +
+          (hasAutoCreds()
+            ? '<div class="sync-info">已开启自动重登：令牌过期时用本机保存的口令自动登录</div>'
+            : '<div class="sync-info">尚未开启自动重登：点「设置 / 修改同步口令」设置口令即可开启。</div>') +
           '<p class="auth-msg" id="syncMsg"></p>' +
           (autoNote ? '<p class="sync-auto-note">' + escapeHtml(autoNote) + '</p>' : '') +
           '<label class="sync-auto"><input type="checkbox" id="syncAuto"'
@@ -505,6 +575,7 @@
           '<button class="auth-btn ghost" id="syncPull">从云端拉取到本地</button>' +
           (gcN ? '<button class="auth-btn ghost" id="syncGc">清理云端无用附件（' + gcN + '）</button>' : '') +
           '<button class="auth-btn ghost" id="syncSetPwd">设置 / 修改同步口令</button>' +
+          (hasAutoCreds() ? '<button class="auth-btn ghost" id="syncForget">关闭自动重登</button>' : '') +
           '<button class="auth-btn ghost" id="syncLogout">退出登录</button>'
         : resumable
           ? '<div class="sync-info">登录态暂未恢复：<b>' + escapeHtml(savedEmail() || '上次登录的账号') + '</b><br>本地凭据还在，多半是这次续期被网络拦下。</div>' +
@@ -535,6 +606,7 @@
           '    <input class="auth-input" id="syncEmail2" type="email" inputmode="email" autocomplete="username" placeholder="123456@qq.com" value="' + escapeHtml(savedEmail()) + '">' +
           '    <label class="auth-label">同步口令</label>' +
           '    <input class="auth-input" id="syncPwd" type="password" autocomplete="current-password" placeholder="设置过的同步口令">' +
+          '    <label class="sync-auto"><input type="checkbox" id="syncRemember" checked> 本机记住口令，令牌过期自动重登</label>' +
           '    <p class="auth-msg" id="syncMsg2"></p>' +
           '    <button class="auth-btn" type="submit" id="syncPwdBtn">邮箱 + 口令登录</button>' +
           '  </form>' +
@@ -554,6 +626,11 @@
       const out = $('#syncLogout'); if (out) out.onclick = () => doLogout();
       const gc = $('#syncGc'); if (gc) gc.onclick = () => doGc();
       const setPwd = $('#syncSetPwd'); if (setPwd) setPwd.onclick = () => openSetPwd();
+      const forget = $('#syncForget'); if (forget) forget.onclick = () => {
+        clearAutoCreds();
+        renderPanel();
+        toast('已关闭自动重登');
+      };
       const autoBox = $('#syncAuto'); if (autoBox) autoBox.onchange = () => setAutoOn(autoBox.checked);
     } else if (resumable) {
       const resumeBtn = $('#syncResume'); if (resumeBtn) resumeBtn.onclick = () => retryResume(true);
@@ -636,6 +713,8 @@
     pendingOtp = null;
     session = normSession(await cloud.auth.getSession());
     localStorage.setItem(LS_KEY, email);
+    const oldAuto = getAutoCreds();
+    if (oldAuto && oldAuto.email !== email) clearAutoCreds();
     lastMsg = ''; lastKind = '';   // 登录成功，把「验证码已发」这类过程提示清掉
     await renderPanel();
     toast('登录成功，可以同步了');
@@ -644,6 +723,7 @@
     /* signOut 要发网络请求，SDK 没设超时：网络黑洞时它会一直挂着，
        「退出并重新登录」就变成点不动的死按钮。本地退出不依赖服务端，
        6 秒兜底，超时也照退。 */
+    loggingOut = true;
     let timer = null;
     try {
       await Promise.race([
@@ -651,8 +731,8 @@
         new Promise((_, rej) => { timer = setTimeout(() => rej(new Error('signOut timeout')), 6000); }),
       ]);
     } catch (_) { /* 服务端没响应也要退得掉 */ }
-    finally { clearTimeout(timer); }
-    session = null; localStorage.removeItem(LS_KEY); clearStoredSession();
+    finally { clearTimeout(timer); loggingOut = false; }
+    session = null; localStorage.removeItem(LS_KEY); clearStoredSession(); clearAutoCreds();
     lastMsg = ''; lastKind = '';
     await renderPanel();
     toast('已退出登录');
@@ -676,6 +756,9 @@
     if (r.error) return syncMsgTo('syncMsg2', friendly(r.error));
     session = normSession(await cloud.auth.getSession());
     localStorage.setItem(LS_KEY, email);
+    const remember = $('#syncRemember');
+    if (!remember || remember.checked) setAutoCreds(email, pwd);
+    else clearAutoCreds();
     lastMsg = ''; lastKind = '';
     await renderPanel();
     toast('登录成功，可以同步了');
@@ -693,6 +776,7 @@
       '<input class="auth-input" id="spOtp" inputmode="numeric" maxlength="6" placeholder="6 位数字"></div>' +
       '<div class="e2ee-row"><label class="auth-label">新同步口令（至少 6 位）</label>' +
       '<input class="auth-input" id="spPwd" type="password" placeholder="设置口令"></div>' +
+      '<div class="e2ee-row"><label class="sync-auto"><input type="checkbox" id="spRemember" checked> 本机记住口令，令牌过期自动重登</label></div>' +
       '<div class="e2ee-row"><button class="btn primary block" id="spSave">设置口令</button></div>' +
       '<div id="spMsg" class="e2ee-msg"></div></div>');
     m.classList.add('pwd-box');
@@ -721,6 +805,9 @@
         if (r.error) return msg('失败：' + friendly(r.error));
         session = normSession(await cloud.auth.getSession());
         localStorage.setItem(LS_KEY, em);
+        const spRem = m.querySelector('#spRemember');
+        if (!spRem || spRem.checked) setAutoCreds(em, pwd);
+        else clearAutoCreds();
         lastMsg = ''; lastKind = '';
         window.closeModal();
         await renderPanel();
@@ -1493,16 +1580,20 @@
     const btn = $('#syncBtn');
     if (btn) btn.addEventListener('click', openPanel);
     session = await resumeSession();
-    /* 续期失败多半是网络没就绪：一旦联网就补一次，别等用户手点 */
-    window.addEventListener('online', () => { if (!session && hasStoredSession()) retryResume(); });
+    /* 续期失败多半是网络没就绪：一旦联网就补一次，别等用户手点；
+       有保存口令时也一并自动重登。 */
+    window.addEventListener('online', () => { if (!session && (hasStoredSession() || hasAutoCreds())) retryResume(); });
     cloud.auth.onAuthStateChange((e) => {
       /* SIGNED_OUT 有两种来源，这里都只清内存里的 session，不动记住的邮箱：
-         - 服务端拒绝续期（隔夜令牌过期）→ 用户只是要重新登录一次，
-           把邮箱一起删掉等于逼他重打一遍，而「有没有邮箱」本来就不该由它决定；
+         - 服务端拒绝续期（隔夜令牌过期）→ 若本机保存了口令就自动重登，不再弹表单；
          - 用户自己点退出 → 那条路径（doLogout）已经显式删了，语义没丢。
-         判「是不是主动退出」靠的是 hasStoredSession()（凭据在不在），
-         不是这个邮箱键，所以留着它不会影响任何判断。 */
-      if (e === 'SIGNED_OUT') { session = null; renderPanel(); return; }
+         判「是不是主动退出」靠 loggingOut + hasAutoCreds()，不是邮箱键。 */
+      if (e === 'SIGNED_OUT') {
+        session = null;
+        renderPanel();
+        if (!loggingOut && hasAutoCreds()) setTimeout(() => { if (!session) retryResume(); }, 400);
+        return;
+      }
       if (session && session.user) setTimeout(() => runAutoPull(true), 3000);
     });
     /* 给首屏渲染留时间，别一上来就整库重导入。force=true：开机这次不受
