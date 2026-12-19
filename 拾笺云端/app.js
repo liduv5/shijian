@@ -1886,6 +1886,10 @@ let scrollMemoTimer = 0;
    列表退回抽屉样式：overflow 从 auto 变 visible，浏览器立刻把 scrollTop 清零；
    回来前靠这个变量还原，否则总是跳回开头。 */
 let homeListScroll = 0;
+/* 返回列表的还原窗口：按钮返回会先还原滚动、再 history.go(-1)，ArkWeb 借这次回退
+   把列表滚回 0 并触发 scroll；这个窗口内不把 scroll 事件写进 homeListScroll，
+   否则刚记下的目标位置会被 0 覆盖。 */
+let homeScrollLockUntil = 0;
 function memoScrollNow() {
   clearTimeout(scrollMemoTimer);
   scrollMemoTimer = 0;
@@ -5915,6 +5919,9 @@ function unwrapInlineCode(code) {
     writeNoteHash('');
     /* 回到列表 = 少一层，把多压的那条记录吃掉，免得返回键要按两次才退出 */
     if (window.SJBackSync) window.SJBackSync();
+    /* 按钮返回在 closeEditor 内直接走，没有 popstate 机会的话这里兜一次；
+       若 SJBackSync 触发了 history.go(-1)，popstate 分支也会再补一次。 */
+    if (window.SJRestoreHomeScroll) window.SJRestoreHomeScroll();
   }
 
   function deleteNote(note) {
@@ -6948,7 +6955,14 @@ function unwrapInlineCode(code) {
   }
   window.SJBackSync = backSync;
   window.addEventListener('popstate', () => {
-    if (backSilent > 0) { backSilent--; return; }
+    if (backSilent > 0) {
+      backSilent--;
+      /* 按钮返回后的静默回退（closeEditor → SJBackSync → history.go(-1)）：
+         ArkWeb 会在这次历史回退里做浏览器滚动恢复，把列表打回顶部。
+         回退后再把首页列表的滚动位置补回来。 */
+      if (window.SJRestoreHomeScroll) window.SJRestoreHomeScroll();
+      return;
+    }
     if (backN <= 0) return;      /* 不是我们压的记录：交给浏览器的正常后退 */
     backN--;
     backExit();
@@ -8052,20 +8066,27 @@ function unwrapInlineCode(code) {
       syncNoteMode();
       /* 从详情回首页：列表恢复成滚动容器后放回原位（拆类后布局可能晚一帧，
          和正文滚动恢复一样补一次 rAF）。 */
-      if (wasNote && !inNote && NARROW()) {
-        const pane = document.querySelector('.list-pane');
-        if (pane) {
-          const apply = () => {
-            if (document.body.classList.contains('sj-note-open')) return;
-            const top = Math.min(homeListScroll, Math.max(0, pane.scrollHeight - pane.clientHeight));
-            if (pane.scrollTop !== top) pane.scrollTop = top;
-          };
-          apply();
-          requestAnimationFrame(apply);
-        }
-      }
+      if (wasNote && !inNote && NARROW()) window.SJRestoreHomeScroll();
     }
     window.SJSyncHome = syncHome;
+    /* 按钮返回路径在 closeEditor 末尾还会做一次 history.go(-1)（吃掉压栈的层级）：
+       ArkWeb 会借这次历史回退触发浏览器自己的滚动恢复，把列表滚回顶部。这里多次
+       补还原，盖住「还原 → 历史回退」的时序。只认首页态，进详情/抽屉不动。 */
+    function restoreHomeListScroll() {
+      if (!NARROW()) return;
+      if (state.selNote || document.body.classList.contains('sj-note-open')) return;
+      const pane = document.querySelector('.list-pane');
+      if (!pane) return;
+      const top = Math.min(homeListScroll, Math.max(0, pane.scrollHeight - pane.clientHeight));
+      if (pane.scrollTop !== top) pane.scrollTop = top;
+    }
+    window.SJRestoreHomeScroll = () => {
+      homeScrollLockUntil = Date.now() + 800;
+      restoreHomeListScroll();
+      requestAnimationFrame(restoreHomeListScroll);
+      setTimeout(restoreHomeListScroll, 120);
+      setTimeout(restoreHomeListScroll, 300);
+    };
 
     /* boot() 结尾与所有打开/关闭笔记的路径都会经过 renderList 或 openNote，
        在 renderList 里挂一次同步最省事：列表页、详情页、同步重载都覆盖。 */
@@ -9761,8 +9782,9 @@ function unwrapInlineCode(code) {
       const pane = document.querySelector('.list-pane');
       if (pane) pane.addEventListener('scroll', () => {
         /* 只记「停留在首页」时的滚动；进详情后列表退回抽屉，scrollTop 被清 0，
-           不能拿这个 0 覆盖刚才记下的位置。 */
-        if (NARROW() && !state.selNote && !document.body.classList.contains('sj-note-open')) homeListScroll = pane.scrollTop;
+           不能拿这个 0 覆盖刚才记下的位置。返回还原窗口内的 0 同样不记
+           （按钮返回的 history.go(-1) 会让 ArkWeb 把列表滚回 0 并触发 scroll）。 */
+        if (Date.now() > homeScrollLockUntil && NARROW() && !state.selNote && !document.body.classList.contains('sj-note-open')) homeListScroll = pane.scrollTop;
         if (!homeRaf) homeRaf = requestAnimationFrame(placeHome);
       }, { passive: true });
       if (BODY_BOX) BODY_BOX.addEventListener('scroll', () => { if (!readRaf) readRaf = requestAnimationFrame(placeRead); }, { passive: true });

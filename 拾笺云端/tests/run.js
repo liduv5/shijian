@@ -1654,7 +1654,7 @@ ok('慢网首屏不误报「没能加载完」（10s 重载 / 18s 才提示 / �
 ok('手机端返回手势：接入浏览器历史栈，逐层退回',
   /let backN = 0;/.test(appSrc)
   && /window\.addEventListener\('popstate'/.test(appSrc)
-  && /if \(backSilent > 0\) \{ backSilent--; return; \}/.test(appSrc)
+  && /if \(backSilent > 0\) \{[\s\S]{0,260}if \(window\.SJRestoreHomeScroll\) window\.SJRestoreHomeScroll\(\);/.test(appSrc)
   && /if \(backN <= 0\) return;/.test(appSrc)
   && /setInterval\(backSync, 300\)/.test(appSrc)
   && /window\.SJBackSync = backSync;/.test(appSrc));
@@ -2578,7 +2578,8 @@ ok('刷新回到原笔记：URL #n= 记当前笔记，滚动位置随刷新恢�
   && /if \(NARROW\(\) && !state\.selNote && !document\.body\.classList\.contains\('sj-note-open'\)\) \{/.test(appSrc)
   && /let homeListScroll = 0;/.test(appSrc)
   && /!document\.body\.classList\.contains\('sj-note-open'\)[\s\S]{0,90}homeListScroll = lp\.scrollTop;/.test(appSrc)
-  && /wasNote && !inNote && NARROW\(\)[\s\S]{0,260}homeListScroll/.test(appSrc)
+  && /wasNote && !inNote && NARROW\(\)[\s\S]{0,260}SJRestoreHomeScroll/.test(appSrc)
+  && /function restoreHomeListScroll\(\)[\s\S]{0,400}homeListScroll = pane\.scrollTop|function restoreHomeListScroll\(\)[\s\S]{0,400}Math\.min\(homeListScroll/.test(appSrc)
   && /!state\.selNote && !document\.body\.classList\.contains\('sj-note-open'\)\) homeListScroll = pane\.scrollTop;/.test(appSrc));
 
 
