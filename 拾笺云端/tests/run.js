@@ -2580,7 +2580,12 @@ ok('刷新回到原笔记：URL #n= 记当前笔记，滚动位置随刷新恢�
   && /!document\.body\.classList\.contains\('sj-note-open'\)[\s\S]{0,90}homeListScroll = lp\.scrollTop;/.test(appSrc)
   && /wasNote && !inNote && NARROW\(\)[\s\S]{0,260}SJRestoreHomeScroll/.test(appSrc)
   && /function restoreHomeListScroll\(\)[\s\S]{0,400}homeListScroll = pane\.scrollTop|function restoreHomeListScroll\(\)[\s\S]{0,400}Math\.min\(homeListScroll/.test(appSrc)
-  && /!state\.selNote && !document\.body\.classList\.contains\('sj-note-open'\)\) homeListScroll = pane\.scrollTop;/.test(appSrc));
+  && /!state\.selNote && !document\.body\.classList\.contains\('sj-note-open'\)\) homeListScroll = pane\.scrollTop;/.test(appSrc)
+  && /const homeScope = String\(state\.selCat \|\| 'all'\)/.test(appSrc)
+  && /if \(homeScope !== homeScopeKey\)/.test(appSrc)
+  && /homeScrollLockUntil = Date\.now\(\) \+ 1600;/.test(appSrc)
+  && /\[60, 120, 300, 600, 1000, 1500\]/.test(appSrc)
+  && /const stopHomeRestore = \(\) => \{/.test(appSrc));
 
 
 ok('正文右键：图片走灯箱、附件行复用行内按钮（云端）', 

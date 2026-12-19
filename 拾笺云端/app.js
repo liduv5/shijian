@@ -1038,15 +1038,23 @@
     $('#listCount').textContent = list.length ? `${list.length} 篇` : '';
     syncBarTitle();
     if (window.SJSyncHomeHead) window.SJSyncHomeHead();
-    /* 首页整条列表栏现在是滚动容器（大标题要跟着内容滚），
-       换类别 / 搜索后回到顶部，和以前清空 innerHTML 的效果一致。
-       打开笔记时 renderList 先于 syncHome 跑（此时 selNote 已指向该篇、body 还没加
-       sj-note-open），不能把列表滚回顶部，否则从列表中段点开再返回就跳回开头。 */
+    /* 首页整条列表栏现在是滚动容器（大标题要跟着内容滚）。
+       只有「换类别 / 搜索 / 排序」这种范围真的变了才回顶；打开/关闭笔记、
+       保存完成后的后台重绘要保住原位（关笔记后 saveNow 的异步 renderList
+       若照旧回顶，会把刚还原的列表又打回 0）。打开笔记时 renderList 先于
+       syncHome 跑（此时 selNote 已指向该篇、body 还没加 sj-note-open），
+       同样不能把列表滚回顶部。 */
+    let homeSort = 'updated';
+    try { homeSort = localStorage.getItem(SORT_KEY) || 'updated'; } catch (_) {}
+    const homeScope = String(state.selCat || 'all') + '\u0001' + state.search.trim() + '\u0001' + homeSort;
     if (NARROW() && !state.selNote && !document.body.classList.contains('sj-note-open')) {
       const pane = document.querySelector('.list-pane');
-      homeListScroll = 0;
-      if (pane && pane.scrollTop) pane.scrollTop = 0;
+      if (homeScope !== homeScopeKey) {
+        homeListScroll = 0;
+        if (pane && pane.scrollTop) pane.scrollTop = 0;
+      }
     }
+    homeScopeKey = homeScope;
     if (window.SJSyncHome) window.SJSyncHome();
 
     if (!list.length) {
@@ -1109,6 +1117,13 @@
       frag.appendChild(card);
     }
     box.appendChild(frag);
+    /* innerHTML 清空重建会把滚动容器压回 0：首页态按记下的位置放回去 */
+    if (NARROW() && !state.selNote && !document.body.classList.contains('sj-note-open')) {
+      const pane = document.querySelector('.list-pane');
+      if (pane && homeListScroll > 0) {
+        pane.scrollTop = Math.min(homeListScroll, Math.max(0, pane.scrollHeight - pane.clientHeight));
+      }
+    }
   }
 
   /* ---------------------------------------------------------- 最近笔记 */
@@ -1886,10 +1901,15 @@ let scrollMemoTimer = 0;
    列表退回抽屉样式：overflow 从 auto 变 visible，浏览器立刻把 scrollTop 清零；
    回来前靠这个变量还原，否则总是跳回开头。 */
 let homeListScroll = 0;
-/* 返回列表的还原窗口：按钮返回会先还原滚动、再 history.go(-1)，ArkWeb 借这次回退
+/* 返回值列表的还原窗口：按钮返回会先还原滚动、再 history.go(-1)，ArkWeb 借这次回退
    把列表滚回 0 并触发 scroll；这个窗口内不把 scroll 事件写进 homeListScroll，
    否则刚记下的目标位置会被 0 覆盖。 */
 let homeScrollLockUntil = 0;
+/* 首页列表当前「范围」（分类 + 搜索 + 排序）。只有范围真的变了才回顶；
+   保存完成后的后台重绘、关闭笔记时的重绘都保住原位。 */
+let homeScopeKey = '';
+/* 还原代次：用户开始动手（触摸/滚轮/按键）就加一，未触发的延时还原全部作废 */
+let homeRestoreGen = 0;
 function memoScrollNow() {
   clearTimeout(scrollMemoTimer);
   scrollMemoTimer = 0;
@@ -8081,11 +8101,12 @@ function unwrapInlineCode(code) {
       if (pane.scrollTop !== top) pane.scrollTop = top;
     }
     window.SJRestoreHomeScroll = () => {
-      homeScrollLockUntil = Date.now() + 800;
-      restoreHomeListScroll();
-      requestAnimationFrame(restoreHomeListScroll);
-      setTimeout(restoreHomeListScroll, 120);
-      setTimeout(restoreHomeListScroll, 300);
+      const gen = ++homeRestoreGen;
+      homeScrollLockUntil = Date.now() + 1600;
+      const run = () => { if (gen !== homeRestoreGen) return; restoreHomeListScroll(); };
+      run();
+      requestAnimationFrame(run);
+      [60, 120, 300, 600, 1000, 1500].forEach((ms) => setTimeout(run, ms));
     };
 
     /* boot() 结尾与所有打开/关闭笔记的路径都会经过 renderList 或 openNote，
@@ -9787,6 +9808,14 @@ function unwrapInlineCode(code) {
         if (Date.now() > homeScrollLockUntil && NARROW() && !state.selNote && !document.body.classList.contains('sj-note-open')) homeListScroll = pane.scrollTop;
         if (!homeRaf) homeRaf = requestAnimationFrame(placeHome);
       }, { passive: true });
+      /* 用户真的动手滚列表 / 按键了：放弃还没跑完的还原，别跟他抢 */
+      const stopHomeRestore = () => {
+        if (Date.now() < homeScrollLockUntil) { homeRestoreGen++; homeScrollLockUntil = 0; }
+      };
+      if (pane) ['touchstart', 'wheel', 'pointerdown'].forEach((evt) => {
+        pane.addEventListener(evt, stopHomeRestore, { passive: true });
+      });
+      window.addEventListener('keydown', stopHomeRestore, { passive: true });
       if (BODY_BOX) BODY_BOX.addEventListener('scroll', () => { if (!readRaf) readRaf = requestAnimationFrame(placeRead); }, { passive: true });
       window.addEventListener('resize', () => { placeHome(); placeRead(); });
     }
