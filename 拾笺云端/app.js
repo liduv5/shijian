@@ -1044,6 +1044,7 @@
        sj-note-open），不能把列表滚回顶部，否则从列表中段点开再返回就跳回开头。 */
     if (NARROW() && !state.selNote && !document.body.classList.contains('sj-note-open')) {
       const pane = document.querySelector('.list-pane');
+      homeListScroll = 0;
       if (pane && pane.scrollTop) pane.scrollTop = 0;
     }
     if (window.SJSyncHome) window.SJSyncHome();
@@ -1881,6 +1882,10 @@ function paneScrollEl() {
 }
 
 let scrollMemoTimer = 0;
+/* 手机首页列表（.list-pane）的滚动位置。打开笔记时 body 加 sj-note-open，
+   列表退回抽屉样式：overflow 从 auto 变 visible，浏览器立刻把 scrollTop 清零；
+   回来前靠这个变量还原，否则总是跳回开头。 */
+let homeListScroll = 0;
 function memoScrollNow() {
   clearTimeout(scrollMemoTimer);
   scrollMemoTimer = 0;
@@ -1921,6 +1926,11 @@ window.addEventListener('hashchange', () => {
 });
 
   function openNote(id, { focusTitle = false, startEdit = false } = {}) {
+    /* 从首页列表点开：先记下列表滚到哪（此时还是滚动容器，scrollTop 有效） */
+    if (NARROW() && !document.body.classList.contains('sj-note-open')) {
+      const lp = document.querySelector('.list-pane');
+      if (lp) homeListScroll = lp.scrollTop;
+    }
     memoScrollNow();   // 先把当前这篇的滚动位置记下来，再换 DOM
     /* 离开当前笔记：先把脏数据落盘，再切换选中项。所有打开笔记的路径
        （列表、搜索、双链、外部调用）都会经过这里，不用逐个补钩子。 */
@@ -8029,6 +8039,7 @@ function unwrapInlineCode(code) {
 
     /* 首页 / 详情切换：只同步 UI class，不动 selNote / dirty / saveNow。 */
     function syncHome() {
+      const wasNote = document.body.classList.contains('sj-note-open');
       const inNote = !!currentNote();
       document.body.classList.toggle('sj-note-open', inNote);
       if (inNote) hideCatSheet();
@@ -8039,6 +8050,20 @@ function unwrapInlineCode(code) {
       hideFabMenu();
       /* 详情页再细分「阅读 / 编辑」两态：打开笔记默认阅读，点正文才编辑 */
       syncNoteMode();
+      /* 从详情回首页：列表恢复成滚动容器后放回原位（拆类后布局可能晚一帧，
+         和正文滚动恢复一样补一次 rAF）。 */
+      if (wasNote && !inNote && NARROW()) {
+        const pane = document.querySelector('.list-pane');
+        if (pane) {
+          const apply = () => {
+            if (document.body.classList.contains('sj-note-open')) return;
+            const top = Math.min(homeListScroll, Math.max(0, pane.scrollHeight - pane.clientHeight));
+            if (pane.scrollTop !== top) pane.scrollTop = top;
+          };
+          apply();
+          requestAnimationFrame(apply);
+        }
+      }
     }
     window.SJSyncHome = syncHome;
 
@@ -9734,7 +9759,12 @@ function unwrapInlineCode(code) {
         syncCollapse();
       };
       const pane = document.querySelector('.list-pane');
-      if (pane) pane.addEventListener('scroll', () => { if (!homeRaf) homeRaf = requestAnimationFrame(placeHome); }, { passive: true });
+      if (pane) pane.addEventListener('scroll', () => {
+        /* 只记「停留在首页」时的滚动；进详情后列表退回抽屉，scrollTop 被清 0，
+           不能拿这个 0 覆盖刚才记下的位置。 */
+        if (NARROW() && !state.selNote && !document.body.classList.contains('sj-note-open')) homeListScroll = pane.scrollTop;
+        if (!homeRaf) homeRaf = requestAnimationFrame(placeHome);
+      }, { passive: true });
       if (BODY_BOX) BODY_BOX.addEventListener('scroll', () => { if (!readRaf) readRaf = requestAnimationFrame(placeRead); }, { passive: true });
       window.addEventListener('resize', () => { placeHome(); placeRead(); });
     }
