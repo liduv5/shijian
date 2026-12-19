@@ -75,10 +75,6 @@
         <svg viewBox="0 0 24 24" class="ico"><path d="M12 5v14M5 12h14"/></svg>
         <span class="rail-label">新建</span>
       </button>
-      <button class="rail-btn" id="newMindBtn" data-tip="新建思维导图" aria-label="新建思维导图">
-        <svg viewBox="0 0 24 24" class="ico"><rect x="3" y="9" width="7" height="6" rx="1.5"/><path d="M10 12h4M14 12l3 5M14 12l3-5"/><rect x="17" y="4" width="4" height="4" rx="1"/><rect x="17" y="16" width="4" height="4" rx="1"/></svg>
-        <span class="rail-label">脑图</span>
-      </button>
       <div class="rail-sep" aria-hidden="true"></div>
       <button class="rail-btn" id="importBtn" data-tip="导入备份 / Markdown 文件" aria-label="导入备份或 Markdown 文件">
         <svg viewBox="0 0 24 24" class="ico"><path d="M12 3v10M8.5 9.5 12 13l3.5-3.5M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
@@ -159,7 +155,7 @@
 
     </div><!-- /.sb-main -->
 
-    <input type="file" id="importInput" accept=".json,application/json,.md,.markdown,text/markdown,.xmind" class="hidden">
+    <input type="file" id="importInput" accept=".json,application/json,.md,.markdown,text/markdown" class="hidden">
   </aside>
 
   <!-- ============ 笔记列表 ============ -->
@@ -210,6 +206,10 @@
           <button class="icon-btn" id="readEditBtn" data-tip="编辑这篇笔记" aria-label="编辑">
             <svg viewBox="0 0 24 24" class="ico"><path d="M4 20h4L18.5 9.5l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>
           </button>
+          <!-- 导图模式阅读：把当前正文临时渲染成只读导图，不新增形态、不改笔记 -->
+          <button class="icon-btn mm-read-btn" id="mmReadBtn" aria-label="导图模式阅读" data-tip="导图模式阅读" aria-pressed="false">
+            <svg viewBox="0 0 24 24" class="ico"><rect x="3" y="9.5" width="7" height="5.5" rx="1.5"/><path d="M10 12.2h4M14 12.2l3.5-5M14 12.2l3.5 5"/><rect x="17" y="4.5" width="4" height="4" rx="1"/><rect x="17" y="16" width="4" height="4" rx="1"/></svg>
+          </button>
           <button class="icon-btn" id="starBtn" aria-label="收藏" data-tip="收藏">
             <svg viewBox="0 0 24 24" class="ico"><path d="M12 3.6l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9L3.5 9.8l5.9-.8z"/></svg>
           </button>
@@ -242,9 +242,6 @@
           </button>
         </div>
       </header>
-
-      <!-- 双形态笔记切换条：文字版 / 导图版；只有一种形态时显示「＋ 另一形态」 -->
-      <div class="note-form-bar hidden" id="noteFormBar" aria-label="笔记形态"></div>
 
       <!-- 阅读态 Aa 的小浮层：只写本机显示偏好（字号、行距），不碰笔记内容。
            和工具条里那两颗下拉改的是同一套值，所以两边永远一致。 -->

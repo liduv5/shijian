@@ -393,7 +393,7 @@
     row.innerHTML = `
       <input type="checkbox" class="tree-note-check"${batchSel.has(n.id) ? ' checked' : ''} aria-label="选择这篇笔记">
       <span class="tree-note-dot"></span>
-      <span class="tree-note-title">${n.starred ? I.starFill.replace('<svg', '<svg fill="currentColor"') : ''}<span class="tree-note-name">${escapeHtml(n.title || '无标题笔记')}</span>${noteKindBadge(n)}</span>`;
+      <span class="tree-note-title">${n.starred ? I.starFill.replace('<svg', '<svg fill="currentColor"') : ''}<span class="tree-note-name">${escapeHtml(n.title || '无标题笔记')}</span></span>`;
     return row;
   }
 
@@ -627,11 +627,11 @@
      mindmap-core 的标记 div 保存整棵树 + 大纲文本（列表摘要 / 搜索直接可读）。
      打开 / 关闭 / 标脏 / 保存都走原有 openNote / markDirty / saveNow 链路；
      画布本身在 mindmap-ui.js（两端共用），这里只做几处接线。 */
-  /* ---------------- 双形态笔记（2026-12-18） ----------------
-     一篇笔记可以只有文字版、只有导图版，或两种都有（content 外层包 sj-dual-note）。
-     activeForm 是本机视图状态（记在 localStorage，首次打开默认文字版），不写进笔记内容。 */
-  const FORM_PREF_KEY = 'sj_note_form_pref_v1';
-  let activeForm = 'text';
+  /* ---------------- 导图只读视图（2026-12-19 统一内容后） ----------------
+     一篇笔记只有一份正文（纯富文本）。导图不是第二种形态，而是把当前正文
+     临时渲染成导图的只读视图：不新增形态、不写回笔记、不跨设备记忆。
+     存量双形态 / 纯导图笔记原样保留、照旧可读（见下方兼容逻辑），只是不再新建。 */
+  let mmReadonlyNoteId = null;
   function formOf(note) {
     const C = window.SJMindMapCore;
     const raw = note && note.content != null ? String(note.content) : '';
@@ -649,44 +649,17 @@
     if (C && C.mmContentOf) return C.mmContentOf(raw);
     return (C && C.isMindmapContent && C.isMindmapContent(raw)) ? raw : '';
   }
-  function formPrefRead() {
-    try { return JSON.parse(localStorage.getItem(FORM_PREF_KEY) || '{}') || {}; } catch (_) { return {}; }
-  }
-  function setFormPref(id, form) {
-    try {
-      const m = formPrefRead();
-      m[String(id)] = form === 'mm' ? 'mm' : 'text';
-      localStorage.setItem(FORM_PREF_KEY, JSON.stringify(m));
-    } catch (_) {}
-  }
-  function resolveActiveForm(note) {
-    const f = formOf(note);
-    if (!f.mm) return 'text';
-    if (!f.text) return 'mm';
-    /* 双版本：首次打开默认文字版，之后记住上次看的版本 */
-    return formPrefRead()[String(note.id)] === 'mm' ? 'mm' : 'text';
-  }
-  /* 当前正文是否正以导图形态展示：纯导图，或双形态里选中了导图版 */
+  /* 存量兼容：只有旧笔记（双形态 / 纯导图）才走导图渲染；新笔记一律纯文字。
+     导图只读视图用 mmReadonlyNoteId 标记，绝不改 note.content。 */
   function isMindmapNote(n) {
     if (!n) return false;
     const f = formOf(n);
     if (!f.mm) return false;
-    return !f.text || activeForm === 'mm';
+    return !f.text || String(mmReadonlyNoteId) === String(n.id);
   }
   function isDualNote(n) {
     const f = formOf(n);
     return f.text && f.mm;
-  }
-  /* 列表 / 卡片上的形态标识：纯图文是默认形态，不标识；纯导图、双版本各给一枚小徽标。
-     分类树、最近笔记、卡片列表、首页网格四处共用，文案和样式保持一致。 */
-  const KIND_MM_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.6" y="9" width="8.2" height="6.4" rx="1.9"/><path d="M10.8 12.2h3M13.8 12.2l3.4-5.2M13.8 12.2l3.4 5.2"/><circle cx="18.8" cy="5.6" r="2" fill="currentColor" stroke="none"/><circle cx="18.8" cy="18.8" r="2" fill="currentColor" stroke="none"/></svg>';
-  const KIND_DUAL_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect class="k-amber" x="2.4" y="2.6" width="12.4" height="15.4" rx="2.4" fill="none" stroke-width="2"/><path class="k-amber" d="M5.4 7h5.8M5.4 10.4h5.8M5.4 13.8h3.2" fill="none" stroke-width="1.8" stroke-linecap="round"/><rect class="k-blue" x="9.6" y="9" width="12" height="12.4" rx="3.1"/><path class="k-white" d="M12.5 15.2h3.1M15.6 15.2l2.2-2.4M15.6 15.2l2.2 2.4" fill="none" stroke-width="1.7" stroke-linecap="round"/><circle cx="18.6" cy="12.1" r="1.1" fill="#fff"/><circle cx="18.6" cy="18.3" r="1.1" fill="#fff"/></svg>';
-  function noteKindBadge(n) {
-    const f = formOf(n);
-    if (!f.mm) return '';
-    return f.text
-      ? '<i class="note-kind dual" role="img" aria-label="双版本：文字版 + 导图版" data-tip="双版本：文字版 + 导图版">' + KIND_DUAL_SVG + '</i>'
-      : '<i class="note-kind mm" role="img" aria-label="纯导图笔记" data-tip="纯导图笔记">' + KIND_MM_SVG + '</i>';
   }
   function textTreeFromHtml(html, title) {
     const C = window.SJMindMapCore;
@@ -717,453 +690,90 @@
     if (document.body.classList.contains('sj-note-edit')) richHistReset(serializeRich(rp));
   }
 
-  /* 形态切换条：文字版 / 导图版 页签 + 添加另一形态 / 形态操作菜单 */
-  /* 阅读态双版本看文字版时，切换条跟着大标题排在标题下方、正文上方；
-     导图视图/编辑态放回顶栏下方（导图是 flex 画布，不能塞进正文容器）。 */
-  function placeFormBar(note) {
-    const bar = $('#noteFormBar');
-    const hero = $('#sjReadHero');
-    const body = $('#editorBody');
-    if (!bar || !hero || !body) return;
-    const reading = !document.body.classList.contains('sj-note-edit');
-    const inBody = reading && formOf(note).dual && !isMindmapNote(note)
-      && getComputedStyle(hero).display !== 'none';
-    if (inBody) {
-      if (bar.parentNode !== body || bar.previousElementSibling !== hero) hero.insertAdjacentElement('afterend', bar);
-    } else if (bar.parentNode === body) {
-      const anchor = document.querySelector('.meta-row');
-      if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(bar, anchor);
+  /* 导图只读视图：顶栏入口把当前正文临时渲染成导图，内容不写回笔记。
+     存量双形态笔记仍可用已存的导图块（保留手动调整），新笔记则从正文生成。 */
+  function mmReadSource(note) {
+    const C = window.SJMindMapCore;
+    if (!C || !note) return '';
+    const stored = noteMmContent(note);
+    if (stored) return stored;                       /* 存量导图块：保留手动调整 */
+    const tree = textTreeFromHtml(noteTextHtml(note), note.title || '');
+    return tree ? C.buildContent(tree) : '';
+  }
+
+  /* 只读视图挂在临时 note 上：onChange 直接丢弃，正文一个字节都不会变。 */
+  /* 导图只读视图：临时 note 上的 onChange 直接丢弃，正文一个字节都不变。 */
+  function mmReadonlyOpts() {
+    return { onChange: () => {}, toast };
+  }
+
+  function noteModeCompat(edit, opts) {
+    if (typeof window.SJSetNoteMode === 'function') {
+      window.SJSetNoteMode(edit ? 'edit' : 'read', null, opts || { focus: false });
+    } else {
+      setNoteMode(edit, opts);
     }
   }
 
-  function renderFormBar(note) {
-    const bar = $('#noteFormBar');
-    if (!bar) return;
-    if (!note) { bar.classList.add('hidden'); bar.innerHTML = ''; return; }
-    const f = formOf(note);
-    /* 顶栏删除按钮随当前形态变化：双版本时只删除当前显示的形态 */
-    const delBtn = $('#deleteNoteBtn');
-    if (delBtn) {
-      const dtip = f.dual ? (activeForm === 'mm' ? '删除导图版' : '删除文字版') : '删除笔记';
-      delBtn.setAttribute('data-tip', dtip);
-      delBtn.setAttribute('aria-label', dtip);
+  function toggleMindmapRead() {
+    const note = currentNote();
+    if (!note) { toast('先打开一篇笔记'); return; }
+    if (String(mmReadonlyNoteId) === String(note.id)) {
+      mmReadonlyNoteId = null;
+      if (window.SJMindMap) window.SJMindMap.close();
+      loadTextPane(note);
+      noteModeCompat(document.body.classList.contains('sj-note-edit'), { focus: false });
+    } else {
+      if (!window.SJMindMap || !window.SJMindMapCore) { toast('脑图组件未加载'); return; }
+      const mm = mmReadSource(note);
+      if (!mm) { toast('这篇笔记还没有可用于导图的内容'); return; }
+      mmReadonlyNoteId = note.id;
+      const tmp = Object.assign({}, note, { content: mm });
+      if (window.SJMindMap) {
+        window.SJMindMap.setEditing(false);
+        window.SJMindMap.open(tmp, mmReadonlyOpts());
+      }
+      noteModeCompat(false, { focus: false });
     }
-    if (!f.text && !f.mm) { bar.classList.add('hidden'); bar.innerHTML = ''; return; }
-    placeFormBar(note);
-    const editing = document.body.classList.contains('sj-note-edit');
-    /* 阅读模式：单形态只展示该形态，不显示形态条；双版本默认文字版，只留两个 tab 切换 */
-    if (!editing && !f.dual) { bar.classList.add('hidden'); bar.innerHTML = ''; return; }
-    const onText = activeForm !== 'mm';
-    let html = '<div class="nf-tabs" role="tablist" aria-label="笔记形态">';
-    if (f.text) html += '<button type="button" class="nf-tab' + (onText ? ' on' : '') + '" data-nf-form="text" role="tab" aria-selected="' + onText + '">文字版</button>';
-    if (f.mm) html += '<button type="button" class="nf-tab' + (!onText ? ' on' : '') + '" data-nf-form="mm" role="tab" aria-selected="' + !onText + '">导图版</button>';
-    if (editing) {
-      if (!f.text) html += '<button type="button" class="nf-add" data-nf-add="text">＋ 文字版</button>';
-      if (!f.mm) html += '<button type="button" class="nf-add" data-nf-add="mm">＋ 导图版</button>';
-    }
-    html += '</div>';
-    if (editing && f.dual) html += '<button type="button" class="nf-more" data-nf-more="1" aria-label="形态操作" data-tip="形态操作">⋯</button>';
-    if (editing) html += '<span class="nf-hint">' + (f.dual ? '两种形式各自独立，可分别编辑' : '') + '</span>';
-    bar.innerHTML = html;
-    bar.classList.remove('hidden');
+    syncMmReadBtn();
+    renderList();
+    wordCount();
   }
 
-  function openAddFormMenu(anchor, kind) {
-    const r = anchor.getBoundingClientRect();
-    showCtx(r.left, r.bottom + 6, [
-      { label: kind === 'mm' ? '由当前文字生成导图版' : '由当前导图生成文字版', icon: I.doc, onClick: () => { if (kind === 'mm') void addMindmapForm('generate'); else void addTextForm('generate'); } },
-      { label: kind === 'mm' ? '从另一篇笔记导入导图版…' : '从另一篇笔记导入文字版…', icon: I.doc, onClick: () => { if (kind === 'mm') pickFormSource('mm', (src) => { void addMindmapForm('import', src); }); else pickFormSource('text', (src) => { void addTextForm('import', src); }); } },
-    ]);
+  function syncMmReadBtn() {
+    const b = $('#mmReadBtn');
+    if (!b) return;
+    const note = currentNote();
+    const on = !!note && String(mmReadonlyNoteId) === String(note.id);
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    b.setAttribute('aria-label', on ? '返回文字版' : '导图模式阅读');
+    b.setAttribute('data-tip', on ? '返回文字版' : '导图模式阅读');
   }
 
-  function openFormMoreMenu(anchor) {
-    const r = anchor.getBoundingClientRect();
-    showCtx(r.left, r.bottom + 6, [
-      { label: '用文字版重建导图版', icon: I.doc, onClick: () => confirmRebuild('mm') },
-      { label: '用导图版重建文字版', icon: I.doc, onClick: () => confirmRebuild('text') },
-      { sep: true },
-      { label: '移除文字版', icon: I.trash, danger: true, onClick: () => confirmRemoveForm('text') },
-      { label: '移除导图版', icon: I.trash, danger: true, onClick: () => confirmRemoveForm('mm') },
-    ]);
-  }
-
-  function bindFormBar() {
-    const bar = $('#noteFormBar');
-    if (!bar) return;
-    bar.addEventListener('click', (e) => {
-      const note = currentNote();
-      if (!note) return;
-      const tab = e.target.closest('[data-nf-form]');
-      if (tab) { e.preventDefault(); void switchActiveForm(tab.getAttribute('data-nf-form')); return; }
-      const add = e.target.closest('[data-nf-add]');
-      if (add) { e.preventDefault(); openAddFormMenu(add, add.getAttribute('data-nf-add')); return; }
-      const more = e.target.closest('[data-nf-more]');
-      if (more) { e.preventDefault(); openFormMoreMenu(more); return; }
-    });
+  function bindMmReadBtn() {
+    const b = $('#mmReadBtn');
+    if (b) b.addEventListener('click', () => toggleMindmapRead());
   }
 
   function applyActiveFormView(note) {
     if (!note) return;
-    const edit = document.body.classList.contains('sj-note-edit');
-    if (isMindmapNote(note)) {
-      if (window.SJMindMap) {
-        window.SJMindMap.setEditing(edit);
-        window.SJMindMap.open(note, mindmapHostOpts());
-      }
-      document.body.classList.remove('sj-head-solid');
-      const ti = $('#titleInput');
-      if (ti) ti.style.opacity = '';
-      setNoteMode(edit, { focus: false });
+    mmReadonlyNoteId = null;
+    if (isMindmapNote(note) && window.SJMindMap) {
+      window.SJMindMap.setEditing(false);
+      window.SJMindMap.open(note, mmReadonlyOpts());
     } else {
       if (window.SJMindMap) window.SJMindMap.close();
       loadTextPane(note);
-      setNoteMode(edit, { focus: false });
     }
-    renderFormBar(note);
-    syncNoteMode(note);
     renderList();
     wordCount();
   }
 
-  async function switchActiveForm(form) {
-    const note = currentNote();
-    if (!note) return;
-    const f = formOf(note);
-    if (form === 'mm' && !f.mm) return;
-    if (form === 'text' && !f.text) return;
-    if (activeForm === form) return;
-    await saveNow();
-    const cur = currentNote();
-    if (!cur) return;
-    activeForm = form === 'mm' ? 'mm' : 'text';
-    if (cur.id !== DRAFT_ID) setFormPref(cur.id, activeForm);
-    applyActiveFormView(cur);
-  }
-
-  function pickFormSource(kind, onPick) {
-    const cur = currentNote();
-    const list = state.notes.filter((n) => n && !n.deletedAt && n.id !== (cur && cur.id) && formOf(n)[kind]);
-    if (!list.length) { toast(kind === 'mm' ? '没有可导入导图版的其他笔记' : '没有可导入文字版的其他笔记'); return; }
-    const label = kind === 'mm' ? '导图版' : '文字版';
-    const rows = list.slice(0, 80).map((n) => {
-      const ff = formOf(n);
-      const kindLabel = ff.dual ? '双版本' : (ff.mm ? '导图版' : '文字版');
-      return '<button type="button" class="nf-pick-item" data-nid="' + escapeHtml(n.id) + '"><span>' + escapeHtml(n.title || '无标题笔记') + '</span><small>' + kindLabel + '</small></button>';
-    }).join('');
-    const m = openModal('<h3>选择要导入的笔记</h3><p class="nf-pick-tip">只导入' + label + '，不会改动原笔记</p><div class="nf-pick-list">' + rows + '</div><div class="modal-actions"><button class="btn ghost" data-act="cancel">取消</button></div>');
-    const cb = m.querySelector('[data-act="cancel"]');
-    if (cb) cb.onclick = closeModal;
-    m.querySelectorAll('.nf-pick-item').forEach((b) => b.addEventListener('click', () => {
-      const src = noteById(b.getAttribute('data-nid'));
-      closeModal();
-      if (src) onPick(src);
-    }));
-  }
-
-  async function addMindmapForm(mode, srcNote) {
-    const note = currentNote();
-    if (!note) return;
-    const C = window.SJMindMapCore;
-    if (!C || !window.SJMindMap) { toast('脑图组件未加载'); return; }
-    if (formOf(note).mm) return;
-    await saveNow();
-    const cur = currentNote();
-    if (!cur) return;
-    const textHtml = noteTextHtml(cur) || '<p><br></p>';
-    let mm = '';
-    if (mode === 'import' && srcNote) {
-      if (!formOf(srcNote).mm) { toast('所选笔记没有导图版'); return; }
-      mm = noteMmContent(srcNote);
-    } else {
-      const tree = textTreeFromHtml(textHtml, cur.title || '');
-      mm = tree ? C.buildContent(tree) : '';
-    }
-    if (!mm) { toast('生成导图失败'); return; }
-    cur.content = C.wrapDual(textHtml, mm);
-    cur.format = 'rich';
-    cur.updatedAt = Date.now();
-    activeForm = 'mm';
-    if (cur.id !== DRAFT_ID) setFormPref(cur.id, 'mm');
-    const edit = document.body.classList.contains('sj-note-edit');
-    if (window.SJMindMap) {
-      window.SJMindMap.setEditing(edit);
-      window.SJMindMap.open(cur, mindmapHostOpts());
-    }
-    setNoteMode(edit, { focus: false });
-    renderFormBar(cur);
-    renderList();
-    markDirty();
-    await saveNow();
-    toast(mode === 'import' ? '已导入导图版，文字版保持原样' : '已由文字版生成导图版');
-    if (mode === 'import' && srcNote) offerTrashImportSource('mm', srcNote);
-  }
-
-  async function addTextForm(mode, srcNote) {
-    const note = currentNote();
-    if (!note) return;
-    const C = window.SJMindMapCore;
-    if (!C) return;
-    if (formOf(note).text) return;
-    await saveNow();
-    const cur = currentNote();
-    if (!cur) return;
-    const mm = noteMmContent(cur);
-    let html = '';
-    if (mode === 'import' && srcNote) {
-      if (!formOf(srcNote).text) { toast('所选笔记没有文字版'); return; }
-      html = noteTextHtml(srcNote);
-    } else {
-      const parsed = C.parseContent(mm);
-      html = parsed ? textHtmlFromTree(parsed.tree) : '';
-    }
-    if (!html) html = '<p><br></p>';
-    cur.content = C.wrapDual(html, mm);
-    cur.format = 'rich';
-    cur.updatedAt = Date.now();
-    /* 由导图版生成/导入文字版后，阅读偏好统一记成文字版（和 addMindmapForm 记 'mm' 对称） */
-    if (cur.id !== DRAFT_ID) setFormPref(cur.id, 'text');
-    markDirty();
-    await saveNow();
-    renderFormBar(cur);
-    renderList();
-    wordCount();
-    toast(mode === 'import' ? '已导入文字版，导图版保持原样' : '已由导图版生成文字版');
-    if (mode === 'import' && srcNote) offerTrashImportSource('text', srcNote);
-  }
-
-  /* 从另一篇导入形态成功后：只有原笔记「仅含这一种形态」时才询问是否
-     把原笔记移到回收站（软删除，30 天可恢复）；双版本或含另一种形态的原笔记不动。 */
-  function offerTrashImportSource(kind, srcNote) {
-    if (!srcNote || srcNote.id === DRAFT_ID) return;
-    const ff = formOf(srcNote);
-    const onlyOne = kind === 'mm' ? (ff.mm && !ff.text) : (ff.text && !ff.mm);
-    if (!onlyOne) return;
-    const title = escapeHtml(srcNote.title || '无标题笔记');
-    const what = kind === 'mm' ? '导图版' : '文字版';
-    openConfirm({
-      title: '导入完成',
-      message: `${what}已合并到当前笔记。原笔记「${title}」只有${what}，是否移到回收站？30 天内可恢复。`,
-      confirmText: '移到回收站',
-      cancelText: '保留原笔记',
-      danger: true,
-      onConfirm: async () => {
-        await api(`/api/notes/${srcNote.id}`, { method: 'DELETE' });
-        setState({ notes: state.notes.filter((n) => n.id !== srcNote.id) });
-        renderTree();
-        renderList();
-        toast('原笔记已移到回收站，30 天内可恢复');
-      },
-    });
-  }
-
-  function confirmRebuild(kind) {
-    if (kind === 'mm') {
-      openConfirm({
-        title: '用文字版重建导图版',
-        message: '导图版将根据当前文字版重新生成，导图里手动拖拽的节点宽度和间距会丢失。确定继续？',
-        confirmText: '重建',
-        onConfirm: rebuildMapFromText,
-      });
-    } else {
-      openConfirm({
-        title: '用导图版重建文字版',
-        message: '文字版将根据当前导图大纲重新生成，文字版里的排版、图片和段落会被覆盖。确定继续？',
-        confirmText: '重建',
-        danger: true,
-        onConfirm: rebuildTextFromMap,
-      });
-    }
-  }
-
-  async function rebuildMapFromText() {
-    const note = currentNote();
-    if (!note) return;
-    const C = window.SJMindMapCore;
-    if (!C || !isDualNote(note)) return;
-    await saveNow();
-    const cur = currentNote();
-    if (!cur) return;
-    const html = noteTextHtml(cur) || '<p><br></p>';
-    const tree = textTreeFromHtml(html, cur.title || '');
-    if (!tree) { toast('生成导图失败'); return; }
-    cur.content = C.wrapDual(html, C.buildContent(tree));
-    cur.format = 'rich';
-    cur.updatedAt = Date.now();
-    markDirty();
-    if (isMindmapNote(cur) && window.SJMindMap) window.SJMindMap.reload(cur, mindmapHostOpts());
-    await saveNow();
-    renderFormBar(cur);
-    renderList();
-    wordCount();
-    toast('已用文字版重建导图版');
-  }
-
-  async function rebuildTextFromMap() {
-    const note = currentNote();
-    if (!note) return;
-    const C = window.SJMindMapCore;
-    if (!C || !isDualNote(note)) return;
-    await saveNow();
-    const cur = currentNote();
-    if (!cur) return;
-    const mm = noteMmContent(cur);
-    const parsed = C.parseContent(mm);
-    const html = parsed ? textHtmlFromTree(parsed.tree) : '<p><br></p>';
-    cur.content = C.wrapDual(html, mm);
-    cur.format = 'rich';
-    cur.updatedAt = Date.now();
-    markDirty();
-    if (activeForm !== 'mm') loadTextPane(cur);
-    await saveNow();
-    renderFormBar(cur);
-    renderList();
-    wordCount();
-    toast('已用导图版重建文字版');
-  }
-
-  function confirmRemoveForm(kind) {
-    const note = currentNote();
-    if (!note) return;
-    const f = formOf(note);
-    if (!f.dual) { toast('这是笔记唯一的形态，不能移除'); return; }
-    openConfirm({
-      title: kind === 'text' ? '移除文字版' : '移除导图版',
-      message: kind === 'text'
-        ? '移除后这篇笔记只保留导图版，文字版内容将无法恢复。确定继续？'
-        : '移除后这篇笔记只保留文字版，导图版（含手动调整的节点宽度和间距）将无法恢复。确定继续？',
-      confirmText: '移除',
-      danger: true,
-      onConfirm: () => removeForm(kind),
-    });
-  }
-
-  async function removeForm(kind) {
-    const cur = currentNote();
-    if (!cur) return;
-    const C = window.SJMindMapCore;
-    if (!C || !isDualNote(cur)) return;
-    await saveNow();
-    if (kind === 'text') {
-      cur.content = C.mmContentOf(cur.content);
-      activeForm = 'mm';
-    } else {
-      cur.content = C.textHtmlOf(cur.content) || '<p><br></p>';
-      activeForm = 'text';
-    }
-    if (cur.id !== DRAFT_ID) setFormPref(cur.id, activeForm);
-    cur.format = 'rich';
-    cur.updatedAt = Date.now();
-    markDirty();
-    applyActiveFormView(cur);
-    await saveNow();
-    renderFormBar(cur);
-    renderList();
-    wordCount();
-    toast(kind === 'text' ? '已移除文字版' : '已移除导图版');
-  }
-
-  function mindmapFreshContent() {
-    return window.SJMindMapCore
-      ? window.SJMindMapCore.buildContent(window.SJMindMapCore.blankTree('中心主题'))
-      : '';
-  }
-  function onMindmapChange(content, tree, noteArg) {
-    const note = noteArg || currentNote();
-    if (!note) return;
-    const C = window.SJMindMapCore;
-    let full = content;
-    if (C && C.noteForm) {
-      const f = C.noteForm(note.content);
-      if (f.dual) full = C.replaceMmContent(note.content, content);
-      else if (f.text && !f.mm) full = C.wrapDual(C.textHtmlOf(note.content) || '<p><br></p>', content);
-      else full = content;
-    }
-    note.content = full;
-    note.format = 'rich';
-    note.updatedAt = Date.now();
-    /* 新建脑图没另起标题时，中心主题自动当标题；手动改过标题就不再覆盖 */
-    if (note.id === DRAFT_ID && note._mmInit && note._mmAutoTitle && tree) {
-      const root = tree.data ? String(tree.data.text || '').trim() : '';
-      const nextTitle = root && root !== '中心主题' ? root : '未命名脑图';
-      if (String(note.title || '') !== nextTitle) {
-        note.title = nextTitle;
-        const ti = $('#titleInput');
-        if (ti && document.activeElement !== ti) ti.value = nextTitle;
-        renderList();
-      }
-    }
-    wordCount();
-    markDirty();
-  }
-  function mindmapHostOpts() {
-    return { onChange: onMindmapChange, toast };
-  }
   function syncNotesAfterCreate(notes) {
     if (typeof setState === 'function') setState({ notes });
     else state['notes'] = notes;
   }
-  async function createMindmapNote(categoryId) {
-    if (!window.SJMindMap || !window.SJMindMapCore) { toast('脑图组件未加载'); return; }
-    await saveNow();
-    if (draftSaving) await draftSaving;
-    let target = categoryId;
-    if (target === undefined) {
-      target = state.categories.some((c) => c.id === state.selCat) ? state.selCat : null;
-    }
-    /* 和新建文字笔记一样先只放内存草稿：没改标题也没动导图就离开时直接丢弃，不落库 */
-    const t = Date.now();
-    const fresh = mindmapFreshContent();
-    draftNote = {
-      id: DRAFT_ID,
-      categoryId: target, title: '未命名脑图', content: fresh, format: 'rich',
-      starred: false, tags: [], attachments: [],
-      createdAt: t, updatedAt: t,
-      _mmInit: { title: '未命名脑图', content: fresh },
-      _mmAutoTitle: true,
-    };
-    if (!(state.selCat !== 'all' && state.selCat !== 'starred' && state.selCat !== 'uncat')) {
-      setState({ selCat: 'all' });
-    }
-    renderTree();
-    openNote(DRAFT_ID, { startEdit: true });
-    renderList();
-    closeDrawer();
-  }
-  async function importMindmapFile(file) {
-    if (!window.SJMindMap || !window.SJMindMapCore) { toast('脑图组件未加载'); return; }
-    if (file.size > 60 * 1024 * 1024) { toast('脑图文件超过 60MB，无法导入'); return; }
-    let parsed;
-    try {
-      toast('正在解析脑图…');
-      parsed = await window.SJMindMap.readFile(file);
-    } catch (e) {
-      toast('解析脑图失败：' + (e && e.message || e));
-      return;
-    }
-    const title = String((parsed && parsed.title) || file.name.replace(/\.(xmind|md|markdown)$/i, '') || '').trim().slice(0, 120);
-    await saveNow();
-    try {
-      const note = await api('/api/notes', {
-        method: 'POST',
-        body: {
-          title,
-          content: window.SJMindMapCore.buildContent(parsed.tree),
-          format: 'rich', tags: [], starred: false,
-        },
-      });
-      const s2 = await api('/api/state');
-      syncNotesAfterCreate(s2.notes);
-      renderTree();
-      renderList();
-      renderTags();
-      openNote(note.id, { startEdit: true });
-      closeDrawer();
-      toast(`已导入「${title || '未命名脑图'}」，可继续编辑`);
-    } catch (err) {
-      toast('导入失败：' + err.message);
-    }
-  }
-
   /* ---------------------------------------------------------- 列表批量整理（-72）
      排序与置顶是「本机视图偏好」，存 localStorage，不写进笔记数据：
      不动数据格式、不动服务端 / 同步 / 导出 / 旧库；换设备不跟随（已知取舍）。 */
@@ -1502,7 +1112,7 @@
         <div class="note-card-title">
           ${n.starred ? I.starFill.replace('<svg', '<svg fill="currentColor"') : ''}
           <span>${escapeHtml(n.title || '无标题笔记')}</span>
-          ${noteKindBadge(n)}
+          
         </div>
         ${n.tags && n.tags.length ? `<div class="note-card-tags">${n.tags.slice(0, 3).map((t) => `<span class="tag-chip">${escapeHtml(t)}</span>`).join('')}</div>` : ''}
         <div class="note-card-snippet">${escapeHtml(snippet) || '空笔记'}</div>
@@ -1536,7 +1146,7 @@
       <div class="recent-item${state.selNote === n.id ? ' active' : ''}" data-nid="${n.id}" aria-label="${escapeHtml(n.title || '无标题笔记')}" data-tip="${escapeHtml(n.title || '无标题笔记')}"${tintStyle}>
         ${I.doc.replace('class="ico"', 'class="ico recent-ico"')}
         <span class="recent-title">${escapeHtml(n.title || '无标题笔记')}</span>
-        ${noteKindBadge(n)}
+        
         <span class="recent-date">${fmtDate(n.updatedAt)}</span>
       </div>`;
     }).join('');
@@ -1675,7 +1285,7 @@
       const tintStyle = tint === null ? '' : ` style="--card-tint: var(--ct${tint})"`;
       return `<article class="home-card${batchSel.has(n.id) ? ' selected' : ''}" data-nid="${n.id}"${tintStyle}>
         <span class="home-card-sel" aria-hidden="true"></span>
-        <div class="home-card-title">${n.starred ? I.starFill.replace('<svg', '<svg class="ico star"') : I.doc}<span>${escapeHtml(n.title || '无标题笔记')}</span>${noteKindBadge(n)}</div>
+        <div class="home-card-title">${n.starred ? I.starFill.replace('<svg', '<svg class="ico star"') : I.doc}<span>${escapeHtml(n.title || '无标题笔记')}</span></div>
         <p class="home-card-snippet">${escapeHtml(snippet) || '空笔记'}</p>
         <div class="home-card-foot">
           <span class="home-card-path">${escapeHtml(catPath(n.categoryId)) || '未分类'}</span>
@@ -2220,10 +1830,10 @@
       starred: !!d.starred, tags: Array.isArray(d.tags) ? d.tags.slice() : [],
     });
     $('#titleInput').value = n.title || '';
-    activeForm = resolveActiveForm(n);
-    renderFormBar(n);
+    mmReadonlyNoteId = null;
+    syncMmReadBtn();
     if (isMindmapNote(n)) {
-      if (window.SJMindMap) window.SJMindMap.reload(n, mindmapHostOpts());
+      if (window.SJMindMap) window.SJMindMap.reload(n, mmReadonlyOpts());
       setNoteMode(true, { focus: false });
       renderNoteTags(); renderList(); wordCount();
       markDirty();
@@ -2376,8 +1986,8 @@
     const note = currentNote();
     if (!note) return;
     noteMode = edit ? 'edit' : 'read';
-    /* 脑图画布跟着切只读 / 可编辑（阅读态收起工具条和拖拽手柄） */
-    if (window.SJMindMap && window.SJMindMap.setEditing) window.SJMindMap.setEditing(!!edit);
+    /* 导图统一只读：画布不进编辑态，工具条和拖拽手柄始终收起。 */
+    if (window.SJMindMap && window.SJMindMap.setEditing) window.SJMindMap.setEditing(false);
     if (edit) {
       document.body.classList.remove(NOTE_READ);
       document.body.classList.add(NOTE_EDIT);
@@ -2425,8 +2035,7 @@
     } else {
       setAttachState(attachHasAny() ? 'open' : 'hidden');
     }
-    /* 形态条随阅读/编辑态变化：阅读态单形态隐藏、双版本只留切换 */
-    renderFormBar(currentNote());
+    syncMmReadBtn();
   }
 
   /* 打开一篇笔记时同步形态：换笔记就重置成阅读态。 */
@@ -2578,8 +2187,8 @@ window.addEventListener('hashchange', () => {
     $('#emptyState').classList.add('hidden');
     $('#editorWrap').classList.remove('hidden');
 
-    activeForm = resolveActiveForm(note);
-    renderFormBar(note);
+    mmReadonlyNoteId = null;
+    syncMmReadBtn();
     const mmNote = isMindmapNote(note);
     $('#titleInput').value = note.title || '';
     $('#starBtn').classList.toggle('on', !!note.starred);
@@ -2622,7 +2231,7 @@ window.addEventListener('hashchange', () => {
       setNoteMode(false);
     }
     if (mmNote) {
-      if (window.SJMindMap) window.SJMindMap.open(note, mindmapHostOpts());
+      if (window.SJMindMap) window.SJMindMap.open(note, mmReadonlyOpts());
     }
 
     if (focusTitle) {
@@ -7601,12 +7210,9 @@ window.addEventListener('hashchange', () => {
     }
   });
 
-  /* 新建入口：+ 直接新建文字笔记（进页后用「＋ 导图版」切换/添加形态）；
-     仅导图仍走侧栏/底部的脑图按钮。 */
+  /* 新建入口：+ 直接新建文字笔记；导图是正文的只读视图，走顶栏入口。 */
   $('#newNoteBtn').addEventListener('click', () => createNote());
-  const NEW_MIND_BTN = $('#newMindBtn');
-  if (NEW_MIND_BTN) NEW_MIND_BTN.addEventListener('click', () => createMindmapNote());
-  bindFormBar();
+  bindMmReadBtn();
 
   /* 最近笔记：标题行折叠开关 + 条目点击（事件委托，重绘后不必重绑） */
   if ($('#recentHead')) {
@@ -7735,7 +7341,6 @@ window.addEventListener('hashchange', () => {
     const note = currentNote();
     if (!note) return;
     /* 双版本：顶栏删除只移除当前显示的形态，另一形态保留；单形态才删整篇 */
-    if (formOf(note).dual) { confirmRemoveForm(activeForm === 'mm' ? 'mm' : 'text'); return; }
     deleteNote(note);
   });
 
@@ -7991,7 +7596,7 @@ window.addEventListener('hashchange', () => {
     if (!file) return;
     if (file.size > 40 * 1024 * 1024) return toast('备份文件超过 40MB，无法导入');
     if (/\.(md|markdown)$/i.test(file.name)) return importMarkdownFile(file);
-    if (/\.xmind$/i.test(file.name)) return importMindmapFile(file);
+
     if (file.name.toLowerCase().endsWith('.vault')) {
       if (window.SJE2EE && window.SJE2EE.importVaultFile) return window.SJE2EE.importVaultFile(file);
       return toast('加密备份模块未加载');

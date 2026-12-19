@@ -2087,23 +2087,12 @@ console.log('\n思维导图笔记（2026-12-16）');
     html.indexOf('/mindmap-core.js') > 0
     && html.indexOf('/mindmap-core.js') < html.indexOf('/app.js')
     && html.indexOf('/mindmap-ui.js') > html.indexOf('/app.js'));
-  ok('新建脑图先走内存草稿：未改标题/导图离开即丢弃，改动后才落库',
-    /function createMindmapNote[\s\S]{0,2000}id: DRAFT_ID,[\s\S]{0,400}_mmInit: \{ title: '未命名脑图', content: fresh \}/.test(js)
-    && !/function createMindmapNote[\s\S]{0,1200}await api\(\x27\/api\/notes\x27/.test(js)
-    && /n\._mmInit[\s\S]{0,300}n\._mmInit\.content/.test(js));
-  ok('新建脑图未命名时用中心主题自动当标题（默认中心主题不算），手动改标题后不再覆盖',
-    /function createMindmapNote[\s\S]{0,2000}_mmAutoTitle: true/.test(js)
-    && /function onMindmapChange[\s\S]{0,1600}note\._mmAutoTitle && tree[\s\S]{0,600}tree\.data[\s\S]{0,600}root !== '中心主题'[\s\S]{0,400}note\.title = nextTitle/.test(js)
-    && /\$\('#titleInput'\)\.addEventListener\('input'[\s\S]{0,300}note\._mmAutoTitle = false/.test(js)
-    && /delete d\._mmAutoTitle/.test(js));
-  ok('桌面侧栏有新建脑图入口，导入接受 .xmind',
-    /id="newMindBtn"/.test(html)
-    && /id="importInput"[^>]*accept="[^"]*\.xmind/.test(html));
-  ok('桌面 app.js 接入脑图打开 / 保存 / 草稿恢复 / 导入 / 导出',
-    /function isMindmapNote\(/.test(js)
-    && /createMindmapNote/.test(js) && /importMindmapFile/.test(js)
-    && /SJMindMap\.open\(/.test(js) && /SJMindMap\.flush\(\)/.test(js)
-    && /SJMindMap\.reload\(/.test(js) && /exportXMind/.test(js) && /exportMarkdown/.test(js));
+  ok('新建脑图入口已移除：无侧栏按钮 / FAB 脑图项 / xmind 导入',
+    !/id="newMindBtn"/.test(html)
+    && !/data-act="mindmap"/.test(html)
+    && !/\.xmind/.test(html)
+    && !/function createMindmapNote/.test(js)
+    && !/function importMindmapFile/.test(js));
   ok('脑图样式：画布铺满编辑区，脑图态隐藏正文与格式工具条',
     /\.mm-pane \{[\s\S]{0,200}display: flex; flex-direction: column;/.test(css)
     && /body\.sj-mm-note #richPane[\s\S]{0,120}display: none/.test(css)
@@ -2131,9 +2120,9 @@ console.log('\n思维导图笔记（2026-12-16）');
     && /const barH = bar && !bar\.classList\.contains\('hidden'\) \? bar\.offsetHeight : 0;/.test(mmUi)
     && /rb\.style\.top = \(barH \+ 8\) \+ 'px';/.test(mmUi)
     && /body\.sj-note-edit \.mm-rotate-btn \{ top: 59px; \}/.test(css));
-  ok('横屏编辑导图隐藏形态条，转回竖屏恢复',
-    /document\.body\.classList\.toggle\('sj-mm-landscape', !!landscape\)/.test(mmUi)
-    && /body\.sj-mm-landscape\.sj-mm-note\.sj-note-edit #noteFormBar \{ display: none; \}/.test(css));
+  ok('横屏导图不再有形态条（版本统一后整条移除）',
+    !/id="noteFormBar"/.test(html)
+    && !/\.note-form-bar \{/.test(css));
   ok('鸿蒙壳已注册 setOrientation 旋转桥接',
     /setOrientation\(mode: string\): void/.test(fs.readFileSync(path.join(ROOT, '..', '..', 'shijian-harmony-shell', 'entry', 'src', 'main', 'ets', 'pages', 'Index.ets'), 'utf8'))
     && /'saveBlob', 'setOrientation'/.test(fs.readFileSync(path.join(ROOT, '..', '..', 'shijian-harmony-shell', 'entry', 'src', 'main', 'ets', 'pages', 'Index.ets'), 'utf8')));
@@ -2180,18 +2169,10 @@ console.log('\n思维导图笔记（2026-12-16）');
     && /统一调整所有间距；拖画布上节点之间的圆点可单独固定某一组/.test(mmUi));
   /* 2026-12-16：脑图也按「先读后写」——打开是只读画布，点铅笔进编辑，
      保存（完成）回阅读态，再进来仍是阅读态；编辑区铺满不滚动，退出不位移。 */
-  ok('脑图先读后写：打开已有脑图进阅读态，新建 / 导入 / 草稿才直接进编辑',
-    /function openNote\(id, \{ focusTitle = false, startEdit = false \} = \{\}\)/.test(js)
-    && /if \(id === DRAFT_ID \|\| startEdit\) \{\s*setNoteMode\(true, \{ focus: false \}\);\s*\} else \{\s*setNoteMode\(false\);/.test(js)
-    && /openNote\(note\.id, \{ startEdit: true \}\)/.test(js)
-    && /setNoteMode\(true, \{ focus: false \}\)/.test(js));
-  ok('脑图编辑 / 阅读形态联动画布：setNoteMode 通知 setEditing，画布切只读 / 可编辑',
-    /if \(window\.SJMindMap && window\.SJMindMap\.setEditing\) window\.SJMindMap\.setEditing\(!!edit\);/.test(js)
-    && /function setEditing\(on\) \{/.test(mmUi)
+  ok('导图统一只读：画布不再进编辑态',
+    /window\.SJMindMap\.setEditing\(false\)/.test(js)
     && /mm\.setMode\(editing \? 'edit' : 'readonly'\)/.test(mmUi)
-    && /readonly: !editing/.test(mmUi)
-    && /setEditing,/.test(mmUi)
-    && /if \(!editing\) \{[\s\S]{0,220}resizeHandle\.classList\.add\('hidden'\)[\s\S]{0,220}overlay\.classList\.add\('hidden'\)/.test(mmUi));
+    && /readonly: !editing/.test(mmUi));
   ok('脑图阅读态隐藏工具条 / 提示 / 手柄；编辑区在阅读态仍 flex 铺满不滚动',
     /body\.sj-mm-note:not\(\.sj-note-edit\) \.mm-bar,\s*body\.sj-mm-note:not\(\.sj-note-edit\) \.mm-tip \{ display: none; \}/.test(css)
     && /body\.sj-mm-note:not\(\.sj-note-edit\) \.mm-overlay \{ display: none; \}/.test(css)
@@ -2201,103 +2182,56 @@ console.log('\n思维导图笔记（2026-12-16）');
 }
 
 
-/* 双形态笔记（2026-12-18）：一篇笔记同时带文字版和导图版，可只有其一或两者都有。
-   存储仍是同一个 note.content（format:'rich'）；双版本 = sj-dual-note 容器
-   [文字 HTML][导图标记块]；当前形态偏好只存本机 localStorage，不进正文。 */
-console.log('\n双形态笔记（2026-12-18）');
+/* 导图只读视图（2026-12-19）：笔记内容统一为一份正文，导图只读渲染。 */
+console.log('\n导图只读视图与存量兼容');
 {
-  const C = require(path.join(ROOT, 'mindmap-core.js'));
+  const CORE = require(path.join(ROOT, 'mindmap-core.js'));
   const textHtml = '<h1>Git基础命令</h1><p>初始化仓库</p><ul><li>git init</li></ul>';
   const tree = { data: { text: 'Git基础命令' }, children: [{ data: { text: '常用命令' }, children: [{ data: { text: 'git status' }, children: [] }] }] };
-  const mm = C.buildContent(tree);
-  const dual = C.wrapDual(textHtml, mm);
-  const fText = C.noteForm(textHtml);
-  const fMm = C.noteForm(mm);
-  const fDual = C.noteForm(dual);
-  ok('noteForm 区分纯文字 / 纯导图 / 双版本',
-    fText.text && !fText.mm && !fText.dual
-    && !fMm.text && fMm.mm && !fMm.dual
-    && fDual.text && fDual.mm && fDual.dual);
-  ok('双版本正文以 sj-dual-note 容器开头，含 data-sj-dual="1" 标记',
-    dual.indexOf('<div class="sj-dual-note" data-sj-dual="1">') === 0);
-  const sp = C.splitDual(dual);
-  ok('splitDual / textHtmlOf / mmContentOf 拆分双版本与原文一致',
-    !!sp && sp.textHtml === textHtml && sp.mmContent === mm
-    && C.textHtmlOf(dual) === textHtml && C.mmContentOf(dual) === mm);
-  ok('纯文字笔记 wrapDual 不升级：没拿到导图块就原样返回',
-    C.wrapDual(textHtml, '') === textHtml && C.wrapDual(textHtml, '<p>不是导图</p>') === textHtml);
-  ok('isMindmapContent 排除双版本容器，内核 isMindmapNote 只认纯导图',
-    C.isMindmapContent(mm) && !C.isMindmapContent(dual)
-    && C.isMindmapNote({ content: mm, format: 'rich' })
-    && !C.isMindmapNote({ content: dual, format: 'rich' })
-    && !C.isMindmapNote({ content: textHtml, format: 'rich' }));
-  const text2 = '<p>改过的文字</p>';
-  const mm2 = C.buildContent({ data: { text: '新根' }, children: [] });
-  const r1 = C.replaceTextHtml(dual, text2);
-  const r2 = C.replaceMmContent(dual, mm2);
-  ok('replaceTextHtml / replaceMmContent 只替换各自那一块',
-    C.textHtmlOf(r1) === text2 && C.mmContentOf(r1) === mm
-    && C.textHtmlOf(r2) === textHtml && C.mmContentOf(r2) === mm2);
-  const titled = C.mdToTree('# Git基础命令\n\n## 常用命令\n\n- git status\n', 'Git基础命令');
-  ok('mdToTree 传根标题：单根同名直接提为根，不再套「思维导图」虚拟根',
-    titled.data.text === 'Git基础命令' && titled.children[0].data.text === '常用命令'
-    && C.mdToTree('# 另一标题\n\n- 子项\n', 'Git基础命令').data.text === 'Git基础命令');
-  ok('桌面 app.js：形态判定 / 当前形态 / 视图切换函数齐全',
-    /function isMindmapNote\(/.test(js) && /function isDualNote/.test(js)
-    && /function formOf/.test(js) && /function resolveActiveForm/.test(js)
-    && /function switchActiveForm/.test(js) && /function applyActiveFormView/.test(js));
-  ok('桌面编辑区有形态切换条 DOM 与样式（标签 / 加形态 / ⋯ / 导入选择器）',
-    /id="noteFormBar"/.test(html)
-    && /\.note-form-bar \{/.test(css) && /\.nf-tab\.on \{/.test(css)
-    && /\.nf-more \{/.test(css) && /\.nf-pick-item \{/.test(css));
-  ok('桌面新建入口：+ 直接新建文字版，脑图按钮仍新建仅导图（不在入口摆形态菜单）',
-    /\$\('#newNoteBtn'\)\.addEventListener\('click', \(\) => createNote\(\)\)/.test(js)
-    && /NEW_MIND_BTN\.addEventListener\('click', \(\) => createMindmapNote\(\)\)/.test(js)
-    && /id="newMindBtn"/.test(html) && !/新建双版本/.test(js));
-  ok('从另一篇导入形态后：仅纯单形态原笔记询问是否移到回收站（可保留）',
-    /function offerTrashImportSource\(kind, srcNote\)/.test(js)
-    && /onlyOne = kind === 'mm' \? \(ff\.mm && !ff\.text\) : \(ff\.text && !ff\.mm\)/.test(js)
-    && /offerTrashImportSource\('mm', srcNote\)/.test(js)
-    && /cancelText = '取消'/.test(js)
-    && /cancelText: '保留原笔记'/.test(js));
-  ok('双版本操作：文内加形态、两向手动重建、移除与确认框',
-    /function addMindmapForm/.test(js) && /function addTextForm/.test(js)
-    && /function rebuildMapFromText/.test(js) && /function rebuildTextFromMap/.test(js)
-    && /function removeForm/.test(js) && /function pickFormSource/.test(js)
-    && /用文字版重建导图版/.test(js) && /用导图版重建文字版/.test(js));
-  ok('双版本首次打开默认文字版、之后记住上次看的版本（形态不写入笔记正文）',
-    /function resolveActiveForm\(note\) \{[\s\S]{0,300}formPrefRead\(\)\[String\(note\.id\)\] === 'mm' \? 'mm' : 'text'/.test(js)
-    && /function switchActiveForm[\s\S]{0,600}setFormPref\(cur\.id, activeForm\)/.test(js)
-    && /function addMindmapForm[\s\S]{0,1800}setFormPref\(cur\.id, 'mm'\)/.test(js)
-    && /function addTextForm[\s\S]{0,1800}setFormPref\(cur\.id, 'text'\)/.test(js)
-    && !/localStorage/.test(C.wrapDual.toString()));
-  ok('阅读模式形态条：单形态不显示，双版本只留文字版/导图版切换',
-    /function renderFormBar\(note\) \{[\s\S]{0,700}if \(!editing && !f\.dual\)/.test(js)
-    && /if \(editing && f\.dual\)/.test(js));
-  ok('阅读态双版本：切换条挪到大标题下方（正文上方），导图/编辑态放回顶栏下',
-    /function placeFormBar\(note\) \{[\s\S]{0,600}hero\.insertAdjacentElement\('afterend', bar\)/.test(js)
-    && /body\.sj-note-read #editorBody > \.note-form-bar \{/.test(css));
-  ok('顶栏删除按钮区分双版本当前形态：文字版删文字版、导图版删导图版，单形态才删整篇',
-    /if \(formOf\(note\)\.dual\) \{ confirmRemoveForm\(activeForm === 'mm' \? 'mm' : 'text'\); return; \}/.test(js)
-    && /dtip = f\.dual \? \(activeForm === 'mm' \? '删除导图版' : '删除文字版'\) : '删除笔记'/.test(js));
-  ok('列表与卡片形态标识：纯图文不标，纯导图、双版本用彩色图标（树行/最近/卡片/首页）',
-    /function noteKindBadge\(n\) \{[\s\S]{0,300}if \(!f\.mm\) return ''/.test(js)
-    && /aria-label="双版本：文字版 \+ 导图版"/.test(js)
-    && /aria-label="纯导图笔记"/.test(js)
-    && /class="note-kind dual"[\s\S]{0,160}KIND_DUAL_SVG/.test(js)
-    && /class="note-kind mm"[\s\S]{0,160}KIND_MM_SVG/.test(js)
-    && /\$\{noteKindBadge\(n\)\}<\/span>`;/.test(js)
-    && /<span class="recent-title">[\s\S]{0,180}\$\{noteKindBadge\(n\)\}/.test(js)
-    && /<span>\$\{escapeHtml\(n\.title \|\| '无标题笔记'\)\}<\/span>\s*\$\{noteKindBadge\(n\)\}\s*<\/div>/.test(js)
-    && /<span>\$\{escapeHtml\(n\.title \|\| '无标题笔记'\)\}<\/span>\$\{noteKindBadge\(n\)\}<\/div>/.test(js)
-    && /\.note-kind \{/.test(css) && /\.note-kind\.mm \{ color: #2f6ee0; \}/.test(css)
-    && /\.note-kind \.k-blue \{ fill: #2f6ee0;/.test(css));
-  ok('导出菜单只列当前所看形态：双版本不同时摆两套导出项',
-    /f\.text && \(!f\.dual \|\| !isMindmapNote\(note\)\)/.test(js));
-  ok('按钮点开的右键菜单不被同一次 click 的「点外面收起」立刻关掉（ctxJustOpened 守卫）',
-    /let ctxJustOpened = false;/.test(js)
-    && /ctxJustOpened = true;\s*setTimeout\(\(\) => \{ ctxJustOpened = false; \}, 0\);/.test(js)
-    && /document\.addEventListener\('click', \(e\) => \{\s*if \(ctxJustOpened\) return;/.test(js));
+  const mm = CORE.buildContent(tree);
+  const dual = CORE.wrapDual(textHtml, mm);
+  ok('存量双形态数据仍可被 core 读取（不迁移、不丢数据）',
+    CORE.noteForm(dual).dual === true
+    && CORE.textHtmlOf(dual) === textHtml && CORE.mmContentOf(dual) === mm
+    && CORE.splitDual(dual).textHtml === textHtml);
+  ok('纯文字笔记不会被 wrapDual 升级（无导图块原样返回）',
+    CORE.wrapDual(textHtml, '') === textHtml);
+  ok('正文转导图：mdToTree 支持根标题',
+    CORE.mdToTree('# Git基础命令\n\n## 常用命令\n\n- git status\n', 'Git基础命令').children[0].data.text === '常用命令');
+  ok('桌面 app.js：导图只读入口齐全，形态管理函数已移除',
+    /function mmReadSource\(/.test(js)
+    && /function toggleMindmapRead\(/.test(js)
+    && /function syncMmReadBtn\(/.test(js)
+    && /function bindMmReadBtn\(/.test(js)
+    && !/function addMindmapForm/.test(js)
+    && !/function switchActiveForm/.test(js)
+    && !/function removeForm/.test(js)
+    && !/function resolveActiveForm/.test(js)
+    && !/function renderFormBar/.test(js));
+  ok('桌面 顶栏有导图只读按钮，形态条 / 新建脑图 / xmind 入口已移除',
+    /id="mmReadBtn"/.test(html)
+    && !/id="noteFormBar"/.test(html)
+    && !/id="newMindBtn"/.test(html)
+    && !/data-act="mindmap"/.test(html)
+    && !/\.xmind/.test(html.slice(html.indexOf('id="importInput"'), html.indexOf('id="importInput"') + 200)));
+  ok('只读视图用临时 note 且 onChange 丢弃；导图统一只读不写回',
+    /Object\.assign\(\{\}, note, \{ content: mm \}\)/.test(js)
+    && /onChange: \(\) => \{\}/.test(js)
+    && /window\.SJMindMap\.setEditing\(false\)/.test(js));
+  ok('删除按钮统一删整篇，不再按形态区分',
+    !/confirmRemoveForm/.test(js)
+    && /\$\('#deleteNoteBtn'\)\.addEventListener\('click'/.test(js));
+  ok('列表 / 卡片不再显示形态徽标（版本统一）',
+    !/noteKindBadge\(n\)/.test(js) && !/note-form-bar/.test(css));
+  ok('导图只读按钮样式已接入', /\.mm-read-btn\.on \{ color: var\(--accent\)/.test(css));
+  ok('桌面 app.js 接入导图渲染与导出（只读不改内容）',
+    /function isMindmapNote\(/.test(js)
+    && /SJMindMap\.open\(/.test(js) && /SJMindMap\.flush\(\)/.test(js)
+    && /exportXMind/.test(js) && /exportMarkdown/.test(js));
+  ok('脑图内核与画布组件仍就位（存量导图可读）',
+    fs.existsSync(path.join(ROOT, 'mindmap-core.js'))
+    && fs.existsSync(path.join(ROOT, 'mindmap-ui.js'))
+    && fs.statSync(path.join(ROOT, 'vendor', 'sj-mindmap.js')).size > 100000);
 }
 /* 编辑器真实行为（DOM shim）：从 app.js 抽函数真跑，补静态断言测不到的
    拆平 / 连排 / 双键位 / 撤销光标。两端共用 scripts/editor-test.js。 */
