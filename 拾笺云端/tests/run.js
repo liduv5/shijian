@@ -2650,8 +2650,8 @@ console.log('\n思维导图笔记（2026-12-16）');
   ok('云端首页加号两项等距：新建笔记与随手记对称分布',
     /data-act="new"/.test(indexSrc) && /data-act="quick"/.test(indexSrc)
     && !/data-act="mindmap"/.test(indexSrc)
-    && /\.sj-fab-item\[data-act="new"\] \{ --dx: -8px; --dy: -152px/.test(styleSrc)
-    && /\.sj-fab-item\[data-act="quick"\] \{ --dx: -142px; --dy: -4px/.test(styleSrc));
+    && /\.sj-fab-item\[data-act="new"\] \{ --dx: -38px; --dy: -93px/.test(styleSrc)
+    && /\.sj-fab-item\[data-act="quick"\] \{ --dx: -97px; --dy: -24px/.test(styleSrc));
   ok('云端内核同样保留手动宽度 / 绝对间距字段（8~640）', (() => {
     const t = C.normalizeTree({ data: { text: '根', customTextWidth: 200, gapBefore: 36 }, children: [
       { data: { text: '紧', gapBefore: 2 }, children: [] },
