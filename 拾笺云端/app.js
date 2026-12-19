@@ -1039,8 +1039,10 @@
     syncBarTitle();
     if (window.SJSyncHomeHead) window.SJSyncHomeHead();
     /* 首页整条列表栏现在是滚动容器（大标题要跟着内容滚），
-       换类别 / 搜索后回到顶部，和以前清空 innerHTML 的效果一致 */
-    if (NARROW() && !document.body.classList.contains('sj-note-open')) {
+       换类别 / 搜索后回到顶部，和以前清空 innerHTML 的效果一致。
+       打开笔记时 renderList 先于 syncHome 跑（此时 selNote 已指向该篇、body 还没加
+       sj-note-open），不能把列表滚回顶部，否则从列表中段点开再返回就跳回开头。 */
+    if (NARROW() && !state.selNote && !document.body.classList.contains('sj-note-open')) {
       const pane = document.querySelector('.list-pane');
       if (pane && pane.scrollTop) pane.scrollTop = 0;
     }

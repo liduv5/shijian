@@ -2563,7 +2563,8 @@ ok('刷新回到原笔记：URL #n= 记当前笔记，滚动位置随刷新恢�
   && /writeNoteHash\(''\);/.test(appSrc)
   && /window\.addEventListener\('hashchange'/.test(appSrc)
   && /const hashId = cold \? noteIdFromHash\(\) : '';/.test(appSrc)
-  && /const want = keepId \|\| hashId \|\| state\.selNote;/.test(appSrc));
+  && /const want = keepId \|\| hashId \|\| state\.selNote;/.test(appSrc)
+  && /if \(NARROW\(\) && !state\.selNote && !document\.body\.classList\.contains\('sj-note-open'\)\) \{/.test(appSrc));
 
 
 ok('正文右键：图片走灯箱、附件行复用行内按钮（云端）', 
