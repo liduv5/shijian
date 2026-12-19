@@ -153,6 +153,8 @@
     rb.setAttribute('aria-label', next);
     rb.setAttribute('title', next);
     rb.setAttribute('aria-pressed', landscape ? 'true' : 'false');
+    /* 横屏标志给 app.js / CSS 用：横屏编辑导图时隐藏形态条，把高度让给画布 */
+    document.body.classList.toggle('sj-mm-landscape', !!landscape);
   }
   /* 进入导图默认横屏：桌面宽窗不触发，手机壳 / 窄屏才调用。
      已打开同一篇时（切阅读/编辑态）不重设，保留用户上一次的方向。 */

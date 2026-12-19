@@ -2659,6 +2659,13 @@ console.log('\n思维导图笔记（2026-12-16）');
     && /const barH = bar && !bar\.classList\.contains\('hidden'\) \? bar\.offsetHeight : 0;/.test(mmUiCloud)
     && /rb\.style\.top = \(barH \+ 8\) \+ 'px';/.test(mmUiCloud)
     && /body\.sj-note-edit \.mm-rotate-btn \{ top: 59px; \}/.test(styleSrc));
+  ok('云端横屏编辑导图隐藏形态条，转回竖屏恢复',
+    /document\.body\.classList\.toggle\('sj-mm-landscape', !!landscape\)/.test(mmUiCloud)
+    && /body\.sj-mm-landscape\.sj-mm-note\.sj-note-edit #noteFormBar \{ display: none; \}/.test(styleSrc));
+  ok('云端首页加号三项等距：新建笔记 / 新建脑图 / 随手记',
+    /\.sj-fab-item\[data-act="new"\] \{ --dx: -8px; --dy: -152px;/.test(styleSrc)
+    && /\.sj-fab-item\[data-act="mindmap"\] \{ --dx: -75px; --dy: -78px;/.test(styleSrc)
+    && /\.sj-fab-item\[data-act="quick"\] \{ --dx: -142px; --dy: -4px;/.test(styleSrc));
   ok('云端脑图支持拖拽改节点宽度 / 拖节点间圆点单独固定间距（全层级、绝对像素）',
     (() => {
       const ui = fs.readFileSync(path.join(CLOUD, 'mindmap-ui.js'), 'utf8');

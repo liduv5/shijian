@@ -4579,6 +4579,8 @@ body.sj-note-open.sj-mm-note:not(.sj-note-edit) .sj-note-head .title-input { opa
   padding: 2px 32px 6px; flex: none; flex-wrap: wrap;
 }
 .note-form-bar.hidden { display: none; }
+/* 手机横屏编辑导图：隐藏「文字版 / 导图版」这一行，画布更高；转回竖屏自动恢复 */
+body.sj-mm-landscape.sj-mm-note.sj-note-edit #noteFormBar { display: none; }
 .nf-tabs {
   display: inline-flex; align-items: center; gap: 3px;
   padding: 3px; border-radius: 10px; background: var(--surface-2, rgba(0,0,0,.05));

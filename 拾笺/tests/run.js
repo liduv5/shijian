@@ -2131,6 +2131,9 @@ console.log('\n思维导图笔记（2026-12-16）');
     && /const barH = bar && !bar\.classList\.contains\('hidden'\) \? bar\.offsetHeight : 0;/.test(mmUi)
     && /rb\.style\.top = \(barH \+ 8\) \+ 'px';/.test(mmUi)
     && /body\.sj-note-edit \.mm-rotate-btn \{ top: 59px; \}/.test(css));
+  ok('横屏编辑导图隐藏形态条，转回竖屏恢复',
+    /document\.body\.classList\.toggle\('sj-mm-landscape', !!landscape\)/.test(mmUi)
+    && /body\.sj-mm-landscape\.sj-mm-note\.sj-note-edit #noteFormBar \{ display: none; \}/.test(css));
   ok('鸿蒙壳已注册 setOrientation 旋转桥接',
     /setOrientation\(mode: string\): void/.test(fs.readFileSync(path.join(ROOT, '..', '..', 'shijian-harmony-shell', 'entry', 'src', 'main', 'ets', 'pages', 'Index.ets'), 'utf8'))
     && /'saveBlob', 'setOrientation'/.test(fs.readFileSync(path.join(ROOT, '..', '..', 'shijian-harmony-shell', 'entry', 'src', 'main', 'ets', 'pages', 'Index.ets'), 'utf8')));
