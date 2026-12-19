@@ -286,6 +286,10 @@ ok('字重只用字体实际提供的 400/500/700（550/600/650 浏览器会凑�
   !/font-weight:\s*(?:550|600|650)/.test(css));
 ok('编辑态标题 26px，明显高于正文 16px，且与阅读态 30px 不跳档',
   /body\.sj-note-edit \.title-input \{ font-size: 26px; \}/.test(css));
+ok('宽屏编辑态标题独占第一行，工具栏整组下移靠右，长标题不被挤断',
+  /@media \(min-width: 981px\) \{[\s\S]{0,80}body\.sj-note-edit \.editor-head \{ flex-wrap: wrap; row-gap: 6px; \}/.test(css)
+  && /body\.sj-note-edit \.title-input \{ order: -1; flex: 1 1 calc\(100% - 60px\); \}/.test(css)
+  && /body\.sj-note-edit \.editor-actions \{ order: 1; margin-left: auto; \}/.test(css));
 ok('文档内 H1 收在页面大标题之下（1.5em × 17px ≈ 25.5px < 30px）',
   /\.markdown-body h1 \{ font-size: 1\.5em; \}/.test(css));
 ok('列表卡片之间留 4px，圆角卡片不视觉粘连',

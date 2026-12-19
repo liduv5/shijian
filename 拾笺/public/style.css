@@ -3803,6 +3803,16 @@ body.sj-note-edit .sj-edit-acts { display: flex; }
    同一条标题换一张脸；22px 还几乎等于正文 H2 的 21.3px，编辑时标题与文档内小标题同级。
    26px 把跳变收到 1.15 倍，同时压过 H1 的 24px（编辑态正文 16px）。 */
 body.sj-note-edit .title-input { font-size: 26px; }
+/* 宽屏编辑态：26px 标题是单行 input，右侧两组工具栏会把它挤成 400px，
+   长标题被 overflow:clip 硬截断（像被折断）。让返回+标题占第一行、
+   工具栏整组下移第二行靠右，标题就能铺满整行完整显示。窄屏(≤980)本来就独占一行，不重复作用。 */
+@media (min-width: 981px) {
+  body.sj-note-edit .editor-head { flex-wrap: wrap; row-gap: 6px; }
+  body.sj-note-edit .editor-head .editor-back { order: -2; }
+  body.sj-note-edit .title-input { order: -1; flex: 1 1 calc(100% - 60px); }
+  body.sj-note-edit .editor-actions { order: 1; margin-left: auto; }
+  body.sj-note-edit .sj-edit-acts { order: 2; }
+}
 
 /* ============================================================ 宽屏（≥1440px） */
 /* 面板宽度、阅读列宽都是在 1280 视口下调出来的定值。到 1920 视口（24" 显示器
