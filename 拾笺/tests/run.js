@@ -2095,11 +2095,7 @@ console.log('\n思维导图笔记（2026-12-16）');
     && !/function importMindmapFile/.test(js));
   ok('脑图样式：画布铺满编辑区，脑图态隐藏正文与格式工具条',
     /\.mm-pane \{[\s\S]{0,200}display: flex; flex-direction: column;/.test(css)
-    && /body\.sj-mm-note #richPane[\s\S]{0,120}display: none/.test(css)
-    && /\.mm-bar \{[\s\S]{0,200}overflow-x: auto/.test(css));
-  ok('脑图编辑栏与正文列同宽对齐（沿用 .toolbar 的 --doc-col 规则）',
-    /\.mm-bar \{[\s\S]{0,160}max-width: var\(--doc-col, 880px\)/.test(css)
-    && /body\.sj-note-edit\.nav-sb-collapse \.mm-bar \{[\s\S]{0,160}max-width: min\(calc\(100% - 2 \* clamp\(180px, 12\.5vw, 300px\)\), 1180px\)/.test(css));
+    && /body\.sj-mm-note #richPane[\s\S]{0,120}display: none/.test(css));
   const mmUi = fs.readFileSync(path.join(ROOT, 'mindmap-ui.js'), 'utf8');
   ok('手机导图横屏按钮：桥接优先、退出导图复位、桌面隐藏',
     /id="mmRotateBtn"/.test(mmUi)
@@ -2117,8 +2113,7 @@ console.log('\n思维导图笔记（2026-12-16）');
     && /landscape \? '切回竖屏' : '切到横屏'/.test(mmUi)
     && !/rb\.textContent/.test(mmUi)
     && /\.mm-rotate-btn \.ico \{ width: 17px; height: 17px; \}/.test(css)
-    && /const barH = bar && !bar\.classList\.contains\('hidden'\) \? bar\.offsetHeight : 0;/.test(mmUi)
-    && /rb\.style\.top = \(barH \+ 8\) \+ 'px';/.test(mmUi)
+    && /document\.body\.classList\.toggle\('sj-mm-landscape', !!landscape\)/.test(mmUi)
     && /body\.sj-note-edit \.mm-rotate-btn \{ top: 59px; \}/.test(css));
   ok('横屏导图不再有形态条（版本统一后整条移除）',
     !/id="noteFormBar"/.test(html)
@@ -2126,21 +2121,13 @@ console.log('\n思维导图笔记（2026-12-16）');
   ok('鸿蒙壳已注册 setOrientation 旋转桥接',
     /setOrientation\(mode: string\): void/.test(fs.readFileSync(path.join(ROOT, '..', '..', 'shijian-harmony-shell', 'entry', 'src', 'main', 'ets', 'pages', 'Index.ets'), 'utf8'))
     && /'saveBlob', 'setOrientation'/.test(fs.readFileSync(path.join(ROOT, '..', '..', 'shijian-harmony-shell', 'entry', 'src', 'main', 'ets', 'pages', 'Index.ets'), 'utf8')));
-  ok('脑图分支间距可调：滑杆 + 预设 + 本机记忆 + 动态 setThemeConfig',
-    /data-mm="gap"/.test(mmUi)
-    && /\.mm-gap-pop \{[\s\S]{0,160}position: absolute/.test(css)
-    && /sj_mm_gap_v1/.test(mmUi)
-    && /setThemeConfig\(/.test(mmUi));
-  ok('脑图支持拖拽改节点宽度 / 拖分支间圆点调间距：手柄层与样式齐全',
-    /id="mmOverlay"/.test(mmUi) && /id="mmResizeH"/.test(mmUi)
-    && /id="mmGapLayer"/.test(mmUi) && /data-gap-grip="1"/.test(mmUi)
-    && /function onResizeDown\(/.test(mmUi) && /function onGapDown\(/.test(mmUi)
-    && /function onDragMove\(/.test(mmUi) && /function onDragEnd\(/.test(mmUi)
-    && /function clearAllGapOverrides\(/.test(mmUi)
-    && /\.mm-overlay \{[\s\S]{0,120}pointer-events: none/.test(css)
-    && /\.mm-resize-h \{[\s\S]{0,200}cursor: ew-resize/.test(css)
-    && /\.mm-gap-h-pill \{[\s\S]{0,320}cursor: ns-resize/.test(css)
-    && /\.mm-gap-reset \{/.test(css));
+  ok('导图只读：编辑工具条 / 拖拽 / 间距 / 导入 / 改字能力已全部移除',
+    !/data-mm=/.test(mmUi) && !/mmOverlay/.test(mmUi) && !/mmResizeH/.test(mmUi)
+    && !/mmGapLayer/.test(mmUi) && !/function onPickFile/.test(mmUi)
+    && !/function applyGap\(/.test(mmUi) && !/function setEditing/.test(mmUi)
+    && !/importIntoCurrent/.test(mmUi) && !/fileInput/.test(mmUi)
+    && !/sj_mm_gap_v1/.test(mmUi) && !/setThemeConfig/.test(mmUi)
+    && /readonly: true/.test(mmUi) && /exportXMind/.test(mmUi) && /exportMarkdown/.test(mmUi));
   ok('离线脑图库已带补丁：普通节点自定义宽度 + 布局按节点 gapBefore',
     /getChildGapBefore/.test(fs.readFileSync(path.join(ROOT, 'vendor', 'sj-mindmap.js'), 'utf8'))
     && /gapBefore/.test(fs.readFileSync(path.join(ROOT, 'vendor', 'sj-mindmap.js'), 'utf8'))
@@ -2157,22 +2144,14 @@ console.log('\n思维导图笔记（2026-12-16）');
         && r.children[1].data.gapBefore === 640
         && r.children[2].data.customTextWidth === undefined && r.children[2].data.gapBefore === undefined;
     })());
-  /* 2026-12-16：手动拖拽 = 单独固定某一组节点的间距（绝对像素），与工具栏「间距」
-     的统一调整互相独立：每个有 ≥2 个子节点的父节点都出自己的手柄，所有层级都能直接拖。 */
-  ok('脑图每个节点的间距都能单独拖：全层级手柄 + 绝对间距独立于统一滑杆',
-    /function collect\(n\) \{[\s\S]{0,200}list\.length >= 2[\s\S]{0,160}list\.forEach\(collect\)/.test(mmUi)
-    && /function clampGapAbs\(/.test(mmUi)
-    && /clampGapAbs\(gapBaseOf\(child\)\)/.test(mmUi)
-    && /clampGapAbs\(drag\.startVal \+ dy\)/.test(mmUi)
-    && /Math\.abs\(d\.value - baseEnd\) <= 1 \? undefined : d\.value/.test(mmUi)
-    && !/clampGapExtra/.test(mmUi)
-    && /统一调整所有间距；拖画布上节点之间的圆点可单独固定某一组/.test(mmUi));
-  /* 2026-12-16：脑图也按「先读后写」——打开是只读画布，点铅笔进编辑，
-     保存（完成）回阅读态，再进来仍是阅读态；编辑区铺满不滚动，退出不位移。 */
-  ok('导图统一只读：画布不再进编辑态',
-    /window\.SJMindMap\.setEditing\(false\)/.test(js)
-    && /mm\.setMode\(editing \? 'edit' : 'readonly'\)/.test(mmUi)
-    && /readonly: !editing/.test(mmUi));
+  /* 2026-12-19：导图编辑能力整体移除——点「编辑」先退出导图回文字编辑；
+     旧版纯导图笔记没有文字，只提示只读。 */
+  ok('导图只读：点编辑退出导图回文字编辑，旧纯导图只提示阅读',
+    !/SJMindMap\.setEditing/.test(js)
+    && /if \(edit && \(String\(mmReadonlyNoteId\) === String\(note\.id\) \|\| isMindmapNote\(note\)\)\) \{/.test(js)
+    && /这篇旧版导图笔记仅支持阅读，无法编辑/.test(js)
+    && /readonly: true/.test(mmUi)
+    && !/mm\.setMode\(/.test(mmUi));
   ok('脑图阅读态隐藏工具条 / 提示 / 手柄；编辑区在阅读态仍 flex 铺满不滚动',
     /body\.sj-mm-note:not\(\.sj-note-edit\) \.mm-bar,\s*body\.sj-mm-note:not\(\.sj-note-edit\) \.mm-tip \{ display: none; \}/.test(css)
     && /body\.sj-mm-note:not\(\.sj-note-edit\) \.mm-overlay \{ display: none; \}/.test(css)
@@ -2217,7 +2196,7 @@ console.log('\n导图只读视图与存量兼容');
   ok('只读视图用临时 note 且 onChange 丢弃；导图统一只读不写回',
     /Object\.assign\(\{\}, note, \{ content: mm \}\)/.test(js)
     && /onChange: \(\) => \{\}/.test(js)
-    && /window\.SJMindMap\.setEditing\(false\)/.test(js));
+    && !/SJMindMap\.setEditing/.test(js));
   ok('删除按钮统一删整篇，不再按形态区分',
     !/confirmRemoveForm/.test(js)
     && /\$\('#deleteNoteBtn'\)\.addEventListener\('click'/.test(js));

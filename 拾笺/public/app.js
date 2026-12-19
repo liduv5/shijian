@@ -729,10 +729,7 @@
       if (!mm) { toast('这篇笔记还没有可用于导图的内容'); return; }
       mmReadonlyNoteId = note.id;
       const tmp = Object.assign({}, note, { content: mm });
-      if (window.SJMindMap) {
-        window.SJMindMap.setEditing(false);
-        window.SJMindMap.open(tmp, mmReadonlyOpts());
-      }
+      if (window.SJMindMap) window.SJMindMap.open(tmp, mmReadonlyOpts());
       noteModeCompat(false, { focus: false });
     }
     syncMmReadBtn();
@@ -760,7 +757,6 @@
     if (!note) return;
     mmReadonlyNoteId = null;
     if (isMindmapNote(note) && window.SJMindMap) {
-      window.SJMindMap.setEditing(false);
       window.SJMindMap.open(note, mmReadonlyOpts());
     } else {
       if (window.SJMindMap) window.SJMindMap.close();
@@ -1985,9 +1981,16 @@
   function setNoteMode(edit, opts = {}) {
     const note = currentNote();
     if (!note) return;
+    /* 导图只是只读阅读视图：在导图上点「编辑」先退出导图回到文字编辑；
+       旧版纯导图笔记没有文字可编，只提示只读。 */
+    if (edit && (String(mmReadonlyNoteId) === String(note.id) || isMindmapNote(note))) {
+      if (!formOf(note).text) { toast('这篇旧版导图笔记仅支持阅读，无法编辑'); return; }
+      mmReadonlyNoteId = null;
+      if (window.SJMindMap) window.SJMindMap.close();
+      loadTextPane(note);
+      syncMmReadBtn();
+    }
     noteMode = edit ? 'edit' : 'read';
-    /* 导图统一只读：画布不进编辑态，工具条和拖拽手柄始终收起。 */
-    if (window.SJMindMap && window.SJMindMap.setEditing) window.SJMindMap.setEditing(false);
     if (edit) {
       document.body.classList.remove(NOTE_READ);
       document.body.classList.add(NOTE_EDIT);
@@ -2005,8 +2008,6 @@
         setTimeout(() => {
           const t = $('#richPane');
           if (!t) return;
-          /* 脑图笔记的编辑面是画布不是富文本，别把焦点塞给隐藏的 richPane */
-          if (isMindmapNote(currentNote())) return;
           t.focus({ preventScroll: true });
           /* 光标落正文末尾：浏览器默认 focus() 会落在开头（顶格），
              与「接着写」相反。preventScroll + 折叠选区不额外滚视图。 */

@@ -703,10 +703,7 @@
       if (!mm) { toast('这篇笔记还没有可用于导图的内容'); return; }
       mmReadonlyNoteId = note.id;
       const tmp = Object.assign({}, note, { content: mm });
-      if (window.SJMindMap) {
-        window.SJMindMap.setEditing(false);
-        window.SJMindMap.open(tmp, mmReadonlyOpts());
-      }
+      if (window.SJMindMap) window.SJMindMap.open(tmp, mmReadonlyOpts());
       noteModeCompat(false, { focus: false });
     }
     syncMmReadBtn();
@@ -742,7 +739,6 @@
     if (!note) return;
     mmReadonlyNoteId = null;
     if (isMindmapNote(note) && window.SJMindMap) {
-      window.SJMindMap.setEditing(false);
       window.SJMindMap.open(note, mmReadonlyOpts());
     } else {
       if (window.SJMindMap) window.SJMindMap.close();
@@ -1803,7 +1799,7 @@
     syncMmReadBtn();
     if (isMindmapNote(n)) {
       if (window.SJMindMap) window.SJMindMap.reload(n, mmReadonlyOpts());
-      if (typeof window.SJApplyMindmapMode === 'function') window.SJApplyMindmapMode(n, true);
+      if (typeof window.SJApplyMindmapMode === 'function') window.SJApplyMindmapMode(n);
       renderNoteTags(); renderList(); wordCount();
       markDirty();
       toast('已恢复上次未保存的内容，离开时会保存');
@@ -1992,15 +1988,13 @@ window.addEventListener('hashchange', () => {
       $('#titleInput').select();
     }
     if (mmNote) {
-      /* 已有脑图打开先进阅读态（只读画布），新建 / 导入（startEdit）才直接进编辑 */
-      const startEd = id === DRAFT_ID || startEdit || !NARROW();
-      if (typeof window.SJApplyMindmapMode === 'function') window.SJApplyMindmapMode(note, startEd);
-      else document.body.classList.add('sj-note-edit');
+      /* 旧版纯导图笔记：只读阅读视图（不再有画布编辑态） */
+      if (typeof window.SJApplyMindmapMode === 'function') window.SJApplyMindmapMode(note);
+      else document.body.classList.remove('sj-note-edit');
       /* 冷启动走 #n= 深链时 boot 可能在 mindmap-ui.js 执行前就打开笔记：
          画布组件还没挂上 window，等 DOMContentLoaded 再挂，别把脑图笔记留成空白页 */
       const openMm = () => {
         if (!window.SJMindMap || currentNote() !== note) return;
-        window.SJMindMap.setEditing(false);
         window.SJMindMap.open(note, mmReadonlyOpts());
       };
       if (window.SJMindMap) openMm();
@@ -9291,23 +9285,19 @@ function unwrapInlineCode(code) {
       renderToolbar();
       decorateRichAttachments();
     }
-    /* 脑图笔记也按「先读后写」走：阅读态是只读画布（可平移缩放、不出工具条和
-       手柄），点顶栏铅笔进编辑态才出工具条；新建 / 导入（或桌面宽屏无两态头部）
-       直接进编辑态。标题在编辑态才可改，富文本容器留空，真正的编辑在 #mmPane。 */
-    function applyMindmapMode(note, edit) {
+    /* 脑图统一只读阅读视图（2026-12-19 内容统一为一份）：无论桌面还是窄屏
+       都只渲染只读画布，不进画布编辑态；点「编辑」由 setNoteMode 退回文字编辑。 */
+    function applyMindmapMode(note) {
       setKbManual(false);
-      const ed = edit === undefined ? true : !!edit;
-      document.body.classList.toggle('sj-note-edit', ed);
-      document.body.classList.remove('sj-note-fmt');
+      document.body.classList.remove('sj-note-edit', 'sj-note-fmt');
       closeStyleSheet();
       if (EDIT_BAR) EDIT_BAR.classList.add('hidden');
       const ti = $('#titleInput');
-      if (ti) { ti.readOnly = !ed; ti.style.opacity = ''; ti.style.transform = ''; }
+      if (ti) { ti.readOnly = true; ti.style.opacity = ''; ti.style.transform = ''; }
       const rp = $('#richPane');
       if (rp) rp.setAttribute('contenteditable', 'false');
-      if (window.SJMindMap && window.SJMindMap.setEditing) window.SJMindMap.setEditing(false);
       mountTitle();
-      if (!ed) setAttachState(attachHasAny() ? 'open' : 'hidden');
+      setAttachState(attachHasAny() ? 'open' : 'hidden');
       syncCollapse();
       syncMmReadBtn();
       noteModeId = String(note.id);
@@ -9317,10 +9307,22 @@ function unwrapInlineCode(code) {
       const note = currentNote();
       if (!note) return;
       const edit = mode === 'edit';
-      if (isMindmapNote(note)) {
-        applyMindmapMode(note, edit || !NARROW());
-        if (!edit && NARROW()) { setKbManual(false); void saveNow(); }
-        return;
+      if (isMindmapNote(note) || String(mmReadonlyNoteId) === String(note.id)) {
+        if (!edit) {
+          applyMindmapMode(note);
+          if (NARROW()) { setKbManual(false); void saveNow(); }
+          return;
+        }
+        /* 旧版纯导图笔记没有文字内容，只支持阅读 */
+        if (!formOf(note).text) {
+          applyMindmapMode(note);
+          toast('这篇旧版导图笔记仅支持阅读，无法编辑');
+          return;
+        }
+        /* 双版本在导图阅读视图点「编辑」：先退出导图，回到文字编辑 */
+        mmReadonlyNoteId = null;
+        if (window.SJMindMap) window.SJMindMap.close();
+        applyMindmapMode(note);
       }
       const doFocus = !opts || opts.focus !== false;
       /* 两种形态的滚动容器不是同一个：阅读态滚 .editor-body（大标题 + 正文一起），
@@ -9405,13 +9407,7 @@ function unwrapInlineCode(code) {
       const ebStar = EDIT_BAR && EDIT_BAR.querySelector('[data-act="star"]');
       if (ebStar) ebStar.classList.toggle('on', !!note.starred);
       if (isMindmapNote(note)) {
-        const mid = String(note.id);
-        if (mid !== noteModeId) {
-          /* 换了一条脑图：默认进阅读态（只读画布），草稿直接进编辑 */
-          applyMindmapMode(note, !NARROW() || note === draftNote || mid === String(DRAFT_ID));
-        } else {
-          applyMindmapMode(note, !NARROW() || document.body.classList.contains('sj-note-edit'));
-        }
+        applyMindmapMode(note);
         return;
       }
       /* 桌面端沿用原来的双栏编辑界面，不进这套形态 */

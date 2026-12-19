@@ -708,7 +708,7 @@ ok('桌面端第二行也只有分类名是热区（点日期不弹分类框）'
 ok('写正文时图片保持图片：手机端进编辑先转富文本，不再露出 data URI 长串',
   uiSrc.indexOf('function toRichEditor()') >= 0 &&
   /function toRichEditor\(\)[\s\S]{0,420}noteHtml/.test(appSrc) &&
-  /setNoteMode[\s\S]{0,2200}toRichEditor\(\);/.test(appSrc) &&
+  /setNoteMode[\s\S]{0,3200}toRichEditor\(\);/.test(appSrc) &&
   uiSrc.indexOf('if (isNarrow()) return;') >= 0 &&
   indexSrc.indexOf('id="sjImgBar"') >= 0 &&
   appSrc.indexOf('function selectImg(img)') >= 0 &&
@@ -2621,11 +2621,13 @@ console.log('\n思维导图笔记（2026-12-16）');
     /\.mm-pane \{[\s\S]{0,200}display: flex; flex-direction: column;/.test(styleSrc)
     && /body\.sj-note-open\.sj-note-edit\.sj-mm-note \.app \{ bottom: 0; \}/.test(styleSrc)
     && /body\.sj-mm-note \.sj-edit-bar,[\s\S]{0,80}\.sj-detail-bar \{ display: none !important; \}/.test(styleSrc));
-  ok('云端脑图编辑栏同宽对齐 + 分支间距浮层',
-    /\.mm-bar \{[\s\S]{0,160}max-width: 880px/.test(styleSrc)
-    && /\.mm-gap-pop \{[\s\S]{0,160}position: absolute/.test(styleSrc)
-    && /mm-gap-pop/.test(fs.readFileSync(path.join(CLOUD, 'mindmap-ui.js'), 'utf8'))
-    && /data-mm="gap"/.test(fs.readFileSync(path.join(CLOUD, 'mindmap-ui.js'), 'utf8')));
+  ok('云端导图组件已无编辑栏 / 工具条（只读阅读视图）',
+    (() => {
+      const ui = fs.readFileSync(path.join(CLOUD, 'mindmap-ui.js'), 'utf8');
+      return !/data-mm=/.test(ui) && !/mm-gap-pop/.test(ui) && !/mmOverlay/.test(ui)
+        && !/function setEditing/.test(ui) && !/function onPickFile/.test(ui)
+        && /readonly: true/.test(ui) && /exportXMind/.test(ui) && /exportMarkdown/.test(ui);
+    })());
   ok('云端手机导图横屏按钮：桥接优先、退出导图复位、桌面隐藏',
     /id="mmRotateBtn"/.test(fs.readFileSync(path.join(CLOUD, 'mindmap-ui.js'), 'utf8'))
     && /function setOrientation\(mode, onFail\)/.test(fs.readFileSync(path.join(CLOUD, 'mindmap-ui.js'), 'utf8'))
@@ -2643,27 +2645,13 @@ console.log('\n思维导图笔记（2026-12-16）');
     && /landscape \? '切回竖屏' : '切到横屏'/.test(mmUiCloud)
     && !/rb\.textContent/.test(mmUiCloud)
     && /\.mm-rotate-btn \.ico \{ width: 17px; height: 17px; \}/.test(styleSrc)
-    && /const barH = bar && !bar\.classList\.contains\('hidden'\) \? bar\.offsetHeight : 0;/.test(mmUiCloud)
-    && /rb\.style\.top = \(barH \+ 8\) \+ 'px';/.test(mmUiCloud)
+    && /document\.body\.classList\.toggle\('sj-mm-landscape', !!landscape\)/.test(mmUiCloud)
     && /body\.sj-note-edit \.mm-rotate-btn \{ top: 59px; \}/.test(styleSrc));
   ok('云端首页加号两项等距：新建笔记与随手记对称分布',
     /data-act="new"/.test(indexSrc) && /data-act="quick"/.test(indexSrc)
     && !/data-act="mindmap"/.test(indexSrc)
     && /\.sj-fab-item\[data-act="new"\] \{ --dx: -4px; --dy: -100px/.test(styleSrc)
     && /\.sj-fab-item\[data-act="quick"\] \{ --dx: -142px; --dy: -52px/.test(styleSrc));
-  ok('云端脑图支持拖拽改节点宽度 / 拖节点间圆点单独固定间距（全层级、绝对像素）',
-    (() => {
-      const ui = fs.readFileSync(path.join(CLOUD, 'mindmap-ui.js'), 'utf8');
-      const vd = fs.readFileSync(path.join(CLOUD, 'vendor', 'sj-mindmap.js'), 'utf8');
-      return /id="mmResizeH"/.test(ui) && /id="mmGapLayer"/.test(ui)
-        && /function onResizeDown\(/.test(ui) && /function onGapDown\(/.test(ui)
-        && /function clampGapAbs\(/.test(ui)
-        && /function collect\(n\) \{[\s\S]{0,200}list\.length >= 2[\s\S]{0,160}list\.forEach\(collect\)/.test(ui)
-        && /\.mm-overlay \{[\s\S]{0,120}pointer-events: none/.test(styleSrc)
-        && /\.mm-resize-h \{[\s\S]{0,200}cursor: ew-resize/.test(styleSrc)
-        && /\.mm-gap-h-pill \{[\s\S]{0,320}cursor: ns-resize/.test(styleSrc)
-        && /getChildGapBefore/.test(vd) && /gapBefore/.test(vd);
-    })());
   ok('云端内核同样保留手动宽度 / 绝对间距字段（8~640）', (() => {
     const t = C.normalizeTree({ data: { text: '根', customTextWidth: 200, gapBefore: 36 }, children: [
       { data: { text: '紧', gapBefore: 2 }, children: [] },
@@ -2723,7 +2711,9 @@ console.log('\n导图只读视图与存量兼容');
   ok('只读视图用临时 note 且 onChange 丢弃；导图统一只读不写回',
     /Object\.assign\(\{\}, note, \{ content: mm \}\)/.test(appSrc)
     && /onChange: \(\) => \{\}/.test(appSrc)
-    && /window\.SJMindMap\.setEditing\(false\)/.test(appSrc));
+    && !/SJMindMap\.setEditing/.test(appSrc)
+    && /这篇旧版导图笔记仅支持阅读，无法编辑/.test(appSrc)
+    && /if \(isMindmapNote\(note\) \|\| String\(mmReadonlyNoteId\) === String\(note\.id\)\) \{\n        if \(!edit\)/.test(appSrc));
   ok('删除按钮统一删整篇，不再按形态区分',
     !/confirmRemoveForm/.test(appSrc)
     && /\$\('#deleteNoteBtn'\)\.addEventListener\('click'/.test(appSrc));
