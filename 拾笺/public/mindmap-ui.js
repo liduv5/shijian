@@ -62,6 +62,7 @@
     xmind: '<svg viewBox="0 0 24 24" class="ico"><path d="M12 13V3M8.5 6.5 12 3l3.5 3.5M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>',
     md: '<svg viewBox="0 0 24 24" class="ico"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12v5M9 12l2 2.2L13 12v5"/></svg>',
     rotate: '<svg viewBox="0 0 24 24" class="ico"><path d="M4 9a8 8 0 0 1 13.7-4.6"/><path d="M18 3v3h-3"/><path d="M20 15a8 8 0 0 1-13.7 4.6"/><path d="M6 21v-3h3"/></svg>',
+    edit: '<svg viewBox="0 0 24 24" class="ico"><path d="M4 20h4L18.5 9.5l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>',
   };
 
   function scSuffix() {
@@ -122,6 +123,14 @@
     }
     if (onFail) onFail();
   }
+  /* 阅读态编辑入口：只有宿主提供 onEditRequest（独立导图笔记）才显示。
+     文字笔记的只读导图视图没有宿主回调，不会露出这个按钮。 */
+  function syncEditEntry() {
+    if (!pane) return;
+    const ee = pane.querySelector('[data-mm-edit]');
+    if (ee) ee.classList.toggle('hidden', typeof hostOpts.onEditRequest !== 'function');
+  }
+
   function syncRotateButton() {
     const rb = pane && pane.querySelector('#mmRotateBtn');
     if (!rb) return;
@@ -182,6 +191,9 @@
       + '<button type="button" class="mm-btn" data-mm="xmind" aria-label="导出 XMind">' + ICON.xmind + '<span>XMind</span></button>'
       + '<button type="button" class="mm-btn" data-mm="md" aria-label="导出 Markdown 大纲">' + ICON.md + '<span>Markdown</span></button>'
       + '</div>'
+      /* 阅读态画布上的编辑入口：正文不在画布上时也能明确回到编辑。
+         显隐由 mm-can-edit（hostOpts.onEditRequest 存在）+ body 编辑态共同决定。 */
+      + '<button type="button" class="mm-edit-entry" data-mm-edit aria-label="编辑导图" title="编辑导图">' + ICON.edit + '<span>编辑导图</span></button>'
       + '<button type="button" class="mm-rotate-btn" id="mmRotateBtn" aria-label="切回竖屏" title="切回竖屏" aria-pressed="true">' + ICON.rotate + '</button>'
       + '<div class="mm-stage" id="mmStage"><div class="mm-loading">正在加载脑图…</div></div>'
       + '<div class="mm-tip">双击节点改字 · 空白平移 · 双指缩放</div>'
@@ -191,10 +203,15 @@
     fileInput = pane.querySelector('.mm-file');
     const rb = pane.querySelector('#mmRotateBtn');
     if (rb) rb.addEventListener('click', toggleRotate);
+    const editEntry = pane.querySelector('[data-mm-edit]');
+    if (editEntry) editEntry.addEventListener('click', () => {
+      if (typeof hostOpts.onEditRequest === 'function') hostOpts.onEditRequest();
+    });
     btnUndo = pane.querySelector('[data-mm="undo"]');
     btnRedo = pane.querySelector('[data-mm="redo"]');
     pane.addEventListener('click', onBarClick);
     if (fileInput) fileInput.addEventListener('change', onPickFile);
+    syncEditEntry();
     return pane;
   }
 
@@ -210,6 +227,7 @@
     if (mm) {
       try { mm.setMode(editing ? 'edit' : 'readonly'); } catch (_) {}
     }
+    syncEditEntry();
     syncRotateButton();
   }
 
@@ -390,6 +408,7 @@
   function open(note, opts) {
     if (!note) return Promise.resolve();
     hostOpts = opts || hostOpts || {};
+    syncEditEntry();
     const wantEdit = !!hostOpts.editable;
     if (curNote === note && mm) {
       document.body.classList.add('sj-mm-note');

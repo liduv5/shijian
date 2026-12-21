@@ -728,8 +728,12 @@
   }
   function mmOptsFor(note, edit) {
     if (!isStandaloneMm(note)) return mmReadonlyOpts();
-    if (edit === false) return { onChange: () => {}, toast };
-    return mmEditableOpts();
+    /* setNoteMode 是 init 内的局部函数，只挂到 window 上；外层直接引用会抛错。 */
+    const onEditRequest = () => {
+      if (typeof window.SJSetNoteMode === 'function') window.SJSetNoteMode('edit');
+    };
+    if (edit === false) return { onChange: () => {}, toast, onEditRequest };
+    return Object.assign(mmEditableOpts(), { onEditRequest });
   }
   async function createMindmapNote(categoryId) {
     if (!window.SJMindMap || !window.SJMindMapCore) { toast('脑图组件未加载'); return; }
