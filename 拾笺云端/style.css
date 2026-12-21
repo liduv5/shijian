@@ -3740,10 +3740,11 @@ html[data-theme="light"] .pwd-tip { background: var(--accent-solid, var(--accent
     opacity: 1; pointer-events: auto;
     transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(1);
   }
-  /* 三项沿加号左上方圆弧分布：新建笔记偏上、导图居中、随手记偏左（恢复三菜单原坐标）。 */
-  .sj-fab-item[data-act="new"] { --dx: -8px; --dy: -152px; transition-delay: .02s; }
-  .sj-fab-item[data-act="mindmap"] { --dx: -75px; --dy: -78px; transition-delay: .04s; }
-  .sj-fab-item[data-act="quick"] { --dx: -142px; --dy: -4px; transition-delay: .08s; }
+  /* 三项沿加号左上方圆弧等距分布：以 FAB 中心为圆心 R=170，角度 1.5° / 33° / 66°（正上为 0、向左为正），
+     三个圆形图标圆心到加号等距、间隔相等。--dx/--dy 是项容器中心偏移（ico 圆心比容器中心高 14px，已计入）。 */
+  .sj-fab-item[data-act="new"] { --dx: -4px; --dy: -156px; transition-delay: .02s; }
+  .sj-fab-item[data-act="mindmap"] { --dx: -93px; --dy: -129px; transition-delay: .04s; }
+  .sj-fab-item[data-act="quick"] { --dx: -155px; --dy: -55px; transition-delay: .08s; }
   .sj-fab-item-ico {
     width: 50px; height: 50px; border-radius: 50%;
     display: flex; align-items: center; justify-content: center;

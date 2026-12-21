@@ -2677,11 +2677,11 @@ console.log('\n思维导图笔记（2026-12-16）');
     && /\.mm-rotate-btn \.ico \{ width: 17px; height: 17px; \}/.test(styleSrc)
     && /document\.body\.classList\.toggle\('sj-mm-landscape', !!landscape\)/.test(mmUiCloud)
     && /body\.sj-note-edit \.mm-rotate-btn \{ top: 59px; \}/.test(styleSrc));
-  ok('云端首页加号三项：新建笔记偏上、导图居中、随手记偏左',
+  ok('云端首页加号三项沿圆弧等距排列（R=170，角度 1.5°/33°/66°）',
     /data-act="new"/.test(indexSrc) && /data-act="mindmap"/.test(indexSrc) && /data-act="quick"/.test(indexSrc)
-    && /\.sj-fab-item\[data-act="new"\] \{ --dx: -8px; --dy: -152px/.test(styleSrc)
-    && /\.sj-fab-item\[data-act="mindmap"\] \{ --dx: -75px; --dy: -78px/.test(styleSrc)
-    && /\.sj-fab-item\[data-act="quick"\] \{ --dx: -142px; --dy: -4px/.test(styleSrc));
+    && /\.sj-fab-item\[data-act="new"\] \{ --dx: -4px; --dy: -156px/.test(styleSrc)
+    && /\.sj-fab-item\[data-act="mindmap"\] \{ --dx: -93px; --dy: -129px/.test(styleSrc)
+    && /\.sj-fab-item\[data-act="quick"\] \{ --dx: -155px; --dy: -55px/.test(styleSrc));
   ok('云端内核同样保留手动宽度 / 绝对间距字段（8~640）', (() => {
     const t = C.normalizeTree({ data: { text: '根', customTextWidth: 200, gapBefore: 36 }, children: [
       { data: { text: '紧', gapBefore: 2 }, children: [] },
