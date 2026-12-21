@@ -1,5 +1,5 @@
 {
-  "count": 78,
+  "count": 79,
   "note": "同名不同实现函数登记表。cause: screen=屏幕自适应, platform=运行时能力/存储, state=状态管理封装, ui=交互/渲染细节",
   "functions": [
     {
@@ -93,6 +93,10 @@
     {
       "name": "createCategory",
       "cause": "ui"
+    },
+    {
+      "name": "createMindmapNote",
+      "cause": "state"
     },
     {
       "name": "createNote",

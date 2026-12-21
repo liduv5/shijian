@@ -707,6 +707,83 @@
     return { onChange: () => {}, toast };
   }
 
+  /* ---- 独立导图笔记（2026-12-21 恢复编辑）----
+     纯导图笔记：content 只有 sj-mm-note 标记块、没有文字块，可直接编辑画布；
+     存量双形态 / 文字笔记的导图只读视图仍只读（onChange 丢弃）。
+     导图笔记没有任何新字段 / 新表：仍是一篇 format:'rich' 的笔记。 */
+  function isStandaloneMm(n) {
+    if (!n) return false;
+    const f = formOf(n);
+    return !!(f.mm && !f.text && !f.dual && String(mmReadonlyNoteId) !== String(n.id));
+  }
+  function mindmapFreshContent() {
+    const C = window.SJMindMapCore;
+    return C ? C.buildContent(C.blankTree('中心主题')) : '';
+  }
+  /* 画布写回：只改 content 里的导图块；双形态保留文字块，纯导图直接换。
+     新建导图没另起标题时，中心主题自动当标题；手动改过标题不再覆盖。 */
+  function onMindmapChange(content, tree, noteArg) {
+    const note = noteArg || currentNote();
+    if (!note) return;
+    const C = window.SJMindMapCore;
+    let full = content;
+    if (C && C.noteForm) {
+      const f = C.noteForm(note.content);
+      if (f.dual) full = C.replaceMmContent(note.content, content);
+      else if (f.text && !f.mm) full = C.wrapDual(C.textHtmlOf(note.content) || '<p><br></p>', content);
+      else full = content;
+    }
+    note.content = full;
+    note.format = 'rich';
+    note.updatedAt = Date.now();
+    if (note.id === DRAFT_ID && note._mmInit && note._mmAutoTitle && tree) {
+      const root = tree.data ? String(tree.data.text || '').trim() : '';
+      const nextTitle = root && root !== '中心主题' ? root : '未命名脑图';
+      if (String(note.title || '') !== nextTitle) {
+        note.title = nextTitle;
+        const ti = $('#titleInput');
+        if (ti && document.activeElement !== ti) ti.value = nextTitle;
+        renderList();
+      }
+    }
+    wordCount();
+    markDirty();
+  }
+  function mmEditableOpts() {
+    return { editable: true, onChange: onMindmapChange, toast };
+  }
+  function mmOptsFor(note, edit) {
+    if (!isStandaloneMm(note)) return mmReadonlyOpts();
+    if (edit === false) return { onChange: () => {}, toast };
+    return mmEditableOpts();
+  }
+  async function createMindmapNote(categoryId) {
+    if (!window.SJMindMap || !window.SJMindMapCore) { toast('脑图组件未加载'); return; }
+    await saveNow();
+    if (draftSaving) await draftSaving;
+    let target = categoryId;
+    if (target === undefined) {
+      target = state.categories.some((c) => c.id === state.selCat) ? state.selCat : null;
+    }
+    const t = Date.now();
+    const fresh = mindmapFreshContent();
+    draftNote = {
+      id: DRAFT_ID,
+      categoryId: target, title: '未命名脑图', content: fresh, format: 'rich',
+      starred: false, tags: [], attachments: [],
+      createdAt: t, updatedAt: t,
+      _mmInit: { title: '未命名脑图', content: fresh },
+      _mmAutoTitle: true,
+    };
+    if (!(state.selCat !== 'all' && state.selCat !== 'starred' && state.selCat !== 'uncat')) {
+      setState({ selCat: 'all' });
+    }
+    renderTree();
+    openNote(DRAFT_ID, { startEdit: true, focusTitle: false });
+    renderList();
+    closeDrawer();
+  }
+
   function noteModeCompat(edit, opts) {
     if (typeof window.SJSetNoteMode === 'function') {
       window.SJSetNoteMode(edit ? 'edit' : 'read', null, opts || { focus: false });
@@ -757,7 +834,7 @@
     if (!note) return;
     mmReadonlyNoteId = null;
     if (isMindmapNote(note) && window.SJMindMap) {
-      window.SJMindMap.open(note, mmReadonlyOpts());
+      window.SJMindMap.open(note, mmOptsFor(note));
     } else {
       if (window.SJMindMap) window.SJMindMap.close();
       loadTextPane(note);
@@ -1829,7 +1906,7 @@
     mmReadonlyNoteId = null;
     syncMmReadBtn();
     if (isMindmapNote(n)) {
-      if (window.SJMindMap) window.SJMindMap.reload(n, mmReadonlyOpts());
+      if (window.SJMindMap) window.SJMindMap.reload(n, mmOptsFor(n));
       setNoteMode(true, { focus: false });
       renderNoteTags(); renderList(); wordCount();
       markDirty();
@@ -1983,12 +2060,23 @@
     if (!note) return;
     /* 导图只是只读阅读视图：在导图上点「编辑」先退出导图回到文字编辑；
        旧版纯导图笔记没有文字可编，只提示只读。 */
-    if (edit && (String(mmReadonlyNoteId) === String(note.id) || isMindmapNote(note))) {
-      if (!formOf(note).text) { toast('这篇旧版导图笔记仅支持阅读，无法编辑'); return; }
-      mmReadonlyNoteId = null;
-      if (window.SJMindMap) window.SJMindMap.close();
-      loadTextPane(note);
-      syncMmReadBtn();
+    if (isMindmapNote(note) || String(mmReadonlyNoteId) === String(note.id)) {
+      /* 独立导图笔记：桌面双栏界面常驻可编辑，工具条随笔记出现 */
+      if (isStandaloneMm(note)) {
+        if (window.SJMindMap) window.SJMindMap.setEditing(true);
+        noteMode = 'edit';
+        document.body.classList.add(NOTE_EDIT);
+        const ti = $('#titleInput');
+        if (ti) ti.readOnly = false;
+        syncMmReadBtn();
+        return;
+      }
+      if (edit) {
+        mmReadonlyNoteId = null;
+        if (window.SJMindMap) window.SJMindMap.close();
+        loadTextPane(note);
+        syncMmReadBtn();
+      }
     }
     noteMode = edit ? 'edit' : 'read';
     if (edit) {
@@ -2232,7 +2320,8 @@ window.addEventListener('hashchange', () => {
       setNoteMode(false);
     }
     if (mmNote) {
-      if (window.SJMindMap) window.SJMindMap.open(note, mmReadonlyOpts());
+      /* 桌面是双栏编辑界面：导图笔记常驻可编辑，工具条随笔记出现 */
+      if (window.SJMindMap) window.SJMindMap.open(note, mmOptsFor(note, true));
     }
 
     if (focusTitle) {
@@ -7213,6 +7302,8 @@ window.addEventListener('hashchange', () => {
 
   /* 新建入口：+ 直接新建文字笔记；导图是正文的只读视图，走顶栏入口。 */
   $('#newNoteBtn').addEventListener('click', () => createNote());
+  const NEW_MIND_BTN = $('#newMindBtn');
+  if (NEW_MIND_BTN) NEW_MIND_BTN.addEventListener('click', () => createMindmapNote());
   bindMmReadBtn();
 
   /* 最近笔记：标题行折叠开关 + 条目点击（事件委托，重绘后不必重绑） */
@@ -7276,6 +7367,8 @@ window.addEventListener('hashchange', () => {
   }
   if ($('#editorBack')) $('#editorBack').addEventListener('click', () => closeEditor());
   $('#newNoteBtn2').addEventListener('click', () => createNote());
+  const NEW_MIND_BTN2 = $('#newMindBtn2');
+  if (NEW_MIND_BTN2) NEW_MIND_BTN2.addEventListener('click', () => createMindmapNote());
   $('#addRootCatBtn').addEventListener('click', () => askCreateCategory(null));
   const helpBtn = $('#helpBtn');
   if (helpBtn) helpBtn.addEventListener('click', openHelp);

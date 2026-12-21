@@ -409,6 +409,10 @@
         <svg viewBox="0 0 24 24" class="ico"><path d="M12 5v14M5 12h14"/></svg>
         <span class="rail-label">新建</span>
       </button>
+      <button class="rail-btn rail-new-mm" id="newMindBtn" data-tip="新建导图" aria-label="新建导图">
+        <svg viewBox="0 0 24 24" class="ico"><rect x="2" y="9" width="6" height="6" rx="1.5"/><path d="M8 12h4M12 12v-4h4M12 12v4h4"/><rect x="16" y="4" width="6" height="4" rx="1"/><rect x="16" y="16" width="6" height="4" rx="1"/></svg>
+        <span class="rail-label">导图</span>
+      </button>
       <div class="rail-sep" aria-hidden="true"></div>
       <button class="rail-btn" id="importBtn" data-tip="导入备份 / Markdown 文件" aria-label="导入备份或 Markdown 文件">
         <svg viewBox="0 0 24 24" class="ico"><path d="M12 3v10M8.5 9.5 12 13l3.5-3.5M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
@@ -525,6 +529,9 @@
         <button class="icon-btn sm" id="newNoteBtn2" aria-label="新建笔记" data-tip="新建笔记">
           <svg viewBox="0 0 24 24" class="ico"><path d="M12 5v14M5 12h14"/></svg>
         </button>
+        <button class="icon-btn sm" id="newMindBtn2" aria-label="新建导图" data-tip="新建导图">
+          <svg viewBox="0 0 24 24" class="ico"><rect x="2" y="9" width="6" height="6" rx="1.5"/><path d="M8 12h4M12 12v-4h4M12 12v4h4"/><rect x="16" y="4" width="6" height="4" rx="1"/><rect x="16" y="16" width="6" height="4" rx="1"/></svg>
+        </button>
       </div>
     </header>
     <div class="note-list" id="noteList"></div>
@@ -537,6 +544,10 @@
       <button type="button" class="sj-fab-item" data-act="new" aria-label="新建笔记">
         <span class="sj-fab-item-ico"><svg viewBox="0 0 24 24" class="ico"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 12h7M9 16h7"/></svg></span>
         <span class="sj-fab-item-txt">新建笔记</span>
+      </button>
+      <button type="button" class="sj-fab-item" data-act="mindmap" aria-label="新建导图">
+        <span class="sj-fab-item-ico"><svg viewBox="0 0 24 24" class="ico"><rect x="2" y="9" width="6" height="6" rx="1.5"/><path d="M8 12h4M12 12v-4h4M12 12v4h4"/><rect x="16" y="4" width="6" height="4" rx="1"/><rect x="16" y="16" width="6" height="4" rx="1"/></svg></span>
+        <span class="sj-fab-item-txt">新建导图</span>
       </button>
       <button type="button" class="sj-fab-item" data-act="quick" aria-label="随手记">
         <span class="sj-fab-item-ico"><svg viewBox="0 0 24 24" class="ico"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17v3z"/><path d="M13.5 6.5l3 3"/></svg></span>

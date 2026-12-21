@@ -2102,11 +2102,11 @@ console.log('\n思维导图笔记（2026-12-16）');
     html.indexOf('/mindmap-core.js') > 0
     && html.indexOf('/mindmap-core.js') < html.indexOf('/app.js')
     && html.indexOf('/mindmap-ui.js') > html.indexOf('/app.js'));
-  ok('新建脑图入口已移除：无侧栏按钮 / FAB 脑图项 / xmind 导入',
-    !/id="newMindBtn"/.test(html)
-    && !/data-act="mindmap"/.test(html)
+  ok('独立导图笔记入口已恢复：侧栏新建导图（无 xmind 文件导入）',
+    /id="newMindBtn"/.test(html)
     && !/\.xmind/.test(html)
-    && !/function createMindmapNote/.test(js)
+    && /function createMindmapNote/.test(js)
+    && /function mindmapFreshContent/.test(js)
     && !/function importMindmapFile/.test(js));
   ok('脑图样式：画布铺满编辑区，脑图态隐藏正文与格式工具条',
     /\.mm-pane \{[\s\S]{0,200}display: flex; flex-direction: column;/.test(css)
@@ -2136,13 +2136,18 @@ console.log('\n思维导图笔记（2026-12-16）');
   ok('鸿蒙壳已注册 setOrientation 旋转桥接',
     /setOrientation\(mode: string\): void/.test(fs.readFileSync(path.join(ROOT, '..', '..', 'shijian-harmony-shell', 'entry', 'src', 'main', 'ets', 'pages', 'Index.ets'), 'utf8'))
     && /'saveBlob', 'setOrientation'/.test(fs.readFileSync(path.join(ROOT, '..', '..', 'shijian-harmony-shell', 'entry', 'src', 'main', 'ets', 'pages', 'Index.ets'), 'utf8')));
-  ok('导图只读：编辑工具条 / 拖拽 / 间距 / 导入 / 改字能力已全部移除',
-    !/data-mm=/.test(mmUi) && !/mmOverlay/.test(mmUi) && !/mmResizeH/.test(mmUi)
-    && !/mmGapLayer/.test(mmUi) && !/function onPickFile/.test(mmUi)
-    && !/function applyGap\(/.test(mmUi) && !/function setEditing/.test(mmUi)
-    && !/importIntoCurrent/.test(mmUi) && !/fileInput/.test(mmUi)
+  ok('导图恢复精简编辑工具条（间距浮层 / 拖拽手柄仍不恢复）',
+    /data-mm="child"/.test(mmUi) && /data-mm="sibling"/.test(mmUi)
+    && /data-mm="text"/.test(mmUi) && /data-mm="del"/.test(mmUi)
+    && /data-mm="undo"/.test(mmUi) && /data-mm="redo"/.test(mmUi)
+    && /data-mm="fit"/.test(mmUi) && /data-mm="import"/.test(mmUi)
+    && /data-mm="xmind"/.test(mmUi) && /data-mm="md"/.test(mmUi)
+    && /function setEditing/.test(mmUi) && /function onPickFile/.test(mmUi)
+    && /function editActiveText/.test(mmUi) && /importIntoCurrent/.test(mmUi)
+    && /readonly: !editing/.test(mmUi)
+    && !/mmOverlay/.test(mmUi) && !/mmGapLayer/.test(mmUi)
     && !/sj_mm_gap_v1/.test(mmUi) && !/setThemeConfig/.test(mmUi)
-    && /readonly: true/.test(mmUi) && /exportXMind/.test(mmUi) && /exportMarkdown/.test(mmUi));
+    && /exportXMind/.test(mmUi) && /exportMarkdown/.test(mmUi));
   ok('离线脑图库已带补丁：普通节点自定义宽度 + 布局按节点 gapBefore',
     /getChildGapBefore/.test(fs.readFileSync(path.join(ROOT, 'vendor', 'sj-mindmap.js'), 'utf8'))
     && /gapBefore/.test(fs.readFileSync(path.join(ROOT, 'vendor', 'sj-mindmap.js'), 'utf8'))
@@ -2161,12 +2166,13 @@ console.log('\n思维导图笔记（2026-12-16）');
     })());
   /* 2026-12-19：导图编辑能力整体移除——点「编辑」先退出导图回文字编辑；
      旧版纯导图笔记没有文字，只提示只读。 */
-  ok('导图只读：点编辑退出导图回文字编辑，旧纯导图只提示阅读',
-    !/SJMindMap\.setEditing/.test(js)
-    && /if \(edit && \(String\(mmReadonlyNoteId\) === String\(note\.id\) \|\| isMindmapNote\(note\)\)\) \{/.test(js)
-    && /这篇旧版导图笔记仅支持阅读，无法编辑/.test(js)
-    && /readonly: true/.test(mmUi)
-    && !/mm\.setMode\(/.test(mmUi));
+  ok('独立导图笔记可编辑，存量双形态 / 只读视图退出导图回文字',
+    /function isStandaloneMm\(/.test(js)
+    && /SJMindMap\.setEditing\((!!edit|true)\)/.test(js)
+    && /if \(isMindmapNote\(note\) \|\| String\(mmReadonlyNoteId\) === String\(note\.id\)\) \{/.test(js)
+    && !/这篇旧版导图笔记仅支持阅读，无法编辑/.test(js)
+    && /readonly: !editing/.test(mmUi)
+    && /mm\.setMode\(/.test(mmUi));
   ok('脑图阅读态隐藏工具条 / 提示 / 手柄；编辑区在阅读态仍 flex 铺满不滚动',
     /body\.sj-mm-note:not\(\.sj-note-edit\) \.mm-bar,\s*body\.sj-mm-note:not\(\.sj-note-edit\) \.mm-tip \{ display: none; \}/.test(css)
     && /body\.sj-mm-note:not\(\.sj-note-edit\) \.mm-overlay \{ display: none; \}/.test(css)
@@ -2202,16 +2208,16 @@ console.log('\n导图只读视图与存量兼容');
     && !/function removeForm/.test(js)
     && !/function resolveActiveForm/.test(js)
     && !/function renderFormBar/.test(js));
-  ok('桌面 顶栏有导图只读按钮，形态条 / 新建脑图 / xmind 入口已移除',
+  ok('桌面 顶栏有导图只读按钮，形态条 / xmind 入口已移除（新建导图入口保留）',
     /id="mmReadBtn"/.test(html)
     && !/id="noteFormBar"/.test(html)
-    && !/id="newMindBtn"/.test(html)
-    && !/data-act="mindmap"/.test(html)
     && !/\.xmind/.test(html.slice(html.indexOf('id="importInput"'), html.indexOf('id="importInput"') + 200)));
-  ok('只读视图用临时 note 且 onChange 丢弃；导图统一只读不写回',
+  ok('只读视图用临时 note 且 onChange 丢弃；独立导图笔记写回正文',
     /Object\.assign\(\{\}, note, \{ content: mm \}\)/.test(js)
     && /onChange: \(\) => \{\}/.test(js)
-    && !/SJMindMap\.setEditing/.test(js));
+    && /function mmEditableOpts\(\)/.test(js)
+    && /function onMindmapChange\(/.test(js)
+    && /SJMindMap\.setEditing\((!!edit|true)\)/.test(js));
   ok('删除按钮统一删整篇，不再按形态区分',
     !/confirmRemoveForm/.test(js)
     && /\$\('#deleteNoteBtn'\)\.addEventListener\('click'/.test(js));

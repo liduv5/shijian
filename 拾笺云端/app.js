@@ -681,6 +681,83 @@
     return { onChange: () => {}, toast };
   }
 
+  /* ---- 独立导图笔记（2026-12-21 恢复编辑）----
+     纯导图笔记：content 只有 sj-mm-note 标记块、没有文字块，可直接编辑画布；
+     存量双形态 / 文字笔记的导图只读视图仍只读（onChange 丢弃）。
+     导图笔记没有任何新字段 / 新表：仍是一篇 format:'rich' 的笔记。 */
+  function isStandaloneMm(n) {
+    if (!n) return false;
+    const f = formOf(n);
+    return !!(f.mm && !f.text && !f.dual && String(mmReadonlyNoteId) !== String(n.id));
+  }
+  function mindmapFreshContent() {
+    const C = window.SJMindMapCore;
+    return C ? C.buildContent(C.blankTree('中心主题')) : '';
+  }
+  /* 画布写回：只改 content 里的导图块；双形态保留文字块，纯导图直接换。
+     新建导图没另起标题时，中心主题自动当标题；手动改过标题不再覆盖。 */
+  function onMindmapChange(content, tree, noteArg) {
+    const note = noteArg || currentNote();
+    if (!note) return;
+    const C = window.SJMindMapCore;
+    let full = content;
+    if (C && C.noteForm) {
+      const f = C.noteForm(note.content);
+      if (f.dual) full = C.replaceMmContent(note.content, content);
+      else if (f.text && !f.mm) full = C.wrapDual(C.textHtmlOf(note.content) || '<p><br></p>', content);
+      else full = content;
+    }
+    note.content = full;
+    note.format = 'rich';
+    note.updatedAt = Date.now();
+    if (note.id === DRAFT_ID && note._mmInit && note._mmAutoTitle && tree) {
+      const root = tree.data ? String(tree.data.text || '').trim() : '';
+      const nextTitle = root && root !== '中心主题' ? root : '未命名脑图';
+      if (String(note.title || '') !== nextTitle) {
+        note.title = nextTitle;
+        const ti = $('#titleInput');
+        if (ti && document.activeElement !== ti) ti.value = nextTitle;
+        renderList();
+      }
+    }
+    wordCount();
+    markDirty();
+  }
+  function mmEditableOpts() {
+    return { editable: true, onChange: onMindmapChange, toast };
+  }
+  function mmOptsFor(note, edit) {
+    if (!isStandaloneMm(note)) return mmReadonlyOpts();
+    if (edit === false) return { onChange: () => {}, toast };
+    return mmEditableOpts();
+  }
+  async function createMindmapNote(categoryId) {
+    if (!window.SJMindMap || !window.SJMindMapCore) { toast('脑图组件未加载'); return; }
+    await saveNow();
+    if (draftSaving) await draftSaving;
+    let target = categoryId;
+    if (target === undefined) {
+      target = state.categories.some((c) => c.id === state.selCat) ? state.selCat : null;
+    }
+    const t = Date.now();
+    const fresh = mindmapFreshContent();
+    draftNote = {
+      id: DRAFT_ID,
+      categoryId: target, title: '未命名脑图', content: fresh, format: 'rich',
+      starred: false, tags: [], attachments: [],
+      createdAt: t, updatedAt: t,
+      _mmInit: { title: '未命名脑图', content: fresh },
+      _mmAutoTitle: true,
+    };
+    if (!(state.selCat !== 'all' && state.selCat !== 'starred' && state.selCat !== 'uncat')) {
+      if (typeof setState === 'function') setState({ selCat: 'all' });
+    }
+    renderTree();
+    openNote(DRAFT_ID, { startEdit: true, focusTitle: false });
+    renderList();
+    closeDrawer();
+  }
+
   function noteModeCompat(edit, opts) {
     if (typeof window.SJSetNoteMode === 'function') {
       window.SJSetNoteMode(edit ? 'edit' : 'read', null, opts || { focus: false });
@@ -739,7 +816,7 @@
     if (!note) return;
     mmReadonlyNoteId = null;
     if (isMindmapNote(note) && window.SJMindMap) {
-      window.SJMindMap.open(note, mmReadonlyOpts());
+      window.SJMindMap.open(note, mmOptsFor(note));
     } else {
       if (window.SJMindMap) window.SJMindMap.close();
       loadTextPane(note);
@@ -1816,7 +1893,7 @@
     mmReadonlyNoteId = null;
     syncMmReadBtn();
     if (isMindmapNote(n)) {
-      if (window.SJMindMap) window.SJMindMap.reload(n, mmReadonlyOpts());
+      if (window.SJMindMap) window.SJMindMap.reload(n, mmOptsFor(n));
       if (typeof window.SJApplyMindmapMode === 'function') window.SJApplyMindmapMode(n);
       renderNoteTags(); renderList(); wordCount();
       markDirty();
@@ -2024,14 +2101,15 @@ window.addEventListener('hashchange', () => {
       $('#titleInput').select();
     }
     if (mmNote) {
-      /* 旧版纯导图笔记：只读阅读视图（不再有画布编辑态） */
-      if (typeof window.SJApplyMindmapMode === 'function') window.SJApplyMindmapMode(note);
-      else document.body.classList.remove('sj-note-edit');
+      /* 独立导图笔记直接进编辑；存量双形态 / 导图只读视图进阅读态 */
+      const mmEdit = isStandaloneMm(note) && (id === DRAFT_ID || startEdit);
+      document.body.classList.toggle('sj-note-edit', mmEdit);
+      if (typeof window.SJApplyMindmapMode === 'function' && !mmEdit) window.SJApplyMindmapMode(note);
       /* 冷启动走 #n= 深链时 boot 可能在 mindmap-ui.js 执行前就打开笔记：
          画布组件还没挂上 window，等 DOMContentLoaded 再挂，别把脑图笔记留成空白页 */
       const openMm = () => {
         if (!window.SJMindMap || currentNote() !== note) return;
-        window.SJMindMap.open(note, mmReadonlyOpts());
+        window.SJMindMap.open(note, mmOptsFor(note, mmEdit));
       };
       if (window.SJMindMap) openMm();
       else document.addEventListener('DOMContentLoaded', openMm, { once: true });
@@ -7101,6 +7179,8 @@ function unwrapInlineCode(code) {
 
   /* 新建入口：+ 直接新建文字笔记；导图是正文的只读视图，走顶栏入口。 */
   $('#newNoteBtn').addEventListener('click', () => createNote());
+  const NEW_MIND_BTN = $('#newMindBtn');
+  if (NEW_MIND_BTN) NEW_MIND_BTN.addEventListener('click', () => createMindmapNote());
   bindMmReadBtn();
 
   /* 最近笔记：标题行折叠开关 + 条目点击（事件委托，重绘后不必重绑） */
@@ -7147,6 +7227,8 @@ function unwrapInlineCode(code) {
   if ($('#homeNewFolder')) $('#homeNewFolder').addEventListener('click', () => askCreateCategory(null));
   if ($('#editorBack')) $('#editorBack').addEventListener('click', () => closeEditor());
   $('#newNoteBtn2').addEventListener('click', () => createNote());
+  const NEW_MIND_BTN2 = $('#newMindBtn2');
+  if (NEW_MIND_BTN2) NEW_MIND_BTN2.addEventListener('click', () => createMindmapNote());
   $('#addRootCatBtn').addEventListener('click', () => askCreateCategory(null));
   const helpBtn = $('#helpBtn');
   if (helpBtn) helpBtn.addEventListener('click', openHelp);
@@ -8173,6 +8255,7 @@ function unwrapInlineCode(code) {
         const act = el.dataset.act;
         hideFabMenu();
         if (act === 'new') createNote();
+        else if (act === 'mindmap') createMindmapNote();
         else if (act === 'quick') { hideCatSheet(); openQuick(); }
       });
     });
@@ -9377,18 +9460,23 @@ function unwrapInlineCode(code) {
       if (!note) return;
       const edit = mode === 'edit';
       if (isMindmapNote(note) || String(mmReadonlyNoteId) === String(note.id)) {
+        /* 独立导图笔记：点编辑进导图画布编辑态（可增删改节点） */
+        if (isStandaloneMm(note)) {
+          if (window.SJMindMap) window.SJMindMap.setEditing(!!edit);
+          document.body.classList.toggle('sj-note-edit', !!edit);
+          const ti = $('#titleInput');
+          if (ti) ti.readOnly = !edit;
+          syncMmReadBtn();
+          if (!edit && NARROW()) { setKbManual(false); void saveNow(); }
+          return;
+        }
         if (!edit) {
           applyMindmapMode(note);
+          if (window.SJMindMap) window.SJMindMap.setEditing(false);
           if (NARROW()) { setKbManual(false); void saveNow(); }
           return;
         }
-        /* 旧版纯导图笔记没有文字内容，只支持阅读 */
-        if (!formOf(note).text) {
-          applyMindmapMode(note);
-          toast('这篇旧版导图笔记仅支持阅读，无法编辑');
-          return;
-        }
-        /* 双版本在导图阅读视图点「编辑」：先退出导图，回到文字编辑 */
+        /* 存量双形态 / 导图只读视图：点编辑退出导图，回到文字编辑 */
         mmReadonlyNoteId = null;
         if (window.SJMindMap) window.SJMindMap.close();
         applyMindmapMode(note);
@@ -9476,6 +9564,11 @@ function unwrapInlineCode(code) {
       const ebStar = EDIT_BAR && EDIT_BAR.querySelector('[data-act="star"]');
       if (ebStar) ebStar.classList.toggle('on', !!note.starred);
       if (isMindmapNote(note)) {
+        /* 独立导图笔记保留当前编辑态，不强制打回阅读 */
+        if (isStandaloneMm(note)) {
+          if (window.SJMindMap) window.SJMindMap.setEditing(document.body.classList.contains('sj-note-edit'));
+          return;
+        }
         applyMindmapMode(note);
         return;
       }
