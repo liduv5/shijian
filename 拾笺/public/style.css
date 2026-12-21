@@ -4594,21 +4594,6 @@ body.sj-note-open.sj-mm-note:not(.sj-note-edit) .sj-note-head .title-input { opa
 body.sj-note-edit #readEditBtn,
 body.sj-mm-note #readEditBtn { display: none !important; }
 
-/* 导图阅读态的「编辑导图」入口：画布上居中显示，点它回到编辑态。
-   编辑态有完整工具条，不再显示；文字笔记的只读导图视图无 onEditRequest，组件加 hidden。 */
-.mm-edit-entry {
-  display: none;
-  position: absolute; z-index: 9; top: 10px; left: 50%; transform: translateX(-50%);
-  align-items: center; gap: 6px;
-  height: 38px; padding: 0 15px;
-  border: 1px solid var(--border); border-radius: 999px;
-  background: var(--surface); color: var(--accent, #3d7fc4);
-  box-shadow: var(--shadow-md, 0 12px 30px rgba(20, 30, 40, .16));
-  font: 600 13px/1 var(--font-ui); cursor: pointer;
-  white-space: nowrap; touch-action: manipulation;
-  -webkit-tap-highlight-color: transparent;
-}
-.mm-edit-entry .ico { width: 16px; height: 16px; }
-.mm-edit-entry.hidden { display: none; }
-body.sj-mm-note:not(.sj-note-edit) .mm-pane .mm-edit-entry:not(.hidden) { display: inline-flex; }
-.mm-edit-entry:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--accent, #3d7fc4); }
+/* 宽屏导图阅读态复用既有「编辑这篇笔记」按钮：默认编辑态隐藏、导图态也隐藏，
+   这里只对导图笔记的阅读态放开，不新增按钮。 */
+body.sj-mm-note:not(.sj-note-edit) #readEditBtn { display: grid !important; }
