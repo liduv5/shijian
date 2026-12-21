@@ -284,8 +284,8 @@ ok('正文字号不小于 11px（中文 10px 在 100% 缩放下发虚）',
   !/font-size:\s*(?:[0-9]|10)(?:\.\d+)?px/.test(css));
 ok('字重只用字体实际提供的 400/500/700（550/600/650 浏览器会凑成 700，代码与渲染脱节）',
   !/font-weight:\s*(?:550|600|650)/.test(css));
-ok('编辑态标题 26px，明显高于正文 16px，且与阅读态 30px 不跳档',
-  /body\.sj-note-edit \.title-input \{ font-size: 26px; \}/.test(css));
+ok('编辑态标题 21px：与阅读态、两类笔记统一，不因放大而切态跳动',
+  /body\.sj-note-edit \.title-input \{ font-size: 21px; \}/.test(css));
 ok('宽屏编辑态标题独占第一行，工具栏整组下移靠右，长标题不被挤断',
   /@media \(min-width: 981px\) \{[\s\S]{0,80}body\.sj-note-edit \.editor-head \{ flex-wrap: wrap; row-gap: 6px; \}/.test(css)
   && /body\.sj-note-edit \.title-input \{ order: -1; flex: 1 1 calc\(100% - 60px\); \}/.test(css)

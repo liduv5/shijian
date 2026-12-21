@@ -3799,10 +3799,10 @@ body.sj-note-edit .sj-edit-acts { display: flex; }
 .sj-ea-btn .ico { width: 19px; height: 19px; }
 .sj-ea-btn.sj-ea-done { color: var(--accent); }
 .sj-ea-btn.sj-ea-done .ico { stroke-width: 2.4; }
-/* 编辑态标题 26px（2026-12-06）：22px 时进出阅读态会从 30px 掉到 22px（1.36 倍），
-   同一条标题换一张脸；22px 还几乎等于正文 H2 的 21.3px，编辑时标题与文档内小标题同级。
-   26px 把跳变收到 1.15 倍，同时压过 H1 的 24px（编辑态正文 16px）。 */
-body.sj-note-edit .title-input { font-size: 26px; }
+/* 编辑态标题 21px（2026-12-21 定）：文字笔记与导图笔记编辑态统一。
+   字号不再放大（原 26px 会与阅读态 21px 切态跳动、且两类笔记不统一），
+   与 .title-input 基础字号一致；长标题保护交给下面的独占一行布局。 */
+body.sj-note-edit .title-input { font-size: 21px; }
 /* 宽屏编辑态：26px 标题是单行 input，右侧两组工具栏会把它挤成 400px，
    长标题被 overflow:clip 硬截断（像被折断）。让返回+标题占第一行、
    工具栏整组下移第二行靠右，标题就能铺满整行完整显示。窄屏(≤980)本来就独占一行，不重复作用。 */
@@ -4598,13 +4598,5 @@ body.sj-mm-note #readEditBtn { display: none !important; }
    这里只对导图笔记的阅读态放开，不新增按钮。 */
 body.sj-mm-note:not(.sj-note-edit) #readEditBtn { display: grid !important; }
 
-/* 导图笔记编辑态：标题字号与菜单位置跟阅读态统一（用户 2026-12-21 定）。
-   普通图文笔记仍是 26px + 标题独占一行；这里只覆盖 sj-mm-note，取消宽屏的
-   wrap / order / flex-basis，让标题与工具栏回到同一行、字号 21px。 */
-body.sj-note-edit.sj-mm-note .editor-head { flex-wrap: nowrap !important; row-gap: 0; }
-body.sj-note-edit.sj-mm-note .editor-head .editor-back { order: 0 !important; }
-body.sj-note-edit.sj-mm-note .title-input {
-  order: 0 !important; flex: 1 1 auto !important; font-size: 21px !important;
-}
-body.sj-note-edit.sj-mm-note .editor-actions { order: 0 !important; margin-left: 0 !important; }
-body.sj-note-edit.sj-mm-note .sj-edit-acts { order: 0 !important; }
+/* 导图笔记编辑态：与文字笔记走同一套「标题独占第一行 + 工具栏第二行 + 21px」规则，
+   不再单独覆盖。阅读态另由导图只读/铅笔入口处理。 */
