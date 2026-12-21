@@ -4597,3 +4597,14 @@ body.sj-mm-note #readEditBtn { display: none !important; }
 /* 宽屏导图阅读态复用既有「编辑这篇笔记」按钮：默认编辑态隐藏、导图态也隐藏，
    这里只对导图笔记的阅读态放开，不新增按钮。 */
 body.sj-mm-note:not(.sj-note-edit) #readEditBtn { display: grid !important; }
+
+/* 导图笔记编辑态：标题字号与菜单位置跟阅读态统一（用户 2026-12-21 定）。
+   普通图文笔记仍是 26px + 标题独占一行；这里只覆盖 sj-mm-note，取消宽屏的
+   wrap / order / flex-basis，让标题与工具栏回到同一行、字号 21px。 */
+body.sj-note-edit.sj-mm-note .editor-head { flex-wrap: nowrap !important; row-gap: 0; }
+body.sj-note-edit.sj-mm-note .editor-head .editor-back { order: 0 !important; }
+body.sj-note-edit.sj-mm-note .title-input {
+  order: 0 !important; flex: 1 1 auto !important; font-size: 21px !important;
+}
+body.sj-note-edit.sj-mm-note .editor-actions { order: 0 !important; margin-left: 0 !important; }
+body.sj-note-edit.sj-mm-note .sj-edit-acts { order: 0 !important; }
