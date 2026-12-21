@@ -589,10 +589,6 @@
             <svg viewBox="0 0 24 24" class="ico"><path d="M4 12.5l5 5L20 6.5"/></svg>
           </button>
         </div>
-        <!-- 导图模式阅读：阅读态头部（editor-head 隐藏时）的入口 -->
-        <button type="button" class="sj-nh-mm" data-act="nh-mm" aria-label="导图模式阅读" data-tip="导图模式阅读" aria-pressed="false">
-          <svg viewBox="0 0 24 24" class="ico"><rect x="3" y="9.5" width="7" height="5.5" rx="1.5"/><path d="M10 12.2h4M14 12.2l3.5-5M14 12.2l3.5 5"/><rect x="17" y="4.5" width="4" height="4" rx="1"/><rect x="17" y="16" width="4" height="4" rx="1"/></svg>
-        </button>
         <!-- 阅读态只调「显示偏好」的一颗 Aa：字号、行距。它不改正文，
              所以纯阅读态也能开 —— 觉得字小了不必先切进编辑（用户 2026-11-22 要求）。 -->
         <button type="button" class="sj-nh-aa" data-act="nh-aa" aria-label="字体与行距">Aa</button>
@@ -606,10 +602,6 @@
       <header class="editor-head">
         <input id="titleInput" class="title-input" placeholder="无标题笔记" spellcheck="false">
         <div class="editor-actions">
-          <!-- 导图模式阅读：把当前正文临时渲染成只读导图，不新增形态、不改笔记 -->
-          <button class="icon-btn mm-read-btn" id="mmReadBtn" aria-label="导图模式阅读" data-tip="导图模式阅读" aria-pressed="false">
-            <svg viewBox="0 0 24 24" class="ico"><rect x="3" y="9.5" width="7" height="5.5" rx="1.5"/><path d="M10 12.2h4M14 12.2l3.5-5M14 12.2l3.5 5"/><rect x="17" y="4.5" width="4" height="4" rx="1"/><rect x="17" y="16" width="4" height="4" rx="1"/></svg>
-          </button>
           <button class="icon-btn" id="starBtn" aria-label="收藏" data-tip="收藏">
             <svg viewBox="0 0 24 24" class="ico"><path d="M12 3.6l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9L3.5 9.8l5.9-.8z"/></svg>
           </button>

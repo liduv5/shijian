@@ -805,6 +805,15 @@
       el.setAttribute('aria-label', label);
       el.setAttribute('data-tip', label);
     });
+    /* 导图笔记只读态的铅笔是「编辑导图」，不再是泛化的「编辑这篇笔记」。
+       编辑态按钮本身由 CSS 隐藏，标签随之复原。 */
+    const editBtn = document.querySelector('[data-act="nh-edit"]');
+    if (editBtn) {
+      const mmNote = !!note && (isStandaloneMm(note) || String(mmReadonlyNoteId) === String(note.id));
+      const editLabel = mmNote && !document.body.classList.contains('sj-note-edit') ? '编辑导图' : '编辑这篇笔记';
+      editBtn.setAttribute('aria-label', editLabel);
+      editBtn.setAttribute('data-tip', editLabel);
+    }
   }
 
   function bindMmReadBtn() {
@@ -7177,11 +7186,10 @@ function unwrapInlineCode(code) {
     }
   });
 
-  /* 新建入口：+ 直接新建文字笔记；导图是正文的只读视图，走顶栏入口。 */
+  /* 新建入口：+ 直接新建文字笔记；导图从 #newMindBtn 独立新建。 */
   $('#newNoteBtn').addEventListener('click', () => createNote());
   const NEW_MIND_BTN = $('#newMindBtn');
   if (NEW_MIND_BTN) NEW_MIND_BTN.addEventListener('click', () => createMindmapNote());
-  bindMmReadBtn();
 
   /* 最近笔记：标题行折叠开关 + 条目点击（事件委托，重绘后不必重绑） */
   if ($('#recentHead')) {
@@ -9467,7 +9475,13 @@ function unwrapInlineCode(code) {
           const ti = $('#titleInput');
           if (ti) ti.readOnly = !edit;
           syncMmReadBtn();
-          if (!edit && NARROW()) { setKbManual(false); void saveNow(); }
+          /* 完成 = 退出画布编辑、留只读画布。新建导图草稿即使没加节点也要落库，
+             否则 saveNow 会按「空白草稿」discardDraft，看起来像点了完成没反应。 */
+          if (!edit && NARROW()) {
+            setKbManual(false);
+            if (state.selNote === DRAFT_ID && draftNote) void settleDraft(true);
+            else void saveNow();
+          }
           return;
         }
         if (!edit) {

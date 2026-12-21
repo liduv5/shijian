@@ -2208,8 +2208,8 @@ console.log('\n导图只读视图与存量兼容');
     && !/function removeForm/.test(js)
     && !/function resolveActiveForm/.test(js)
     && !/function renderFormBar/.test(js));
-  ok('桌面 顶栏有导图只读按钮，形态条 / xmind 入口已移除（新建导图入口保留）',
-    /id="mmReadBtn"/.test(html)
+  ok('桌面 顶栏导图只读按钮已移除，形态条 / xmind 入口已移除（新建导图入口保留）',
+    !/id="mmReadBtn"/.test(html)
     && !/id="noteFormBar"/.test(html)
     && !/\.xmind/.test(html.slice(html.indexOf('id="importInput"'), html.indexOf('id="importInput"') + 200)));
   ok('只读视图用临时 note 且 onChange 丢弃；独立导图笔记写回正文',

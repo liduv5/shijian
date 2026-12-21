@@ -7300,11 +7300,10 @@ window.addEventListener('hashchange', () => {
     }
   });
 
-  /* 新建入口：+ 直接新建文字笔记；导图是正文的只读视图，走顶栏入口。 */
+  /* 新建入口：+ 直接新建文字笔记；导图从 #newMindBtn 独立新建。 */
   $('#newNoteBtn').addEventListener('click', () => createNote());
   const NEW_MIND_BTN = $('#newMindBtn');
   if (NEW_MIND_BTN) NEW_MIND_BTN.addEventListener('click', () => createMindmapNote());
-  bindMmReadBtn();
 
   /* 最近笔记：标题行折叠开关 + 条目点击（事件委托，重绘后不必重绑） */
   if ($('#recentHead')) {
