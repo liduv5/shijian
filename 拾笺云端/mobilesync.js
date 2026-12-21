@@ -191,7 +191,7 @@
      「退出登录」或点「关闭自动重登」会立即清除。与桌面端同一份实现。 */
   const LS_AUTO = 'sj_cloud_autologin_v1';
   /* 发布版本标记：与 index.html 的 SWV 等六处同步，供维护核对。 */
-  const BUILD = '2026-12-21-006';
+  const BUILD = '2026-12-21-007';
   let session = null;
   let pendingOtp = null;
   let cooldownTimer = null;
