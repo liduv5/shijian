@@ -94,6 +94,9 @@
   let drag = null;
   let dragRaf = 0;
   let syncRaf = 0;
+  let resetBtn = null;
+  let fitBase = null;
+  let fitBaseTimer = 0;
 
   const ICON = {
     child: '<svg viewBox="0 0 24 24" class="ico"><rect x="3" y="9" width="7" height="6" rx="1.5"/><path d="M10 12h4M14 12l3 5M14 12l3-5"/><rect x="17" y="4" width="4" height="4" rx="1"/><rect x="17" y="16" width="4" height="4" rx="1"/></svg>',
@@ -242,6 +245,7 @@
       + '<div class="mm-gap-tip">这里统一调整所有间距；拖画布上节点之间的圆点可单独固定某一组，不受滑杆影响（双击圆点恢复跟随）</div>'
       + '</div>'
       + '<button type="button" class="mm-rotate-btn" id="mmRotateBtn" aria-label="切回竖屏" title="切回竖屏" aria-pressed="true">' + ICON.rotate + '</button>'
+      + '<button type="button" class="mm-reset-btn hidden" id="mmResetBtn" aria-label="复位画布" title="复位画布">' + ICON.fit + '</button>'
       + '<div class="mm-stage" id="mmStage"><div class="mm-loading">正在加载脑图…</div></div>'
       + '<div class="mm-overlay hidden" id="mmOverlay" aria-hidden="true">'
       + '<div class="mm-resize-h hidden" id="mmResizeH" title="左右拖动调整节点宽度（双击恢复自适应）"><span class="mm-resize-grip"></span></div>'
@@ -254,6 +258,8 @@
     fileInput = pane.querySelector('.mm-file');
     const rb = pane.querySelector('#mmRotateBtn');
     if (rb) rb.addEventListener('click', toggleRotate);
+    resetBtn = pane.querySelector('#mmResetBtn');
+    if (resetBtn) resetBtn.addEventListener('click', onResetView);
     btnUndo = pane.querySelector('[data-mm="undo"]');
     btnRedo = pane.querySelector('[data-mm="redo"]');
     gapPop = pane.querySelector('#mmGapPop');
@@ -306,6 +312,7 @@
   }
 
   function setEditing(on) {
+    const wasEditing = editing;
     editing = !!on;
     if (!editing) {
       drag = null;
@@ -319,8 +326,44 @@
     if (mm) {
       try { mm.setMode(editing ? 'edit' : 'readonly'); } catch (_) {}
     }
+    /* 从编辑态切回阅读态：以此刻视图为新基准，进入阅读态先不弹复位（编辑期间布局自动平移不算用户跑偏） */
+    if (wasEditing && !editing && mm) captureFitBase();
     scheduleSyncOverlay();
     syncRotateButton();
+    syncResetBtn();
+  }
+
+  /* ---------------- 阅读态复位（视图偏离适应画布后右下角浮现） ---------------- */
+  function viewState() {
+    try {
+      const d = mm && mm.view && mm.view.getTransformData ? mm.view.getTransformData() : null;
+      const st = (d && d.state) || {};
+      return { s: Number(st.scale) || 1, x: Number(st.x) || 0, y: Number(st.y) || 0 };
+    } catch (_) { return null; }
+  }
+  function captureFitBase() {
+    if (fitBaseTimer) { clearTimeout(fitBaseTimer); fitBaseTimer = 0; }
+    fitBase = mm ? viewState() : null;
+    syncResetBtn();
+  }
+  function syncResetBtn() {
+    if (!resetBtn) return;
+    let show = false;
+    if (mm && !editing && fitBase) {
+      const v = viewState();
+      show = !!v && (Math.abs(v.s - fitBase.s) > Math.max(0.02, fitBase.s * 0.02)
+        || Math.abs(v.x - fitBase.x) > 3 || Math.abs(v.y - fitBase.y) > 3);
+    }
+    resetBtn.classList.toggle('hidden', !show);
+  }
+  function fitMap() {
+    if (!mm) return;
+    try { mm.view.fit(); } catch (_) {}
+    captureFitBase();
+  }
+  function onResetView() {
+    if (editing) return;
+    fitMap();
   }
 
   function onBarClick(e) {
@@ -348,7 +391,7 @@
       } else if (act === 'redo') {
         mm.execCommand('FORWARD');
       } else if (act === 'fit') {
-        mm.view.fit();
+        fitMap();
       } else if (act === 'xmind') {
         void exportXMind();
       } else if (act === 'md') {
@@ -429,7 +472,7 @@
     if (gapVal) gapVal.textContent = String(v);
     try { localStorage.setItem(GAP_KEY, String(v)); } catch (_) {}
     applyGapToMm(v);
-    if (fit !== false) setTimeout(() => { if (mm) { try { mm.view.fit(); } catch (_) {} } }, 120);
+    if (fit !== false) setTimeout(() => { if (mm) fitMap(); }, 120);
   }
   function toggleGapPop(force) {
     if (!gapPop) return;
@@ -860,11 +903,29 @@
       scheduleSyncOverlay();
     });
     mm.on('back_forward', updateUndoState);
-    mm.on('node_tree_render_end', scheduleSyncOverlay);
+    let initFitDone = false;
+    mm.on('node_tree_render_end', () => {
+      scheduleSyncOverlay();
+      if (!initFitDone) {
+        initFitDone = true;
+        /* 首帧渲染完成后库自己会 fit 一次；延后一拍到它之后，再 fit 并记下基准视图 */
+        setTimeout(() => { if (mm && !fitBase) fitMap(); }, 0);
+      }
+    });
     mm.on('node_active', scheduleSyncOverlay);
-    mm.on('view_data_change', scheduleSyncOverlay);
+    mm.on('view_data_change', () => {
+      scheduleSyncOverlay();
+      syncResetBtn();
+    });
     mm.on('scale', scheduleSyncOverlay);
     mm.on('translate', scheduleSyncOverlay);
+    fitBase = null;
+    if (fitBaseTimer) { clearTimeout(fitBaseTimer); fitBaseTimer = 0; }
+    fitBaseTimer = setTimeout(() => {
+      fitBaseTimer = 0;
+      if (mm && !fitBase) fitMap();
+    }, 600);
+    syncResetBtn();
     mm.on('before_show_text_edit', scheduleSyncOverlay);
     mm.on('node_dragend', scheduleSyncOverlay);
     updateUndoState(0, 1);
@@ -941,6 +1002,9 @@
     drag = null;
     if (dragRaf) { try { cancelAnimationFrame(dragRaf); } catch (_) {} dragRaf = 0; }
     if (syncRaf) { try { cancelAnimationFrame(syncRaf); } catch (_) {} syncRaf = 0; }
+    if (fitBaseTimer) { clearTimeout(fitBaseTimer); fitBaseTimer = 0; }
+    fitBase = null;
+    if (resetBtn) resetBtn.classList.add('hidden');
     if (ro) { try { ro.disconnect(); } catch (_) {} ro = null; }
     if (mm) { try { mm.destroy(); } catch (_) {} mm = null; }
     curNote = null;
@@ -1006,7 +1070,7 @@
     if (!mm) return;
     const t = Core.normalizeTree(tree);
     try { mm.setData(t); } catch (_) {}
-    setTimeout(() => { if (mm) { try { mm.view.fit(); } catch (_) {} } }, 80);
+    setTimeout(() => { if (mm) fitMap(); }, 80);
     dirty = true;
     flush();
   }

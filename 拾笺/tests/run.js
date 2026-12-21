@@ -2130,8 +2130,23 @@ console.log('\n思维导图笔记（2026-12-16）');
     && /\.mm-rotate-btn \.ico \{ width: 17px; height: 17px; \}/.test(css)
     && /document\.body\.classList\.toggle\('sj-mm-landscape', !!landscape\)/.test(mmUi)
     && /body\.sj-note-edit \.mm-rotate-btn \{ top: 59px; \}/.test(css));
-  ok('横屏导图不再有形态条（版本统一后整条移除）',
-    !/id="noteFormBar"/.test(html)
+  ok('导图阅读态复位按钮：视图偏离适应画布后右下角圆形浮出，点击复位',
+    /id="mmResetBtn" aria-label="复位画布" title="复位画布">' \+ ICON\.fit/.test(mmUi)
+    && /class="mm-reset-btn hidden"/.test(mmUi)
+    && /function syncResetBtn\(\)/.test(mmUi)
+    && /function captureFitBase\(\)/.test(mmUi)
+    && /function fitMap\(\)/.test(mmUi)
+    && /function onResetView\(\)/.test(mmUi)
+    && /const wasEditing = editing;/.test(mmUi)
+    && /if \(wasEditing && !editing && mm\) captureFitBase\(\);/.test(mmUi)
+    && /if \(mm && !fitBase\) fitMap\(\);/.test(mmUi)
+    && /resetBtn\.classList\.toggle\('hidden', !show\)/.test(mmUi)
+    && /if \(mm && !editing && fitBase\)/.test(mmUi)
+    && /act === 'fit'\) \{\n        fitMap\(\);/.test(mmUi)
+    && /\.mm-reset-btn \{[\s\S]{0,260}position: absolute;[\s\S]{0,260}border-radius: 50%;/.test(css)
+    && /\.mm-reset-btn \.ico \{ width: 19px; height: 19px; \}/.test(css)
+    && /body\.sj-note-edit \.mm-reset-btn \{ display: none !important; \}/.test(css));
+  ok('横屏导图不再有形态条（版本统一后整条移除）',    !/id="noteFormBar"/.test(html)
     && !/\.note-form-bar \{/.test(css));
   ok('鸿蒙壳已注册 setOrientation 旋转桥接',
     /setOrientation\(mode: string\): void/.test(fs.readFileSync(path.join(ROOT, '..', '..', 'shijian-harmony-shell', 'entry', 'src', 'main', 'ets', 'pages', 'Index.ets'), 'utf8'))

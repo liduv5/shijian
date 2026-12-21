@@ -2681,6 +2681,22 @@ console.log('\n思维导图笔记（2026-12-16）');
     && /\.mm-rotate-btn \.ico \{ width: 17px; height: 17px; \}/.test(styleSrc)
     && /document\.body\.classList\.toggle\('sj-mm-landscape', !!landscape\)/.test(mmUiCloud)
     && /body\.sj-note-edit \.mm-rotate-btn \{ top: 59px; \}/.test(styleSrc));
+  ok('云端导图阅读态复位按钮：视图偏离适应画布后右下角圆形浮出，点击复位',
+    /id="mmResetBtn" aria-label="复位画布" title="复位画布">' \+ ICON\.fit/.test(mmUiCloud)
+    && /class="mm-reset-btn hidden"/.test(mmUiCloud)
+    && /function syncResetBtn\(\)/.test(mmUiCloud)
+    && /function captureFitBase\(\)/.test(mmUiCloud)
+    && /function fitMap\(\)/.test(mmUiCloud)
+    && /function onResetView\(\)/.test(mmUiCloud)
+    && /const wasEditing = editing;/.test(mmUiCloud)
+    && /if \(wasEditing && !editing && mm\) captureFitBase\(\);/.test(mmUiCloud)
+    && /if \(mm && !fitBase\) fitMap\(\);/.test(mmUiCloud)
+    && /resetBtn\.classList\.toggle\('hidden', !show\)/.test(mmUiCloud)
+    && /if \(mm && !editing && fitBase\)/.test(mmUiCloud)
+    && /act === 'fit'\) \{\n        fitMap\(\);/.test(mmUiCloud)
+    && /\.mm-reset-btn \{[\s\S]{0,260}position: absolute;[\s\S]{0,260}border-radius: 50%;/.test(styleSrc)
+    && /\.mm-reset-btn \.ico \{ width: 19px; height: 19px; \}/.test(styleSrc)
+    && /body\.sj-note-edit \.mm-reset-btn \{ display: none !important; \}/.test(styleSrc));
   ok('云端首页加号三项沿 1/4 圆弧紧凑排列（R=120，角度 0°/45°/90°）',
     /data-act="new"/.test(indexSrc) && /data-act="mindmap"/.test(indexSrc) && /data-act="quick"/.test(indexSrc)
     && /\.sj-fab-item\[data-act="new"\] \{ --dx: 0px; --dy: -106px/.test(styleSrc)
