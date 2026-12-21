@@ -2061,14 +2061,16 @@
     /* 导图只是只读阅读视图：在导图上点「编辑」先退出导图回到文字编辑；
        旧版纯导图笔记没有文字可编，只提示只读。 */
     if (isMindmapNote(note) || String(mmReadonlyNoteId) === String(note.id)) {
-      /* 独立导图笔记：桌面双栏界面常驻可编辑，工具条随笔记出现 */
+      /* 独立导图笔记：点完成退出画布编辑、留只读画布（与手机端一致）。
+         原实现无条件 setEditing(true)，桌面「完成编辑」点了没反应。 */
       if (isStandaloneMm(note)) {
-        if (window.SJMindMap) window.SJMindMap.setEditing(true);
-        noteMode = 'edit';
-        document.body.classList.add(NOTE_EDIT);
+        if (window.SJMindMap) window.SJMindMap.setEditing(!!edit);
+        noteMode = edit ? 'edit' : 'read';
+        document.body.classList.toggle(NOTE_EDIT, !!edit);
         const ti = $('#titleInput');
-        if (ti) ti.readOnly = false;
+        if (ti) ti.readOnly = !edit;
         syncMmReadBtn();
+        if (!edit && state.selNote === DRAFT_ID && draftNote) void settleDraft(true);
         return;
       }
       if (edit) {

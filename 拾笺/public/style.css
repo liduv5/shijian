@@ -4588,3 +4588,8 @@ body.sj-note-open.sj-mm-note:not(.sj-note-edit) .sj-note-head .title-input { opa
   .mm-gap-h.is-edge .mm-gap-h-line { right: -20px; }
 }
 
+
+/* 导图 / 编辑态不显示「编辑这篇笔记」：编辑态本来就在编辑，
+   导图只读态另有铅笔入口（手机 .sj-nh-edit 改名「编辑导图」）。 */
+body.sj-note-edit #readEditBtn,
+body.sj-mm-note #readEditBtn { display: none !important; }
