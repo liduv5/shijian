@@ -1187,8 +1187,8 @@ ok('右下加号径向散开「新建笔记 / 随手记」菜单，替代底部 
   /* 从加号中心沿圆弧散开的 transform 动画（--dx/--dy 分别定义两个角度） */
   /\.sj-fab-item \{[\s\S]{0,260}transform: translate\(-50%, -50%\) scale\(\.35\)/.test(styleSrc) &&
   /body\.sj-fab-open \.sj-fab-item \{[\s\S]{0,200}translate\(calc\(-50% \+ var\(--dx\)\), calc\(-50% \+ var\(--dy\)\)\)/.test(styleSrc) &&
-  /\.sj-fab-item\[data-act="new"\] \{ --dx: -\d+px; --dy: -\d+px;/.test(styleSrc) &&
-  /\.sj-fab-item\[data-act="quick"\] \{ --dx: -\d+px; --dy: -\d+px;/.test(styleSrc) &&
+  /\.sj-fab-item\[data-act="new"\] \{ --dx: -?\d+px; --dy: -?\d+px;/.test(styleSrc) &&
+  /\.sj-fab-item\[data-act="quick"\] \{ --dx: -?\d+px; --dy: -?\d+px;/.test(styleSrc) &&
   /body\.sj-fab-open \.sj-fab \.ico \{ transform: rotate\(45deg\); \}/.test(styleSrc) &&
   /* 锚到加号中心 + 三项点击行为 */
   /FABMENU\.style\.left = \(r\.left \+ r\.width \/ 2\)/.test(appSrc) &&
@@ -2677,11 +2677,11 @@ console.log('\n思维导图笔记（2026-12-16）');
     && /\.mm-rotate-btn \.ico \{ width: 17px; height: 17px; \}/.test(styleSrc)
     && /document\.body\.classList\.toggle\('sj-mm-landscape', !!landscape\)/.test(mmUiCloud)
     && /body\.sj-note-edit \.mm-rotate-btn \{ top: 59px; \}/.test(styleSrc));
-  ok('云端首页加号三项沿圆弧等距排列（R=170，角度 1.5°/33°/66°）',
+  ok('云端首页加号三项沿 1/4 圆弧紧凑排列（R=120，角度 0°/45°/90°）',
     /data-act="new"/.test(indexSrc) && /data-act="mindmap"/.test(indexSrc) && /data-act="quick"/.test(indexSrc)
-    && /\.sj-fab-item\[data-act="new"\] \{ --dx: -4px; --dy: -156px/.test(styleSrc)
-    && /\.sj-fab-item\[data-act="mindmap"\] \{ --dx: -93px; --dy: -129px/.test(styleSrc)
-    && /\.sj-fab-item\[data-act="quick"\] \{ --dx: -155px; --dy: -55px/.test(styleSrc));
+    && /\.sj-fab-item\[data-act="new"\] \{ --dx: 0px; --dy: -106px/.test(styleSrc)
+    && /\.sj-fab-item\[data-act="mindmap"\] \{ --dx: -85px; --dy: -71px/.test(styleSrc)
+    && /\.sj-fab-item\[data-act="quick"\] \{ --dx: -120px; --dy: 14px/.test(styleSrc));
   ok('云端内核同样保留手动宽度 / 绝对间距字段（8~640）', (() => {
     const t = C.normalizeTree({ data: { text: '根', customTextWidth: 200, gapBefore: 36 }, children: [
       { data: { text: '紧', gapBefore: 2 }, children: [] },
