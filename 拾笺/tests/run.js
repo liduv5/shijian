@@ -2136,17 +2136,20 @@ console.log('\n思维导图笔记（2026-12-16）');
   ok('鸿蒙壳已注册 setOrientation 旋转桥接',
     /setOrientation\(mode: string\): void/.test(fs.readFileSync(path.join(ROOT, '..', '..', 'shijian-harmony-shell', 'entry', 'src', 'main', 'ets', 'pages', 'Index.ets'), 'utf8'))
     && /'saveBlob', 'setOrientation'/.test(fs.readFileSync(path.join(ROOT, '..', '..', 'shijian-harmony-shell', 'entry', 'src', 'main', 'ets', 'pages', 'Index.ets'), 'utf8')));
-  ok('导图恢复精简编辑工具条（间距浮层 / 拖拽手柄仍不恢复）',
+  ok('导图编辑工具条含间距浮层与宽度/间距拖拽手柄（2026-12-16 版效果回归）',
     /data-mm="child"/.test(mmUi) && /data-mm="sibling"/.test(mmUi)
     && /data-mm="text"/.test(mmUi) && /data-mm="del"/.test(mmUi)
     && /data-mm="undo"/.test(mmUi) && /data-mm="redo"/.test(mmUi)
     && /data-mm="fit"/.test(mmUi) && /data-mm="import"/.test(mmUi)
+    && /data-mm="gap"/.test(mmUi)
     && /data-mm="xmind"/.test(mmUi) && /data-mm="md"/.test(mmUi)
     && /function setEditing/.test(mmUi) && /function onPickFile/.test(mmUi)
     && /function editActiveText/.test(mmUi) && /importIntoCurrent/.test(mmUi)
     && /readonly: !editing/.test(mmUi)
-    && !/mmOverlay/.test(mmUi) && !/mmGapLayer/.test(mmUi)
-    && !/sj_mm_gap_v1/.test(mmUi) && !/setThemeConfig/.test(mmUi)
+    && /id="mmGapPop"/.test(mmUi) && /id="mmGapRange"/.test(mmUi) && /id="mmGapReset"/.test(mmUi)
+    && /id="mmOverlay"/.test(mmUi) && /id="mmResizeH"/.test(mmUi) && /id="mmGapLayer"/.test(mmUi)
+    && /sj_mm_gap_v1/.test(mmUi) && /setThemeConfig/.test(mmUi)
+    && /customTextWidth/.test(mmUi) && /gapBefore/.test(mmUi)
     && /exportXMind/.test(mmUi) && /exportMarkdown/.test(mmUi));
   ok('离线脑图库已带补丁：普通节点自定义宽度 + 布局按节点 gapBefore',
     /getChildGapBefore/.test(fs.readFileSync(path.join(ROOT, 'vendor', 'sj-mindmap.js'), 'utf8'))

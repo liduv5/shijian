@@ -2645,17 +2645,21 @@ console.log('\n思维导图笔记（2026-12-16）');
     /\.mm-pane \{[\s\S]{0,200}display: flex; flex-direction: column;/.test(styleSrc)
     && /body\.sj-note-open\.sj-note-edit\.sj-mm-note \.app \{ bottom: 0; \}/.test(styleSrc)
     && /body\.sj-mm-note \.sj-edit-bar,[\s\S]{0,80}\.sj-detail-bar \{ display: none !important; \}/.test(styleSrc));
-  ok('云端导图组件恢复精简编辑工具条（无间距浮层 / 拖拽手柄）',
+  ok('云端导图组件含间距浮层与宽度/间距拖拽手柄（2026-12-16 版效果回归）',
     (() => {
       const ui = fs.readFileSync(path.join(CLOUD, 'mindmap-ui.js'), 'utf8');
       return /data-mm="child"/.test(ui) && /data-mm="sibling"/.test(ui)
         && /data-mm="text"/.test(ui) && /data-mm="del"/.test(ui)
         && /data-mm="undo"/.test(ui) && /data-mm="redo"/.test(ui)
         && /data-mm="fit"/.test(ui) && /data-mm="import"/.test(ui)
+        && /data-mm="gap"/.test(ui)
         && /data-mm="xmind"/.test(ui) && /data-mm="md"/.test(ui)
         && /function setEditing/.test(ui) && /function onPickFile/.test(ui)
         && /readonly: !editing/.test(ui)
-        && !/mm-gap-pop/.test(ui) && !/mmOverlay/.test(ui)
+        && /id="mmGapPop"/.test(ui) && /id="mmGapRange"/.test(ui) && /id="mmGapReset"/.test(ui)
+        && /id="mmOverlay"/.test(ui) && /id="mmResizeH"/.test(ui) && /id="mmGapLayer"/.test(ui)
+        && /sj_mm_gap_v1/.test(ui) && /setThemeConfig/.test(ui)
+        && /customTextWidth/.test(ui) && /gapBefore/.test(ui)
         && /exportXMind/.test(ui) && /exportMarkdown/.test(ui);
     })());
   ok('云端手机导图横屏按钮：桥接优先、退出导图复位、桌面隐藏',
