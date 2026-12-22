@@ -1430,6 +1430,13 @@ ok('阅读态点图片开大图，编辑态点图片仍是选中',
   && /if \(inRich\) \{ e\.preventDefault\(\); selectImg\(inRich\); return; \}/.test(appSrc)
   && /id="sjLightbox"/.test(indexSrc)
   && /\.sj-lightbox\.hidden \{ display: none; \}/.test(styleSrc));
+ok('手机端表格首列不再加灰底/加粗，与其他列一致',
+  !/#richPane table td:first-child/.test(styleSrc)
+  && !/td:first-child \{ background: var\(--surface-2\); font-weight: 700; \}/.test(styleSrc));
+ok('点图看大图不再出现系统淡蓝点击高亮',
+  /\.sj-lightbox, \.sj-lightbox \* \{ -webkit-tap-highlight-color: transparent; \}/.test(styleSrc)
+  && /\.sj-lightbox img \{ display: block; max-width: 100vw; max-height: 100%; object-fit: contain;[\s\S]{0,120}user-select: none;[\s\S]{0,60}-webkit-user-drag: none; \}/.test(styleSrc)
+  && /#richPane img,\n#previewPane img \{[\s\S]{0,140}-webkit-tap-highlight-color: transparent;/.test(styleSrc));
 ok('大图层点任意处关闭，Esc 也能关',
   /LB\.addEventListener\('click', lightboxClose\)/.test(appSrc)
   && /if \(LB && !LB\.classList\.contains\('hidden'\)\) \{ lightboxClose\(\); return; \}/.test(appSrc));
@@ -2784,3 +2791,21 @@ require('../../scripts/editor-test').run(path.join(__dirname, '..', 'app.js'), o
 
 console.log('\n结果：' + pass + ' 通过，' + fail + ' 失败');
 process.exit(fail ? 1 : 0);
+
+console.log('\n鸿蒙壳附件下载提示（2026-12-22）');
+{
+  const shellIdx = fs.readFileSync(path.join(CLOUD, '..', 'shijian-harmony-shell', 'entry', 'src', 'main', 'ets', 'pages', 'Index.ets'), 'utf8');
+  ok('壳里 blob 下载有「正在下载→保存进度→已保存」提示',
+    /window\.SJToast = toast;/.test(appSrc)
+    && /function shellHandlesSave\(\)/.test(appSrc)
+    && /window\.SJToast/.test(shellIdx)
+    && /正在下载「'\+name\+'」…/.test(shellIdx)
+    && /正在保存「'\+name\+'」/.test(shellIdx)
+    && /已保存到手机「下载」文件夹/.test(shellIdx)
+    && /保存失败，请重试/.test(shellIdx));
+  ok('壳 saveBlob 返回 ok/fail/empty 供页面判断是否保存成功',
+    /saveBlob\(name: string, b64: string, dir: string\): string/.test(shellIdx)
+    && /return 'empty';/.test(shellIdx)
+    && /return 'ok';/.test(shellIdx)
+    && /return 'fail';/.test(shellIdx));
+}

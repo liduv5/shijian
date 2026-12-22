@@ -99,15 +99,24 @@ const INJECT_SCRIPTS: Array<ScriptItem> = [{
     "    try{",
     "      var href=this.href||'',dl=this.download||this.getAttribute('download')||'';",
     "      if(dl && href.indexOf('blob:')===0 && window.SJShell && window.SJShell.saveBlob){",
-    "        var name=dl;",
+    "        var name=String(dl||'文件');",
+    "        var say=function(m,ms){try{if(window.SJToast){window.SJToast(m,ms);return;}}catch(e){}try{var t=document.getElementById('toast');if(t){t.textContent=m;t.classList.add('show');clearTimeout(window.__sjShellToastT);window.__sjShellToastT=setTimeout(function(){t.classList.remove('show');},ms||2000);}}catch(e){}};",
+    "        var fail=function(){say('「'+name+'」保存失败，请重试',3500);};",
+    "        say('正在下载「'+name+'」…',600000);",
     "        fetch(href).then(function(r){return r.blob();}).then(function(b){",
     "          var fr=new FileReader();",
+    "          fr.onprogress=function(e){if(e&&e.lengthComputable&&e.total>0){say('正在保存「'+name+'」 '+Math.min(100,Math.floor(e.loaded/e.total*100))+'%',600000);}};",
     "          fr.onload=function(){",
-    "            var s=String(fr.result||''),i=s.indexOf(',');",
-    "            window.SJShell.saveBlob(name, i>=0?s.substring(i+1):s, dir);",
+    "            try{",
+    "              var s=String(fr.result||''),i=s.indexOf(',');",
+    "              var res=window.SJShell.saveBlob(name, i>=0?s.substring(i+1):s, dir);",
+    "              if(res==='fail'||res==='empty'){fail();}",
+    "              else{say('「'+name+'」已保存到手机「下载」文件夹',3500);}",
+    "            }catch(e){fail();}",
     "          };",
+    "          fr.onerror=fail;",
     "          fr.readAsDataURL(b);",
-    "        }).catch(function(){});",
+    "        }).catch(fail);",
     "        return;",
     "      }",
     "    }catch(e){}",
@@ -142,10 +151,10 @@ class ShellBridge {
     }
   }
 
-  saveBlob(name: string, b64: string, dir: string): void {
+  saveBlob(name: string, b64: string, dir: string): string {
     if (!b64) {
       hilog.error(DOMAIN, TAG, 'saveBlob empty: %{public}s', name);
-      return;
+      return 'empty';
     }
     try {
       const helper = new util.Base64Helper();
@@ -159,9 +168,11 @@ class ShellBridge {
       fileIo.closeSync(file);
       hilog.info(DOMAIN, TAG, 'saveBlob ok: %{public}s bytes=%{public}d',
         filePath, bytes.length);
+      return 'ok';
     } catch (error) {
       hilog.error(DOMAIN, TAG, 'saveBlob failed: %{public}s',
         (error as BusinessError).message);
+      return 'fail';
     }
   }
 }

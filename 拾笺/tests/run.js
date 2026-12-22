@@ -2146,6 +2146,15 @@ console.log('\n思维导图笔记（2026-12-16）');
     && /\.mm-reset-btn \{[\s\S]{0,260}position: absolute;[\s\S]{0,260}border-radius: 50%;/.test(css)
     && /\.mm-reset-btn \.ico \{ width: 19px; height: 19px; \}/.test(css)
     && /body\.sj-note-edit \.mm-reset-btn \{ display: none !important; \}/.test(css));
+  ok('手机端表格首列不再加灰底/加粗，与其他列一致',
+    !/#richPane table td:first-child/.test(css)
+    && !/td:first-child \{ background: var\(--surface-2\); font-weight: 700; \}/.test(css));
+  ok('正文图片点击不再出现系统淡蓝高亮',
+    /#richPane img,\n#previewPane img \{[\s\S]{0,140}-webkit-tap-highlight-color: transparent;/.test(css)
+    && /\.att-lightbox img \{[\s\S]{0,160}-webkit-tap-highlight-color: transparent; -webkit-user-drag: none;/.test(css));
+  ok('鸿蒙壳附件下载有进度与完成提示（SJToast）',
+    /window\.SJToast/.test(fs.readFileSync(path.join(ROOT, '..', '..', 'shijian-harmony-shell', 'entry', 'src', 'main', 'ets', 'pages', 'Index.ets'), 'utf8'))
+    && /已保存到手机「下载」文件夹/.test(fs.readFileSync(path.join(ROOT, '..', '..', 'shijian-harmony-shell', 'entry', 'src', 'main', 'ets', 'pages', 'Index.ets'), 'utf8')));
   ok('横屏导图不再有形态条（版本统一后整条移除）',    !/id="noteFormBar"/.test(html)
     && !/\.note-form-bar \{/.test(css));
   ok('鸿蒙壳已注册 setOrientation 旋转桥接',

@@ -4764,6 +4764,13 @@ function unwrapInlineCode(code) {
     setTimeout(() => { link.remove(); }, 60000);
   }
 
+  /* 鸿蒙壳里 blob 下载由注入脚本接管（读 base64 → SJShell.saveBlob 落盘），
+     进度与完成提示也由那段脚本通过 window.SJToast 播报；这里不抢话，避免
+     「已开始下载」把刚出现的进度提示顶掉。 */
+  function shellHandlesSave() {
+    return !!(window.SJShell && typeof window.SJShell.saveBlob === 'function');
+  }
+
   /* 交付（同步）：新建隐藏 <a download>，点击当场造 blob: URL 并触发。 */
   function deliverNow(a) {
     if (!a || !a.id) return false;
@@ -5402,7 +5409,7 @@ function unwrapInlineCode(code) {
       return;
     }
     if (deliverNow(a)) {
-      toast('已开始下载「' + name + '」');
+      if (!shellHandlesSave()) toast('已开始下载「' + name + '」');
       return;
     }
     if (dlBusy.has(a.id)) return;
@@ -5422,7 +5429,7 @@ function unwrapInlineCode(code) {
       }
       if (el && el.isConnected) markReady(el, a);
       if (deliverNow(a)) {
-        toast('已开始下载「' + name + '」；若没出现下载，再点一下按钮');
+        if (!shellHandlesSave()) toast('已开始下载「' + name + '」；若没出现下载，再点一下按钮');
       } else {
         toast('文件已取到手机，但这次没能交给浏览器：请再点一下下载按钮');
       }
@@ -9947,6 +9954,8 @@ function unwrapInlineCode(code) {
      上传 / 拉取才会联网，避免任何动作都打云、费流量。 */
 
   window.SJBoot = boot;
+  /* 鸿蒙壳注入的下载接管脚本靠它播报保存进度与完成提示（见 shell Index.ets INJECT_SCRIPTS）。 */
+  window.SJToast = toast;
   window.SJSaveNow = saveNow;
   /* 供 sjplus.js（回收站）调用 */
   window.SJRefresh = () => { renderTree(); renderList(); };
